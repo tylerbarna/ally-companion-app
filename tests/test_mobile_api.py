@@ -1084,7 +1084,10 @@ class TestMobileApiEndToEnd(unittest.TestCase):
                 self.assertTrue(pwr_out["will_disconnect"])
                 # Verify HTTP 200 returned BEFORE the delayed timer executed!
                 self.assertEqual(power_fired, [])
-                time.sleep(0.4)
+                deadline = time.monotonic() + 20  # a busy computer runs the timer late
+                while not power_fired and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                time.sleep(0.2)
                 self.assertEqual(len(power_fired), 1)
                 self.assertEqual(power_fired[0][0], "hibernate")
                 self.assertGreater(power_fired[0][1], t_resp_received)

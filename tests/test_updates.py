@@ -644,15 +644,19 @@ class ReplacingTests(_UpdateCase):
     def test_a_version_that_never_shows_its_page_is_closed_and_taken_back(self) -> None:
         install, plan = self._ready()
         change = f"open({str(self.settings / 'config.json')!r}, 'w').write('{{}}')"
-        opener = self._open(change)
+        opener = self._open("pass")
+        opens = [self._open(change), opener]
+        self.opened = []
         started: list[subprocess.Popen[bytes]] = []
 
         def start(kind: str, root: Path) -> subprocess.Popen[bytes]:
-            started.append(opener(kind, root))
+            # Only the new version damages the settings. The old one, opened again after it, does not.
+            started.append(opens[len(started)](kind, root))
             return started[-1]
 
         self.assertEqual(update_helper.finish_update(plan, open_it=start, start_seconds=4), 1)
         self.assertIsNotNone(started[0].poll(), "the version that failed is still running")
+        self.assertEqual(self.opened, [NEW, __version__])
         self.assertEqual(self._now(install), self.before)
         self.assertEqual(json.loads((self.settings / "config.json").read_text(encoding="utf-8"))["host"], "192.0.2.7")
 
