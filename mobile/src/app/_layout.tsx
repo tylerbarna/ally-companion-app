@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useCompanionStore } from '../store/companionStore';
+import { useLook } from '../theme/palette';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,6 +20,7 @@ export default function RootLayout(): React.ReactElement {
   const probeAndRefreshAll = useCompanionStore((s) => s.probeAndRefreshAll);
   const activeDeviceId = useCompanionStore((s) => s.activeDeviceId);
   const isDemoMode = useCompanionStore((s) => s.isDemoMode);
+  const { colors, dark } = useLook();
 
   useEffect(() => {
     if (!activeDeviceId && !isDemoMode) {
@@ -35,8 +37,15 @@ export default function RootLayout(): React.ReactElement {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false }}>
+        <StatusBar style={dark ? 'light' : 'dark'} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            headerStyle: { backgroundColor: colors.surface },
+            headerTintColor: colors.textPrimary,
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="onboarding/index" />
           <Stack.Screen

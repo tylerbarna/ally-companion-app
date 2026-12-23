@@ -258,7 +258,7 @@ class MessageTests(unittest.TestCase):
 const els = {};
 const document = {getElementById: (id) => els[id] ||= {classList: {toggle() {}}, hidden: true, innerHTML: "", textContent: ""}};
 const esc = (v) => String(v); const renderState = () => {}; const refreshHandheldAppStatus = async () => {};
-const showInDialog = () => {}; let selectedModGameId = ""; let stateCache = null; let answer; const api = async () => { if (answer instanceof Error) throw answer; return answer; };
+const isConnected = false; const showInDialog = () => {}; let selectedModGameId = ""; let stateCache = null; let answer; const api = async () => { if (answer instanceof Error) throw answer; return answer; };
 """ + cut("let refreshProblemShown") + cut("function nothingReadYet") + cut("function hasHandheld") + cut("async function refreshAll") + """
 (async () => {
   const seen = [];
@@ -1471,7 +1471,7 @@ class HelpPageTests(unittest.TestCase):
         "Pair Mobile Phone", "Turn On Phone Pairing", "Use It Away From Home", "Cold Archive", "Restore to C:",
         "Finish Restoring Card", "Download All", "Game Info", "Travel & Flight Check", "Unstick Frozen Game",
         "Close Gracefully", "Force Close", "Stop It Waking in a Bag", "Restore Original Startup Apps",
-        "Restore Saved Power Settings", "Find My Saves", "Include saves", "Sync Now", "Setup Guide", "Find Mods",
+        "Restore Saved Power Settings", "Find My Saves", "Copy to This Computer", "Sync Now", "Setup Guide", "Find Mods",
         "Profiles & Undo", "Add Games", "System Files", "Technical details and removing remote access",
     )
 

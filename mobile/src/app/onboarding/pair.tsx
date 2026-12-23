@@ -166,7 +166,7 @@ export default function PairDeviceScreen(): React.ReactElement {
             },
           ]}
         >
-          <Text style={{ color: !manualMode ? '#FFFFFF' : colors.textPrimary, fontWeight: '700' }}>
+          <Text style={{ color: !manualMode ? colors.onAccent : colors.textPrimary, fontWeight: '700' }}>
             Scan QR Code
           </Text>
         </Pressable>
@@ -182,7 +182,7 @@ export default function PairDeviceScreen(): React.ReactElement {
             },
           ]}
         >
-          <Text style={{ color: manualMode ? '#FFFFFF' : colors.textPrimary, fontWeight: '700' }}>
+          <Text style={{ color: manualMode ? colors.onAccent : colors.textPrimary, fontWeight: '700' }}>
             8-Char Setup Code
           </Text>
         </Pressable>
@@ -228,7 +228,7 @@ export default function PairDeviceScreen(): React.ReactElement {
                 testID="request-camera-permission-button"
                 style={[styles.primaryBtn, { backgroundColor: colors.accent }]}
               >
-                <Text style={styles.primaryBtnText}>Allow Camera Access</Text>
+                <Text style={[styles.primaryBtnText, { color: colors.onAccent }]}>Allow Camera Access</Text>
               </Pressable>
             </View>
           )}
@@ -318,7 +318,7 @@ export default function PairDeviceScreen(): React.ReactElement {
             testID="manual-pair-submit-button"
             style={[styles.primaryBtn, { backgroundColor: colors.accent }]}
           >
-            <Text style={styles.primaryBtnText}>Verify Fingerprint & Pair</Text>
+            <Text style={[styles.primaryBtnText, { color: colors.onAccent }]}>Verify Fingerprint & Pair</Text>
           </Pressable>
         </View>
       )}
@@ -402,7 +402,7 @@ export default function PairDeviceScreen(): React.ReactElement {
             testID="replace-pairing-confirm"
             style={[styles.primaryBtn, { backgroundColor: colors.danger }]}
           >
-            <Text style={styles.primaryBtnText}>Replace Pairing</Text>
+            <Text style={[styles.primaryBtnText, { color: colors.onDanger }]}>Replace Pairing</Text>
           </Pressable>
           <Pressable
             onPress={handleCancelReplace}
@@ -505,7 +505,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   primaryBtnText: {
-    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
   },

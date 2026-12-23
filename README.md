@@ -61,6 +61,10 @@ Handhelds with Windows 11:
 
 [Safety & Security](docs/SAFETY_AND_SECURITY.md) has the technical details.
 
+## Only for games you have legally
+
+The app contains no games and no system files, and it doesn't help you find any. Use only games, system files and mods that you obtained legally and are allowed to use this way. The rules differ between countries, and you are responsible for following them and the terms of your games and services. The app comes without a warranty, as the [license](LICENSE) says. It isn't made or approved by the companies whose handhelds, games and services it works with.
+
 ## More help
 
 - [Troubleshooting, and how to undo anything](docs/TROUBLESHOOTING.md)

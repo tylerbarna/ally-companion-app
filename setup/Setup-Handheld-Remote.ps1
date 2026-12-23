@@ -17,7 +17,9 @@ param(
     [switch]$ReplaceExistingConfig,
     [string]$SandboxRoot = '',
     [switch]$DryRun,
-    [switch]$ShowResult
+    [switch]$ShowResult,
+    [int]$PairingWindow = 0,
+    [int]$PairingPort = 8766
 )
 
 $ErrorActionPreference = 'Stop'
@@ -421,6 +423,44 @@ function Show-PairingResult {
     Write-Output '================================================================'
 }
 
+function Install-MissingPython {
+    $DetectedPython = Find-RealPython310
+    if (-not $DetectedPython -and $InstallPython) {
+        if ($DryRun) {
+            Write-Host "[DRY-RUN] Would install Python.Python.3.12 via winget."
+        } else {
+            $WingetCmd = Find-Winget
+            if (-not $WingetCmd) {
+                Write-Warning "Python could not be installed, because Windows App Installer (winget) is missing. Get App Installer from the Microsoft Store, then run this again."
+            } else {
+                Write-Host "Installing Python, which Ally Companion needs. This can take a few minutes..."
+                & $WingetCmd install -e --id Python.Python.3.12 --source winget --scope machine --accept-package-agreements --accept-source-agreements | Out-Host
+                $DetectedPython = Find-RealPython310
+            }
+        }
+    }
+    if ($DetectedPython) {
+        Write-Host "Python is ready: $DetectedPython"
+    } elseif (-not $DryRun) {
+        Write-Warning "Python 3.10 or newer was not found on this handheld, and Ally Companion needs it. Check that the handheld is online, then run this again. To install it yourself: winget install -e --id Python.Python.3.12 --source winget --scope machine"
+    }
+    return $DetectedPython
+}
+
+# For pairing with a PIN: lets the pairing port through for as long as the pairing window is open.
+function Open-ForPinPairing([string]$PythonPath) {
+    $ruleName = 'AllyCompanion-Pairing'
+    Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    if (-not (Get-Process -Id $PairingWindow -ErrorAction SilentlyContinue)) { return }
+    try {
+        New-NetFirewallRule -Name $ruleName -DisplayName 'Ally Companion pairing (temporary)' -Direction Inbound -Action Allow `
+            -Protocol TCP -LocalPort $PairingPort -Profile Private -RemoteAddress LocalSubnet -Program $PythonPath | Out-Null
+        Wait-Process -Id $PairingWindow -Timeout 3600 -ErrorAction SilentlyContinue
+    } finally {
+        Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    }
+}
+
 if ($ShowResult) {
     Show-PairingResult
     exit 0
@@ -431,6 +471,13 @@ $IsSandboxed = [bool]($SandboxRoot -ne '')
 
 if (-not $IsSandboxed -and -not $DryRun -and -not (Test-IsAdministrator)) {
     throw "Administrator privileges are required to configure Windows OpenSSH Server and firewall rules. Right-click PowerShell and select 'Run as Administrator'."
+}
+
+if ($PairingWindow -gt 0) {
+    $ReadyPython = Install-MissingPython
+    if (-not $ReadyPython) { exit 1 }
+    Open-ForPinPairing $ReadyPython
+    exit 0
 }
 
 if (-not $AuthorizedPublicKey -and $AuthorizedKeyFile) {
@@ -470,26 +517,7 @@ if (-not $UserName -or $UserName -match '[\r\n\t"\x27;&|`$<>\\]') {
 }
 
 if (-not $IsSandboxed) {
-    $DetectedPython = Find-RealPython310
-    if (-not $DetectedPython -and $InstallPython) {
-        if ($DryRun) {
-            Write-Output "[DRY-RUN] Would install Python.Python.3.12 via winget."
-        } else {
-            $WingetCmd = Find-Winget
-            if (-not $WingetCmd) {
-                Write-Warning "Python could not be installed, because Windows App Installer (winget) is missing. Get App Installer from the Microsoft Store, then run this again."
-            } else {
-                Write-Output "Installing Python, which Ally Companion needs. This can take a few minutes..."
-                & $WingetCmd install -e --id Python.Python.3.12 --source winget --scope machine --accept-package-agreements --accept-source-agreements
-                $DetectedPython = Find-RealPython310
-            }
-        }
-    }
-    if ($DetectedPython) {
-        Write-Output "Python is ready: $DetectedPython"
-    } elseif (-not $DryRun) {
-        Write-Warning "Python 3.10 or newer was not found on this handheld, and Ally Companion needs it. Check that the handheld is online, then run this again. To install it yourself: winget install -e --id Python.Python.3.12 --source winget --scope machine"
-    }
+    $null = Install-MissingPython
 }
 
 $AllowedSubnets = New-Object System.Collections.Generic.List[string]

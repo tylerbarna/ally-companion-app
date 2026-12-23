@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import type { PresetApplyPreview } from '../api/schemas';
+import { LookCard } from '../components/LookCard';
 import { PreviewConfirmSheet } from '../components/PreviewConfirmSheet';
 import { 
   changeConfirmPromptPreference,
@@ -232,7 +233,7 @@ export default function SettingsScreen(): React.ReactElement {
           testID="unpair-this-phone-button"
           style={[styles.dangerBtn, { backgroundColor: colors.danger }]}
         >
-          <Text style={styles.dangerBtnText}>
+          <Text style={[styles.dangerBtnText, { color: colors.onDanger }]}>
             {isDemoMode ? 'Exit Preview Mode' : 'Unpair This Phone'}
           </Text>
         </Pressable>
@@ -270,6 +271,8 @@ export default function SettingsScreen(): React.ReactElement {
           />
         </View>
       </View>
+
+      <LookCard />
 
       <View
         style={[
@@ -384,7 +387,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dangerBtnText: {
-    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
   },

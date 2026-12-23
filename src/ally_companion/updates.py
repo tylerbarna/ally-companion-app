@@ -34,6 +34,8 @@ from .safety import SafetyViolationError, sha256_file, write_json_atomic
 
 REPO = "tylerbarna/ally-companion-app"
 DOWNLOAD_PAGE = f"https://github.com/{REPO}/releases/latest"
+# What someone types into the browser of a handheld to get Pair-This-Handheld.zip. Short is good, https comes by itself.
+PAIR_PAGE = f"github.com/{REPO}/releases/latest"
 WORK_DIR_NAME = ".ally-companion-update"
 CHECK_EVERY_SECONDS = 24 * 3600
 END_OF_NEWS = "<!-- end of changes -->"  # release.yml puts the technical part of the notes after this line

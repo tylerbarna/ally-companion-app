@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import tempfile
@@ -23,11 +22,6 @@ from ally_companion.web import ui
 from ally_companion.web.server import create_server
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN_LINES = (
-    'cd "$env:LOCALAPPDATA\\AllyCompanion\\app\\src"',
-    "py -3 -m pip install cryptography",
-    "py -3 -m ally_companion pair-host",
-)
 
 
 def _function(html: str, start: str) -> str:
@@ -220,23 +214,6 @@ class PreviewModeTests(unittest.TestCase):
         self.assertIn('id="leavePreviewBtn"', html)
         self.assertIn('getElementById("previewBanner").hidden = data.mode !== "demo"', html)
         self.assertIn("fresh.length && !nexusLinks.preview", html)
-
-
-class PinPairingTextTests(unittest.TestCase):
-    def test_the_command_works_with_the_copy_the_pairing_file_installs(self) -> None:
-        # Nothing puts an "ally-companion" command on a handheld, so the texts must not ask for it.
-        from ally_companion import pairing_wizard
-
-        installer = pairing_wizard._build_local_app_install_ps1("1.0.0", "0" * 64)
-        self.assertRegex(installer, r"Join-Path \$env:LOCALAPPDATA 'AllyCompanion'")
-        for name, text in {
-            "wizard": ui.render_console_html("t"),
-            "guide": (ROOT / "docs/GETTING_STARTED.md").read_text(encoding="utf-8"),
-        }.items():
-            with self.subTest(name):
-                for line in PIN_LINES:
-                    self.assertIn(line, text)
-                self.assertIsNone(re.search(r"(?<!-m )ally-companion pair-host", text))
 
 
 class MissingPartTests(unittest.TestCase):

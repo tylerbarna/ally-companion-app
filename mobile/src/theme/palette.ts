@@ -1,4 +1,6 @@
 import { useColorScheme } from 'react-native';
+import { useLookStore } from './lookStore';
+import { PHONE_THEMES } from './themes.generated';
 
 export interface ThemeColors {
   background: string;
@@ -9,49 +11,50 @@ export interface ThemeColors {
   textSecondary: string;
   accent: string;
   accentMuted: string;
+  onAccent: string;
   success: string;
   successBg: string;
   warning: string;
   warningBg: string;
   danger: string;
   dangerBg: string;
+  onDanger: string;
 }
 
-const LIGHT_COLORS: ThemeColors = {
-  background: '#F4F6F9',
-  surface: '#FFFFFF',
-  surfaceElevated: '#EEF2F7',
-  border: '#D8E0EA',
-  textPrimary: '#0F172A',
-  textSecondary: '#475569',
-  accent: '#1D4ED8',
-  accentMuted: '#DBEAFE',
-  success: '#15803D',
-  successBg: '#DCFCE7',
-  warning: '#B45309',
-  warningBg: '#FEF3C7',
-  danger: '#B91C1C',
-  dangerBg: '#FEE2E2',
-};
+export interface PhoneTheme {
+  id: string;
+  name: string;
+  group: string;
+  about: string;
+  light?: ThemeColors;
+  dark?: ThemeColors;
+}
 
-const DARK_COLORS: ThemeColors = {
-  background: '#0B1120',
-  surface: '#151E32',
-  surfaceElevated: '#1E293B',
-  border: '#2D3C54',
-  textPrimary: '#F8FAFC',
-  textSecondary: '#94A3B8',
-  accent: '#60A5FA',
-  accentMuted: '#1E3A5F',
-  success: '#4ADE80',
-  successBg: '#143322',
-  warning: '#FBBF24',
-  warningBg: '#3B2A0F',
-  danger: '#F87171',
-  dangerBg: '#3B1818',
-};
+export type Brightness = 'auto' | 'light' | 'dark';
+
+/** An unknown theme, for example from a newer version, becomes the standard one. */
+export function findTheme(id: string): PhoneTheme {
+  return PHONE_THEMES.find((theme) => theme.id === id) ?? PHONE_THEMES[0];
+}
+
+/** Some themes have only a light or only a dark look. Those are shown as they are. */
+export function pickLook(
+  theme: PhoneTheme,
+  brightness: Brightness,
+  phoneIsDark: boolean,
+): { colors: ThemeColors; dark: boolean } {
+  const wantsDark = brightness === 'auto' ? phoneIsDark : brightness === 'dark';
+  const dark = theme.dark !== undefined && (wantsDark || theme.light === undefined);
+  return { colors: (dark ? theme.dark : theme.light) as ThemeColors, dark };
+}
+
+export function useLook(): { colors: ThemeColors; dark: boolean } {
+  const phoneIsDark = useColorScheme() === 'dark';
+  const themeId = useLookStore((s) => s.themeId);
+  const brightness = useLookStore((s) => s.brightness);
+  return pickLook(findTheme(themeId), brightness, phoneIsDark);
+}
 
 export function useThemeColors(): ThemeColors {
-  const scheme = useColorScheme();
-  return scheme === 'dark' ? DARK_COLORS : LIGHT_COLORS;
+  return useLook().colors;
 }

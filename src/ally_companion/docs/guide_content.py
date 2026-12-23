@@ -222,9 +222,16 @@ HELP_SECTIONS: list[dict[str, Any]] = [
             {
                 "question": "Where are my save backups kept?",
                 "answer": (
-                    "On the handheld. To also copy the newest ones to this computer, tick Include saves at the "
-                    "top of the page and choose Sync Now. Then you still have your saves if the "
-                    "handheld is lost or reset."
+                    "On the handheld. Open Saves and choose Copy to This Computer to keep them here too. "
+                    "Then you still have your saves if the handheld is lost or reset. Tick Copy every new "
+                    "backup to this computer by itself, and you never have to think of it again."
+                ),
+            },
+            {
+                "question": "What does Sync Now do?",
+                "answer": (
+                    "It makes the app's settings the same on this computer and the handheld. It doesn't copy "
+                    "save backups. For those, open Saves and choose Copy to This Computer."
                 ),
             },
             {
@@ -404,6 +411,10 @@ Handhelds with Windows 11:
 - **Pairing turns on remote access.** The handheld then accepts connections from your computer through SSH, which is part of Windows. It works only on networks that Windows calls private, and only with the key that pairing made. Anyone who gets that key can control the handheld, so pair only a computer you trust. [How to turn it off again](docs/TROUBLESHOOTING.md#remove-remote-access-from-the-handheld).
 
 [Safety & Security](docs/SAFETY_AND_SECURITY.md) has the technical details.
+
+## Only for games you have legally
+
+The app contains no games and no system files, and it doesn't help you find any. Use only games, system files and mods that you obtained legally and are allowed to use this way. The rules differ between countries, and you are responsible for following them and the terms of your games and services. The app comes without a warranty, as the [license](LICENSE) says. It isn't made or approved by the companies whose handhelds, games and services it works with.
 
 ## More help
 

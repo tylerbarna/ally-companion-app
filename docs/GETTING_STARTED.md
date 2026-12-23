@@ -18,8 +18,6 @@ Do this first if you use a computer.
 2. Connect it to the same Wi-Fi as your computer. Use your home Wi-Fi, not a guest network.
 3. Open **Settings > Network & internet > Wi-Fi**, then the properties of that network. Under **Network profile type**, choose **Private network**. On hotel or café Wi-Fi, keep it on Public.
 
-You also need a USB drive, or a cloud folder such as OneDrive, to move one small file to the handheld.
-
 ## Use it from a Windows PC
 
 1. Download [Ally-Companion-Setup.exe](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-Setup.exe). If your browser says it isn't commonly downloaded, choose to keep it. In Edge, that is **⋯** next to the file, then **Keep**.
@@ -39,12 +37,13 @@ You also need a USB drive, or a cloud folder such as OneDrive, to move one small
 ## Pair the handheld
 
 1. In the **Setup Wizard**, leave the first choice selected and choose **Next Step**.
-2. Choose **Download Pair-This-Handheld.zip**. Copy the file to the handheld with your USB drive or cloud folder.
-3. On the handheld, right-click the file (or press and hold it) and choose **Extract All...**
-4. In the folder that opens, double-click **1-Double-Click-To-Pair-Handheld** and choose **Yes** when Windows asks for permission. The first time can take several minutes.
-5. Wait for **Pairing setup succeeded!** and leave that window open. If it also says **Do this first**, do that now.
-6. Back on your computer, type the **Handheld address** and the **Windows Account Name** exactly as that window shows them. Choose **Connect**.
-7. Choose **Find My Saves**. If the app offers to install Ludusavi, the free tool that finds them, choose that first. Then tick the games you want and choose **Back Up**.
+2. On the handheld, open a browser and go to [github.com/tylerbarna/ally-companion-app/releases/latest](https://github.com/tylerbarna/ally-companion-app/releases/latest). Download **Pair-This-Handheld.zip**.
+3. Right-click the file (or press and hold it) and choose **Extract All...** In the folder that opens, double-click **1-Double-Click-To-Pair-Handheld** and choose **Yes** when Windows asks for permission. The first time can take several minutes.
+4. The handheld shows a **Handheld address** and a **PIN**. Type both into the Setup Wizard on your computer and choose **Connect**.
+5. Both screens now show the same code. Choose **Codes Match** on the computer. On the handheld, type **yes**, press Enter, and choose **Yes** when Windows asks once more. If the codes differ, cancel.
+6. Choose **Find My Saves**. If the app offers to install Ludusavi, the free tool that finds them, choose that first. Then tick the games you want and choose **Back Up**.
+
+No internet on the handheld? In the Setup Wizard, open **Use a USB drive** and download the pairing file made for your computer. Copy it to the handheld with a USB drive, extract it and open it the same way. Then type the address and the account name that it shows.
 
 If it doesn't connect, see [Troubleshooting](TROUBLESHOOTING.md#the-app-cant-connect-to-the-handheld).
 
@@ -101,21 +100,6 @@ You need Python 3.10 or newer. On the app's GitHub page, choose **Code**, then *
 
 - **Windows:** double-click **Launch Ally Companion**. For a shortcut on the desktop and in the Start menu, right-click **install_windows_shortcut** and choose **Run with PowerShell**.
 - **Mac:** double-click **Install Mac App**. It puts the app in the Applications folder inside your home folder.
-
-</details>
-
-<details>
-<summary><strong>Pair with a 6-digit PIN instead of the file</strong></summary>
-
-This works if the pairing file was used on the handheld before, for example to pair a second computer. On the handheld, open **Terminal** and run:
-
-```powershell
-cd "$env:LOCALAPPDATA\AllyCompanion\app\src"
-py -3 -m pip install cryptography
-py -3 -m ally_companion pair-host
-```
-
-The middle line gets a free part that pairing with a PIN needs. The last one shows a PIN that works for 5 minutes. In the **Setup Wizard**, open **Other way to pair** and enter the handheld's address and the PIN. Both screens then show the same 8-character code. Approve only if the codes match.
 
 </details>
 

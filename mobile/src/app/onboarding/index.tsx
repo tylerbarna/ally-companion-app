@@ -103,7 +103,7 @@ export default function OnboardingWelcomeScreen(): React.ReactElement {
             testID="onboarding-scan-qr-button"
             style={[styles.primaryBtn, { backgroundColor: colors.accent }]}
           >
-            <Text style={styles.primaryBtnText}>Scan Pairing QR Code</Text>
+            <Text style={[styles.primaryBtnText, { color: colors.onAccent }]}>Scan Pairing QR Code</Text>
           </Pressable>
 
           <Pressable
@@ -195,7 +195,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryBtnText: {
-    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },

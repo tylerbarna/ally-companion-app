@@ -176,7 +176,7 @@ jobs:
     name: Pair, connect and undo it for real
     needs: version
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -193,6 +193,12 @@ jobs:
 
       - name: Pair, connect and undo it for real
         run: python packaging/try_pairing.py
+
+      - name: Pair for real with the file for handhelds
+        timeout-minutes: 25
+        run: |
+          python packaging/build_pair_file.py .
+          python packaging/try_pair_file.py Pair-This-Handheld.zip
 
   build-macos:
     name: Build macOS App Bundle
@@ -246,6 +252,7 @@ jobs:
           python -m build --no-isolation --outdir dist/release
           git archive --format=tar.gz --prefix=ally-companion-app/ -o dist/release/ally-companion-app-source.tar.gz HEAD
           git archive --format=zip --prefix=ally-companion-app/ -o dist/release/ally-companion-app-source.zip HEAD
+          python packaging/build_pair_file.py dist/release
 
       - name: Upload source release artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -1,0 +1,53 @@
+# The walkthrough website. Read the Docs builds it from docs/ and website/, see .readthedocs.yaml.
+# To look at it here: pip install --require-hashes -r packaging/requirements/website.txt && mkdocs serve -f website/mkdocs.yml
+site_name: Ally Companion
+site_description: Look after your Windows gaming handheld from your computer. A walkthrough for setting it up and using it.
+site_url: !ENV [READTHEDOCS_CANONICAL_URL, ""]
+# No repo_url: it would make every visitor ask GitHub for the number of stars.
+copyright: Independent and free, without a warranty. Not affiliated with any console, handheld or game company. Only use games you have a right to use.
+docs_dir: ../docs
+site_dir: ../build/website
+hooks: [hooks.py]
+strict: true
+validation:
+  links:
+    anchors: warn
+theme:
+  name: material
+  font: false  # the reader's own fonts, so nothing is loaded from Google
+  icon:
+    logo: material/controller
+  features: [navigation.footer, navigation.top, search.highlight, content.code.copy]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle: {icon: material/weather-night, name: Dark}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle: {icon: material/weather-sunny, name: Light}
+extra_css: [site.css]
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.highlight
+  - pymdownx.superfences
+nav:
+  - Start: index.md
+  - Set it up step by step: walkthrough.md
+  - All the setup details: GETTING_STARTED.md
+  - Use it: USING_ALLY_COMPANION.md
+  - Mods: MOD_MANAGER.md
+  - Retro games: RETRO_GAMES.md
+  - Streaming:
+      - From a gaming PC: PC_STREAMING.md
+      - From an Xbox: XBOX_REMOTE_PLAY.md
+      - From a PlayStation: PLAYSTATION_REMOTE_PLAY.md
+  - Something doesn't work: TROUBLESHOOTING.md
+  - Safety: SAFETY_AND_SECURITY.md

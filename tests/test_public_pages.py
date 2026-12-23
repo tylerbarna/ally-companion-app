@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from ally_companion import updates
+from ally_companion.web import ui
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PAGES = (
@@ -63,6 +64,47 @@ class PublicPagesTests(unittest.TestCase):
         for name in re.findall(r"(?m)^([a-z0-9._-]+)==", pinned):
             if name not in only_for_building | only_elsewhere:
                 self.assertIn(name.replace(".", "-"), notices, name)
+
+
+
+class WalkthroughSiteTests(unittest.TestCase):
+    def test_every_page_is_on_the_site_and_visitors_stay_on_it(self) -> None:
+        settings = (REPO_ROOT / "website" / "mkdocs.yml").read_text(encoding="utf-8")
+        listed = set(re.findall(r": ([A-Za-z_]+\.md)$", settings, re.MULTILINE))
+        pages = [*(REPO_ROOT / "docs").glob("*.md"), *(REPO_ROOT / "website").glob("*.md")]
+        self.assertEqual(listed, {p.name for p in pages})
+        # Both would make every visitor's browser contact another company.
+        self.assertIn("font: false", settings)
+        self.assertNotRegex(settings, r"(?m)^(repo_url|extra_javascript|\s*analytics):")
+
+    def test_the_step_by_step_guide_uses_the_words_and_files_of_the_app(self) -> None:
+        guide = (REPO_ROOT / "website" / "walkthrough.md").read_text(encoding="utf-8")
+        page = ui.render_console_html("t")
+        for words in (
+            "Setup Wizard", "Next Step", "Connect", "Codes Match", "Cancel Pairing", "Handheld address", "PIN", "Try Again",
+            "Right on This Windows Handheld", "Find My Saves", "Finish Setup", "Paired with", "Use a USB drive",
+        ):
+            self.assertIn(words, guide)
+            self.assertIn(words, page)
+        workflow = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        builder = (REPO_ROOT / "packaging" / "build_pair_file.py").read_text(encoding="utf-8")
+        for name in re.findall(re.escape(DOWNLOAD) + r"([\w.-]+)", guide):
+            self.assertIn(name, workflow + builder)
+        script = (REPO_ROOT / "website" / "walkthrough.js").read_text(encoding="utf-8")
+        self.assertNotRegex(script, r"fetch\(|XMLHttpRequest|innerHTML|https?://")
+
+    def test_the_site_says_that_games_have_to_be_legal(self) -> None:
+        for name in ("index.md", "RETRO_GAMES.md"):
+            text = (REPO_ROOT / "website" / name).read_text(encoding="utf-8")
+            for part in ("comes with no games, BIOS", "obtained legally", "You are responsible", "take no responsibility"):
+                self.assertIn(part, text)
+        self.assertIn("without a warranty", (REPO_ROOT / "website" / "mkdocs.yml").read_text(encoding="utf-8"))
+
+    def test_read_the_docs_installs_only_checked_versions(self) -> None:
+        recipe = (REPO_ROOT / ".readthedocs.yaml").read_text(encoding="utf-8")
+        self.assertIn("--require-hashes -r packaging/requirements/website.txt", recipe)
+        locked = (REPO_ROOT / "packaging" / "requirements" / "website.txt").read_text(encoding="utf-8")
+        self.assertRegex(locked, r"(?m)^mkdocs-material==[\d.]+ ")
 
 
 if __name__ == "__main__":

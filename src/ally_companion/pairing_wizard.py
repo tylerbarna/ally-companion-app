@@ -57,6 +57,7 @@ _CIDR_TOKEN_RE = re.compile(
     r"^(?:\d{1,3}(?:\.\d{1,3}){3}/\d{1,2}|[0-9a-fA-F:]+/\d{1,3})$"
 )
 _PIN_RE = re.compile(r"^\d{6}$")
+_PAIR_FILE = "1-Double-Click-To-Pair-Handheld.cmd"
 
 _HANDHELD_NAME_HINTS = ("ally", "rog", "legion", "claw", "deck", "handheld", "rc71", "rc72", "rc73")
 
@@ -81,7 +82,9 @@ param(
     [switch]$ReplaceExistingConfig,
     [string]$SandboxRoot = '',
     [switch]$DryRun,
-    [switch]$ShowResult
+    [switch]$ShowResult,
+    [int]$PairingWindow = 0,
+    [int]$PairingPort = 8766
 )
 
 $ErrorActionPreference = 'Stop'
@@ -485,6 +488,44 @@ function Show-PairingResult {
     Write-Output '================================================================'
 }
 
+function Install-MissingPython {
+    $DetectedPython = Find-RealPython310
+    if (-not $DetectedPython -and $InstallPython) {
+        if ($DryRun) {
+            Write-Host "[DRY-RUN] Would install Python.Python.3.12 via winget."
+        } else {
+            $WingetCmd = Find-Winget
+            if (-not $WingetCmd) {
+                Write-Warning "Python could not be installed, because Windows App Installer (winget) is missing. Get App Installer from the Microsoft Store, then run this again."
+            } else {
+                Write-Host "Installing Python, which Ally Companion needs. This can take a few minutes..."
+                & $WingetCmd install -e --id Python.Python.3.12 --source winget --scope machine --accept-package-agreements --accept-source-agreements | Out-Host
+                $DetectedPython = Find-RealPython310
+            }
+        }
+    }
+    if ($DetectedPython) {
+        Write-Host "Python is ready: $DetectedPython"
+    } elseif (-not $DryRun) {
+        Write-Warning "Python 3.10 or newer was not found on this handheld, and Ally Companion needs it. Check that the handheld is online, then run this again. To install it yourself: winget install -e --id Python.Python.3.12 --source winget --scope machine"
+    }
+    return $DetectedPython
+}
+
+# For pairing with a PIN: lets the pairing port through for as long as the pairing window is open.
+function Open-ForPinPairing([string]$PythonPath) {
+    $ruleName = 'AllyCompanion-Pairing'
+    Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    if (-not (Get-Process -Id $PairingWindow -ErrorAction SilentlyContinue)) { return }
+    try {
+        New-NetFirewallRule -Name $ruleName -DisplayName 'Ally Companion pairing (temporary)' -Direction Inbound -Action Allow `
+            -Protocol TCP -LocalPort $PairingPort -Profile Private -RemoteAddress LocalSubnet -Program $PythonPath | Out-Null
+        Wait-Process -Id $PairingWindow -Timeout 3600 -ErrorAction SilentlyContinue
+    } finally {
+        Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    }
+}
+
 if ($ShowResult) {
     Show-PairingResult
     exit 0
@@ -495,6 +536,13 @@ $IsSandboxed = [bool]($SandboxRoot -ne '')
 
 if (-not $IsSandboxed -and -not $DryRun -and -not (Test-IsAdministrator)) {
     throw "Administrator privileges are required to configure Windows OpenSSH Server and firewall rules. Right-click PowerShell and select 'Run as Administrator'."
+}
+
+if ($PairingWindow -gt 0) {
+    $ReadyPython = Install-MissingPython
+    if (-not $ReadyPython) { exit 1 }
+    Open-ForPinPairing $ReadyPython
+    exit 0
 }
 
 if (-not $AuthorizedPublicKey -and $AuthorizedKeyFile) {
@@ -534,26 +582,7 @@ if (-not $UserName -or $UserName -match '[\r\n\t"\x27;&|`$<>\\]') {
 }
 
 if (-not $IsSandboxed) {
-    $DetectedPython = Find-RealPython310
-    if (-not $DetectedPython -and $InstallPython) {
-        if ($DryRun) {
-            Write-Output "[DRY-RUN] Would install Python.Python.3.12 via winget."
-        } else {
-            $WingetCmd = Find-Winget
-            if (-not $WingetCmd) {
-                Write-Warning "Python could not be installed, because Windows App Installer (winget) is missing. Get App Installer from the Microsoft Store, then run this again."
-            } else {
-                Write-Output "Installing Python, which Ally Companion needs. This can take a few minutes..."
-                & $WingetCmd install -e --id Python.Python.3.12 --source winget --scope machine --accept-package-agreements --accept-source-agreements
-                $DetectedPython = Find-RealPython310
-            }
-        }
-    }
-    if ($DetectedPython) {
-        Write-Output "Python is ready: $DetectedPython"
-    } elseif (-not $DryRun) {
-        Write-Warning "Python 3.10 or newer was not found on this handheld, and Ally Companion needs it. Check that the handheld is online, then run this again. To install it yourself: winget install -e --id Python.Python.3.12 --source winget --scope machine"
-    }
+    $null = Install-MissingPython
 }
 
 $AllowedSubnets = New-Object System.Collections.Generic.List[string]
@@ -1090,31 +1119,28 @@ def compute_pubkey_fingerprint(pubkey: str) -> str:
     return f"SHA256:{digest_b64}"
 
 
-def _detect_local_lan_subnets() -> list[str]:
-    candidates: set[str] = set()
-    local_ips = lookup_own_addresses()
-
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe_sock:
-            probe_sock.connect(("192.0.2.1", 80))
-            local_ips.append(str(probe_sock.getsockname()[0]))
-    except OSError:
-        pass
-
-    for raw_ip in local_ips:
+def own_home_addresses() -> list[str]:
+    """Return this device's addresses on the home network, the one it uses for the internet first."""
+    found: list[str] = []
+    with contextlib.suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe_sock:
+        probe_sock.connect(("192.0.2.1", 80))  # sends nothing
+        found.append(str(probe_sock.getsockname()[0]))
+    home: list[str] = []
+    for raw_ip in [*found, *lookup_own_addresses()]:
         try:
             addr = ipaddress.IPv4Address(raw_ip)
         except ipaddress.AddressValueError:
             continue
         if addr.is_loopback or addr.is_link_local or addr.is_multicast:
             continue
-        # Skip Tailscale CGNAT 100.64.0.0/10 when listing RFC1918 LAN subnets
-        if addr in ipaddress.IPv4Network("100.64.0.0/10"):
-            continue
-        if addr.is_private:
-            net = ipaddress.IPv4Network(f"{addr}/24", strict=False)
-            candidates.add(str(net))
-    return sorted(candidates)
+        # Not a Tailscale address (100.64.0.0/10)
+        if addr.is_private and addr not in ipaddress.IPv4Network("100.64.0.0/10") and str(addr) not in home:
+            home.append(str(addr))
+    return home
+
+
+def _detect_local_lan_subnets() -> list[str]:
+    return sorted({str(ipaddress.IPv4Network(f"{ip}/24", strict=False)) for ip in own_home_addresses()})
 
 
 def _find_tailscale_cli() -> str:
@@ -1455,15 +1481,15 @@ if (-not (Test-Path -LiteralPath $BundlePath)) {{
     exit 0
 }}
 
+# Read once: what is checked here is what gets unpacked, even if another program changes the file in between.
+$Bundle = [System.IO.File]::ReadAllBytes($BundlePath)
 $ExpectedSha = '{safe_sha}'
 if ($ExpectedSha) {{
     # Not Get-FileHash: that goes missing when this runs from a PowerShell 7 window.
     $Hasher = [System.Security.Cryptography.SHA256]::Create()
-    $Stream = [System.IO.File]::OpenRead($BundlePath)
     try {{
-        $ActualSha = ([System.BitConverter]::ToString($Hasher.ComputeHash($Stream)) -replace '-', '').ToLowerInvariant()
+        $ActualSha = ([System.BitConverter]::ToString($Hasher.ComputeHash($Bundle)) -replace '-', '').ToLowerInvariant()
     }} finally {{
-        $Stream.Dispose()
         $Hasher.Dispose()
     }}
     if ($ActualSha -ne $ExpectedSha) {{
@@ -1479,8 +1505,9 @@ New-Item -ItemType Directory -Path $BaseParent -Force | Out-Null
 
 if (Test-Path -LiteralPath $StageDir) {{ Remove-Item -LiteralPath $StageDir -Recurse -Force }}
 # Not Expand-Archive: a newer one, from PowerShell 7 or an update, may not work in Windows' own PowerShell.
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::ExtractToDirectory($BundlePath, $StageDir)
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$Archive = New-Object System.IO.Compression.ZipArchive((New-Object System.IO.MemoryStream(,$Bundle)))
+try {{ [System.IO.Compression.ZipFileExtensions]::ExtractToDirectory($Archive, $StageDir) }} finally {{ $Archive.Dispose() }}
 
 $LauncherRel = Join-Path $InstallDir 'launchers\\Launch Ally Companion.cmd'
 $MetaObj = [ordered]@{{
@@ -1536,12 +1563,144 @@ if (-not $CfgObj.Contains('pc_streaming_host')) {{ $CfgObj['pc_streaming_host'] 
     (New-Object System.Text.UTF8Encoding($false))
 )
 
-$ShortcutScript = Join-Path $InstallDir 'launchers\\install_windows_shortcut.ps1'
-if (Test-Path -LiteralPath $ShortcutScript) {{
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ShortcutScript
+# Made here and not by the app's own script: other programs of this user can change that one, and this can run as administrator.
+if (Test-Path -LiteralPath $LauncherRel) {{
+    $Shell = New-Object -ComObject WScript.Shell
+    foreach ($Dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {{
+        if (-not $Dir) {{ continue }}
+        New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+        $Shortcut = $Shell.CreateShortcut((Join-Path $Dir 'Ally Companion.lnk'))
+        $Shortcut.TargetPath = $LauncherRel
+        $Shortcut.WorkingDirectory = $InstallDir
+        $Shortcut.WindowStyle = 7
+        $Shortcut.Description = 'Launch Ally Companion local web console'
+        $Shortcut.Save()
+        Write-Output "Created shortcut: $(Join-Path $Dir 'Ally Companion.lnk')"
+    }}
 }}
 Write-Output "Ally Companion is installed on this handheld."
 """
+
+
+PAIR_WITH_PIN_PS1 = r"""#Requires -Version 5.1
+# Opens pairing with a PIN on this handheld. This window has no special rights: it runs files that other programs of this
+# user could change. What needs an administrator is done by Setup-Handheld-Remote.ps1, after Windows has asked.
+param([int]$Port = 8766)
+$ErrorActionPreference = 'Stop'
+# From a PowerShell 7 window comes a list of modules that Windows' own PowerShell cannot load.
+if ($env:SystemRoot) { $env:PSModulePath = "$PSHOME\Modules;$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules;$env:ProgramFiles\WindowsPowerShell\Modules" }
+$SetupScript = Join-Path $PSScriptRoot 'Setup-Handheld-Remote.ps1'
+
+while ($true) {
+    $open = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' -and "$($_.IPv4Connectivity)" -ne 'Disconnected' })
+    if ($open.Count -eq 0) { break }
+    Write-Host ''
+    Write-Host "Windows treats your network '$($open[0].Name)' as Public, which blocks your computer."
+    Write-Host "If this is your home network, open Settings > Network & internet > Wi-Fi > $($open[0].Name) properties,"
+    Write-Host 'and choose Private network. On any other network, close this window.'
+    $null = Read-Host 'Press Enter when that is done'
+}
+
+Write-Host ''
+Write-Host 'Getting this handheld ready. The first time can take several minutes.'
+Write-Host 'Windows will ask for permission. Choose Yes.'
+$helperArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$SetupScript`" -InstallPython -PairingWindow $PID -PairingPort $Port"
+try {
+    $helper = Start-Process -FilePath 'powershell.exe' -ArgumentList $helperArgs -Verb RunAs -WindowStyle Minimized -PassThru
+} catch {
+    Write-Host 'Nothing was changed, because Windows did not get permission.'
+    exit 1
+}
+
+# The installer checks its own files, so it can work while the other window gets Python.
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Install-Handheld-LocalApp.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'Ally Companion could not be added to this handheld.' }
+
+# The other window opens the pairing port once Python is there. The rule names it, and only an administrator can write
+# this list, so what it says can be started. Every user may read it here, and that is quicker than asking the firewall.
+$rules = 'HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules'
+$python = ''
+while (-not $python) {
+    $rule = [string](Get-ItemProperty -LiteralPath $rules -Name 'AllyCompanion-Pairing' -ErrorAction SilentlyContinue).'AllyCompanion-Pairing'
+    if ($rule -match '\|App=([^|]+)\|') { $python = [Environment]::ExpandEnvironmentVariables($Matches[1]) }
+    elseif ($helper.HasExited) { throw 'Python could not be installed. Check that this handheld is online.' }
+    else { Start-Sleep -Seconds 1 }
+}
+
+$parts = Join-Path $PSScriptRoot 'parts'
+if (-not (Test-Path -LiteralPath (Join-Path $parts 'cryptography\__init__.py'))) {
+    Write-Host 'Downloading the part that keeps pairing private...'
+    & $python -I -m pip --isolated install --quiet --disable-pip-version-check --only-binary :all: --index-url https://pypi.org/simple --require-hashes --target $parts -r (Join-Path $PSScriptRoot 'parts.txt')
+    if ($LASTEXITCODE -ne 0) { throw 'A download from the internet did not work. Check that this handheld is online.' }
+}
+$env:PYTHONPATH = (Join-Path $env:LOCALAPPDATA 'AllyCompanion\app\src') + ';' + $parts
+$env:PYTHONDONTWRITEBYTECODE = '1'
+& $python -m ally_companion pair-host --port $Port --keep-going
+exit $LASTEXITCODE
+"""
+
+
+def build_pin_pairing_bundle(repo_or_pkg_root: str | Path | None = None) -> bytes:
+    """Build the ``Pair-This-Handheld.zip`` that is the same for everyone and part of every release.
+
+    It holds no key. The handheld shows a PIN instead, and the computer sends its key after both screens showed the
+    same code. ``build_handheld_bootstrap_bundle`` makes the file with one computer's key in it, for a USB drive.
+    """
+    from .provisioning import _extract_version_from_zip_bytes, build_clean_handheld_app_zip_bytes
+
+    app = build_clean_handheld_app_zip_bytes(repo_or_pkg_root)
+    install = _build_local_app_install_ps1(_extract_version_from_zip_bytes(app), hashlib.sha256(app).hexdigest())
+    cmd = """@echo off
+setlocal EnableExtensions
+title Ally Companion - Pair This Handheld
+if exist "%~dp0Pair-With-PIN.ps1" goto extracted
+echo.
+echo Please extract Pair-This-Handheld.zip first before running this file.
+echo Right-click Pair-This-Handheld.zip, choose "Extract All...", and double-click again.
+echo.
+pause
+exit /b 1
+:extracted
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Pair-With-PIN.ps1"
+set "RC=%ERRORLEVEL%"
+echo.
+if %RC% EQU 0 goto done
+echo This handheld is not paired yet.
+echo   1. Check that the handheld is online.
+echo   2. Double-click this file again.
+echo If it stops again, the text above says why.
+:done
+echo.
+pause
+exit /b %RC%
+"""
+    files = {
+        _PAIR_FILE: _crlf(cmd),
+        "Pair-With-PIN.ps1": _crlf(PAIR_WITH_PIN_PS1),
+        "Setup-Handheld-Remote.ps1": _crlf(_load_setup_handheld_ps1_source(repo_or_pkg_root)),
+        "Install-Handheld-LocalApp.ps1": _crlf(install),
+        "parts.txt": _crlf(_pin_pairing_parts()),
+        "AllyCompanion-LocalApp.zip": app,
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, data in files.items():
+            info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            info.external_attr = (0o100755 if name.endswith(".cmd") else 0o100644) << 16
+            zf.writestr(info, data, zipfile.ZIP_DEFLATED)
+    return buf.getvalue()
+
+
+def _pin_pairing_parts() -> str:
+    """Return exact versions and checksums of ``cryptography`` and what it needs, from the Mac app's list."""
+    listed = (Path(__file__).resolve().parent / "mac_parts" / "wheels.txt").read_text(encoding="utf-8")
+    parts = re.findall(r"(?m)^(?:cryptography|cffi|pycparser|typing-extensions)==.*(?:\n    .*)*", listed)
+    return "\n".join(parts)
+
+
+def _crlf(text: str) -> bytes:
+    # With bare line feeds, cmd.exe can lose a "goto" label.
+    return ("\r\n".join(text.splitlines()) + "\r\n").encode("utf-8")
 
 
 def build_handheld_bootstrap_bundle(
@@ -1678,7 +1837,7 @@ def build_handheld_bootstrap_bundle(
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        cmd_info = zipfile.ZipInfo("1-Double-Click-To-Pair-Handheld.cmd")
+        cmd_info = zipfile.ZipInfo(_PAIR_FILE)
         cmd_info.date_time = (2026, 1, 1, 0, 0, 0)
         cmd_info.external_attr = 0o100755 << 16
         zf.writestr(cmd_info, cmd_crlf.encode("utf-8"))
@@ -1813,7 +1972,7 @@ def _default_windows_apply_pubkey(
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=180,
+                timeout=900,
                 check=False,
             )
             if proc.returncode != 0:
@@ -1831,7 +1990,7 @@ def _default_windows_apply_pubkey(
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=240,
+                timeout=900,
                 check=False,
             )
             if proc.returncode != 0:
@@ -1849,7 +2008,7 @@ def _default_windows_apply_pubkey(
 
 PAIR_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PAIR_APPROVAL_SECONDS = 180
-PAIR_APPLY_TIMEOUT_SECONDS = 420
+PAIR_APPLY_TIMEOUT_SECONDS = 1000  # Windows may first have to download its remote access
 PAIR_RESULT_GRACE_SECONDS = 20
 MAX_PAIR_SESSIONS = 10
 _NONCE_BYTES = 32
@@ -2074,10 +2233,10 @@ class TemporaryPinPairingServer:
             if self.paired:
                 return HTTPStatus.GONE, {"error": "Pairing session has already completed."}
             if time.monotonic() > self.expires_at:
-                return HTTPStatus.GONE, {"error": "Pairing PIN has expired. Start pair-host again."}
+                return HTTPStatus.GONE, {"error": "This PIN has run out. The handheld can show a new one."}
             used = self._attempts_by_ip.get(client_ip, 0)
             if self._locked or used >= self.max_attempts:
-                return HTTPStatus.TOO_MANY_REQUESTS, {"error": "Maximum PIN attempts exceeded."}
+                return HTTPStatus.TOO_MANY_REQUESTS, {"error": "Too many wrong PINs. Start pairing on the handheld again."}
             if not hmac.compare_digest(str(body.get("pin") or "").strip().encode("utf-8"), self.pin.encode("utf-8")):
                 self._attempts_by_ip[client_ip] = used + 1
                 if sum(self._attempts_by_ip.values()) >= self.max_attempts * 10:
@@ -2085,7 +2244,7 @@ class TemporaryPinPairingServer:
                 remaining = max(0, self.max_attempts - used - 1)
                 return (
                     HTTPStatus.FORBIDDEN,
-                    {"error": f"Incorrect 6-digit PIN ({remaining} attempt(s) remaining)."},
+                    {"error": f"That is not the PIN on the handheld. {remaining} more {'try' if remaining == 1 else 'tries'}."},
                 )
             if self._session is not None and self._session.status in ("awaiting_confirmation", "applying"):
                 return HTTPStatus.CONFLICT, {"error": "Another computer is being paired with this handheld."}
@@ -2097,7 +2256,7 @@ class TemporaryPinPairingServer:
             self._sessions_started += 1
             if self._sessions_started > MAX_PAIR_SESSIONS:
                 self._locked = True
-                return HTTPStatus.TOO_MANY_REQUESTS, {"error": "Too many pairing requests. Start pair-host again."}
+                return HTTPStatus.TOO_MANY_REQUESTS, {"error": "Too many pairing requests. Start pairing on the handheld again."}
             self._session = _PairSession(
                 session_id=secrets.token_hex(16),
                 commitment=commitment,
@@ -2238,16 +2397,16 @@ class TemporaryPinPairingServer:
     def _prompt_on_console(self, session_id: str, code: str, client_ip: str) -> None:
         print(f"\nA computer at {client_ip or 'an unknown address'} wants to manage this handheld.")
         print(f"\n    Verification code:  {code}\n")
-        print("Approve only if your computer shows exactly the same code.")
+        print("Your computer shows a code too. Approve only if both are exactly the same.")
         try:
             answer = input("Type yes to approve, or press Enter to refuse: ")
         except EOFError:
             answer = ""
         approved = answer.strip().lower() in ("yes", "y")
         if approved:
-            print("Setting up secure access. This can take a few minutes...", flush=True)
+            print("Setting up access. Windows asks for permission once more: choose Yes. This can take a few minutes...", flush=True)
         if self.respond(session_id, approved):
-            print("Pairing finished.")
+            print("Pairing finished. You can go on at your computer and close this window.")
             return
         with self._guard:
             reason = self._session.error if self._session else ""
@@ -2278,6 +2437,29 @@ class TemporaryPinPairingServer:
             self.httpd.shutdown()
         with contextlib.suppress(OSError):
             self.httpd.server_close()
+
+
+def run_pairing_window(*, bind_host: str, port: int, ttl_seconds: int, keep_going: bool) -> int:
+    """Show the address and a PIN on the handheld until a computer is paired. ``keep_going`` offers a new PIN."""
+    addresses = own_home_addresses()
+    while True:
+        srv = TemporaryPinPairingServer(bind_host=bind_host, port=port, ttl_seconds=ttl_seconds)
+        minutes = max(1, round(srv.ttl_seconds / 60))
+        print("\n================================================================")
+        print("In Ally Companion on your computer, open the Setup Wizard and type:\n")
+        print(f"    Handheld address :  {addresses[0] if addresses else 'not found, check the Wi-Fi'}")
+        print(f"    PIN              :  {srv.pin}\n")
+        if len(addresses) > 1:
+            print(f"If that address does not work, try: {' or '.join(addresses[1:])}")
+        print(f"The PIN works for {minutes} minute{'s' if minutes != 1 else ''}. Leave this window open.")
+        print("================================================================", flush=True)
+        result = srv.serve_until_done()
+        if result == 0 or not keep_going:
+            return result
+        try:
+            input("\nThis PIN has run out. Press Enter for a new one, or close this window: ")
+        except EOFError:
+            return result
 
 
 def _create_ephemeral_pair_tls_context() -> tuple[ssl.SSLContext, bytes]:
@@ -2627,8 +2809,10 @@ def import_config_json(
         nxm_handler_registered=old.nxm_handler_registered,
         game_info_enabled=old.game_info_enabled,
         update_check_enabled=old.update_check_enabled,
+        copy_saves_here=old.copy_saves_here,
         hidden_features=parsed["hidden_features"],
         enabled_features=parsed["enabled_features"],
+        appearance=parsed["appearance"],
     )
     mode = str(parsed.get("mode") or "remote_ssh").strip()
     if mode not in ("remote_ssh", "local_handheld", "auto"):

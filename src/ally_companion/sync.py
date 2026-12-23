@@ -14,6 +14,7 @@ import shutil
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +85,8 @@ NEVER_SYNCED_CONFIG_FIELDS = frozenset({
     "nxm_handler_registered",
     "game_info_enabled",
     "update_check_enabled",
+    "copy_saves_here",
+    "appearance",  # a screen on a desk and one in the hands need different looks
 })
 
 
@@ -1397,7 +1400,7 @@ def _scan_local_save_items_cached(
         return items
 
     for entry in sorted(local_saves_dir.iterdir(), key=lambda p: p.name):
-        if entry.is_symlink():
+        if entry.is_symlink() or entry.name.startswith(".ally-deleting-"):
             continue
         try:
             safe_name = validate_single_folder_name(entry.name, "save backup name")
@@ -1552,7 +1555,7 @@ items = {}
 unsupported = []
 for name in sorted(os.listdir(saves_dir)):
     full = os.path.join(saves_dir, name)
-    if _safe_islink(full) or name.endswith(".ally-incoming"):
+    if _safe_islink(full) or name.endswith(".ally-incoming") or name.startswith(".ally-deleting-"):
         continue
     if os.path.isfile(full) and name.lower().endswith(".zip"):
         if not zipfile.is_zipfile(full):
@@ -1649,7 +1652,6 @@ print(json.dumps({"ok": True, "disk_free": disk_free, "items": items, "unsupport
 
 LUDUSAVI_MIRROR_FOLDER = "Ludusavi"
 _LUDUSAVI_INCOMING_FOLDER = "Ludusavi.incoming"
-_LUDUSAVI_PREVIOUS_FOLDER = "Ludusavi.previous"
 
 
 def _is_usable_ludusavi_entry(name: str, meta: dict[str, Any]) -> bool:
@@ -1809,6 +1811,36 @@ def _upload_checked(
                 future.cancel()
 
 
+def _keep_earlier_copy(device_dir: Path, folder: str, name: str) -> None:
+    """Move this computer's copy of a backup to a dated folder before another version takes its place.
+
+    A handheld that was reset makes backups of its fresh saves. They must not push out the only copy of the old ones,
+    so an earlier version goes only when it is older than 30 days, or when there are 20 newer ones. Three always stay.
+    """
+    earlier = device_dir / f"{folder}.previous"
+    undated = earlier / name  # how version 1.0.0 kept the one before
+    if _local_io(undated).is_dir() and not re.fullmatch(r"\d{8}-\d{6}(?:-\d+)?", name):
+        made = datetime.fromtimestamp(_local_io(undated).stat().st_mtime).astimezone().strftime("%Y%m%d-%H%M%S")
+        _move_aside(undated, earlier, made, name)
+    _move_aside(device_dir / folder / name, earlier, datetime.now().astimezone().strftime("%Y%m%d-%H%M%S"), name)
+    kept = sorted((d for d in _local_io(earlier).iterdir() if _local_io(d / name).exists()), key=lambda d: d.name, reverse=True)
+    limit = (datetime.now().astimezone() - timedelta(days=30)).strftime("%Y%m%d-%H%M%S")
+    for number, dated in enumerate(kept):
+        if number >= 3 and (number >= 20 or dated.name < limit):
+            with contextlib.suppress(OSError):
+                _remove_tree(dated / name)
+                dated.rmdir()  # only when no other backup of that moment is in it
+
+
+def _move_aside(current: Path, earlier: Path, stamp: str, name: str) -> None:
+    target, number = earlier / stamp / name, 1
+    while _local_io(target).exists():
+        number += 1
+        target = earlier / f"{stamp}-{number}" / name
+    _local_io(target.parent).mkdir(parents=True, exist_ok=True)
+    os.replace(_local_io(current), _local_io(target))
+
+
 def _download_ludusavi_game(
     transport: HandheldTransport,
     reader: _SmallFileReader,
@@ -1828,7 +1860,6 @@ def _download_ludusavi_game(
     """
     current = device_dir / LUDUSAVI_MIRROR_FOLDER / name
     incoming = device_dir / _LUDUSAVI_INCOMING_FOLDER / name
-    previous = device_dir / _LUDUSAVI_PREVIOUS_FOLDER / name
     _remove_tree(incoming)
     fetched = 0
     try:
@@ -1864,9 +1895,7 @@ def _download_ludusavi_game(
 
     _local_io(current).parent.mkdir(parents=True, exist_ok=True)
     if _local_io(current).exists():
-        _remove_tree(previous)
-        _local_io(previous).parent.mkdir(parents=True, exist_ok=True)
-        os.replace(_local_io(current), _local_io(previous))
+        _keep_earlier_copy(device_dir, LUDUSAVI_MIRROR_FOLDER, name)
     os.replace(_local_io(incoming), _local_io(current))
     return fetched
 
@@ -1928,8 +1957,14 @@ def sync_save_snapshots(
     chunk_size: int = DEFAULT_TRANSFER_CHUNK_SIZE,
     progress: Any | None = None,
     timeout: int = 120,
+    direction: str = "both",
 ) -> dict[str, Any]:
-    """Mirror missing save backup archives bidirectionally between handheld and PC/Mac with SHA-256 verification."""
+    """Copy missing save backups between the handheld and this computer, and check every file by its SHA-256.
+
+    ``direction`` is "to_computer", "to_handheld" or "both".
+    """
+    if direction not in ("both", "to_computer", "to_handheld"):
+        raise SafetyViolationError("Choose where the backups should be copied to.")
     active_cfg = cfg or (load_config() if config_directory is None else CompanionConfig())
     _assert_not_local_handheld_self_sync(active_cfg, transport, remote_saves_dir_override)
     eff_key = _slugify_device_key(device_key) if device_key.strip() else resolve_device_sync_key(active_cfg)
@@ -1982,14 +2017,23 @@ def sync_save_snapshots(
 
     to_download = [name for name in sorted(remote_items) if name not in local_items]
     to_upload = [name for name in sorted(local_items) if name not in remote_items]
+    if direction == "to_computer":
+        to_upload = []
+    elif direction == "to_handheld":
+        to_download = []
 
     already_synced: list[str] = []
     conflicts: list[dict[str, str]] = []
+    replaced_here: list[str] = []
     for common_name in sorted(set(remote_items) & set(local_items)):
         r_sha = str(remote_items[common_name].get("sha256") or "").lower()
         l_sha = str(local_items[common_name].get("sha256") or "").lower()
         if r_sha and r_sha == l_sha:
             already_synced.append(common_name)
+        elif direction == "to_computer" and r_sha:
+            # A backup never changes after it was made, so one of the two is damaged. The copy here is kept as well.
+            to_download.append(common_name)
+            replaced_here.append(common_name)
         else:
             conflicts.append({
                 "name": common_name,
@@ -2009,6 +2053,10 @@ def sync_save_snapshots(
             ludusavi_download.append(name)
     taken = {n.lower() for n in [*ludusavi_remote, *remote_items, *(u["name"] for u in unsupported_items)]}
     ludusavi_upload = [name for name in ludusavi_local if name.lower() not in taken]
+    if direction == "to_computer":
+        ludusavi_upload = []
+    elif direction == "to_handheld":
+        ludusavi_download = []
 
     upload_bytes_needed = sum(int(local_items[name].get("size_bytes") or 0) for name in to_upload)
     upload_bytes_needed += sum(int(f["bytes"]) for name in ludusavi_upload for f in ludusavi_local[name].values())
@@ -2075,6 +2123,8 @@ def sync_save_snapshots(
         }
 
     local_saves_dir.mkdir(parents=True, exist_ok=True)
+    for name in replaced_here:
+        _keep_earlier_copy(device_dir, local_saves_dir.name, name)
     total_transfer_bytes = download_bytes_needed + upload_bytes_needed
     bytes_completed = 0
     count = len(to_download) + len(to_upload) + len(ludusavi_download) + len(ludusavi_upload)
@@ -2260,6 +2310,88 @@ def sync_save_snapshots(
         "bytes_downloaded": sum(int(r["bytes"]) for r in downloaded_records),
         "bytes_uploaded": sum(int(r["bytes"]) for r in uploaded_records),
     }
+
+
+def _this_computers_saves(cfg: CompanionConfig, config_directory: Path | None) -> tuple[Path, Path]:
+    device_dir = synced_device_dir(device_key=resolve_device_sync_key(cfg), cfg=cfg, config_directory=config_directory)
+    return device_dir / "Saves", device_dir / LUDUSAVI_MIRROR_FOLDER
+
+
+def copies_on_this_computer(
+    listing: dict[str, Any], *, cfg: CompanionConfig, config_directory: Path | None = None
+) -> dict[str, Any]:
+    """Say for every backup on the handheld whether this computer has it too: "yes", "different" or "no".
+
+    Quick, because it reads no saves: a copied backup gets its manifest last and keeps its size, and every new backup
+    of a game changes the game's mapping file.
+    """
+    saves_dir, games_dir = _this_computers_saves(cfg, config_directory)
+    on_handheld: set[str] = set()
+    state: dict[str, str] = {}
+    marks: dict[str, str] = {}
+    for snap in listing.get("snapshots") or []:
+        name = str(snap.get("snapshot_id") or "")
+        on_handheld.add(name)
+        if snap.get("kind") == "ludusavi":
+            marks = {str(game): str(mark) for game, mark in (snap.get("marks") or {}).items()}
+            here = {}
+            for game in snap.get("games") or []:
+                mapping = _local_io(games_dir / str(game) / "mapping.yaml")
+                with contextlib.suppress(OSError, ValueError):
+                    here[game] = hashlib.sha256(mapping.read_bytes()).hexdigest()
+            same = [game for game in here if here[game] == marks.get(str(game))]
+            state[name] = "yes" if len(same) == len(snap.get("games") or []) else "different" if here else "no"
+        else:
+            copied = saves_dir / name
+            state[name] = _copy_state(copied, snap)
+    only_here = 0
+    with contextlib.suppress(OSError):
+        only_here += sum(
+            1 for p in saves_dir.iterdir()
+            if p.name not in on_handheld and not p.name.startswith(".ally-deleting-") and (p.suffix.lower() == ".zip" or (p / "snapshot_manifest.json").is_file())
+        )
+    with contextlib.suppress(OSError):
+        only_here += sum(1 for p in games_dir.iterdir() if p.name not in marks and (p / "mapping.yaml").is_file())
+    return {"state": state, "only_here": only_here, "folder": str(saves_dir.parent)}
+
+
+def _copy_state(copied: Path, snap: dict[str, Any]) -> str:
+    """A copy with another size than the backup is damaged. Copying again replaces it."""
+    try:
+        if copied.is_file():
+            size = _local_io(copied).stat().st_size
+        elif (copied / "snapshot_manifest.json").is_file():
+            size = 0
+            for folder, _dirs, files in os.walk(_local_io(copied)):
+                size += sum(os.path.getsize(os.path.join(folder, f)) for f in files)
+        else:
+            return "no"
+    except OSError:
+        return "no"
+    expected = snap.get("archive_bytes")
+    return "yes" if expected is None or size == int(expected) else "different"
+
+
+def delete_copy_on_this_computer(name: str, *, cfg: CompanionConfig, config_directory: Path | None = None) -> bool:
+    """Delete this computer's copy of one backup. False when there is none."""
+    if validate_single_folder_name(name, "backup name") != name:
+        return False
+    copied = _this_computers_saves(cfg, config_directory)[0] / name
+    with contextlib.suppress(OSError):  # what an earlier attempt could not finish
+        for left in copied.parent.glob(".ally-deleting-*"):
+            _remove_tree(left)
+    if copied.is_symlink():
+        return False
+    if copied.is_file() and copied.suffix.lower() == ".zip":
+        copied.unlink()
+        return True
+    if not (copied / "snapshot_manifest.json").is_file():
+        return False
+    gone = copied.with_name(f".ally-deleting-{copied.name}")
+    _remove_tree(gone)
+    copied.rename(gone)
+    _remove_tree(gone)
+    return True
 
 
 def run_full_companion_sync(

@@ -99,7 +99,7 @@ export default function OverviewScreen(): React.ReactElement {
                 >
                   <Text
                     style={{
-                      color: active ? '#FFFFFF' : colors.textPrimary,
+                      color: active ? colors.onAccent : colors.textPrimary,
                       fontSize: 12,
                       fontWeight: '600',
                     }}

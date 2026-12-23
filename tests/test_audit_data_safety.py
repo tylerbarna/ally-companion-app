@@ -660,7 +660,8 @@ class TestSyncUploadsAndMedia(_TempCase):
         self.assertLess(second["bytes_downloaded"], first["bytes_downloaded"] + 1)
         rel = Path("Hades", "backup-1", "drive-C", "a.sav")
         self.assertEqual((mirror / rel).read_text(encoding="utf-8"), "two")
-        self.assertEqual((mirror.with_name("Ludusavi.previous") / rel).read_text(encoding="utf-8"), "one")
+        kept = [p.read_text(encoding="utf-8") for p in mirror.with_name("Ludusavi.previous").glob(f"*/{rel.as_posix()}")]
+        self.assertEqual(kept, ["one"])
 
     def test_failed_ludusavi_download_keeps_the_existing_copy(self) -> None:
         self._ludusavi_game("one")

@@ -229,6 +229,14 @@ class TextTests(unittest.TestCase):
             self.assertEqual((app / "src" / "ally_companion" / "__main__.py").read_text(encoding="utf-8"), "print(1)")
             self.assertEqual(json.loads((app / "installed_version.json").read_text(encoding="utf-8"))["version"], "9.9.9")
 
+    def test_the_installer_starts_nothing_from_a_folder_others_can_change(self) -> None:
+        text = _build_local_app_install_ps1("1.0.0", "ab" * 32)
+        self.assertNotIn("powershell.exe", text)
+        self.assertNotIn("install_windows_shortcut", text)
+        self.assertEqual(text.count("$BundlePath)"), 3)  # is it given, is it there, and read once
+        self.assertIn("ComputeHash($Bundle)", text)
+        self.assertIn("MemoryStream(,$Bundle)", text)
+
     def test_the_connection_starts_programs_without_looking_in_the_start_folder(self) -> None:
         for exe in ("python", r"C:\Python312\python.exe", r"C:\Program Files\Python312\python.exe"):
             for script in (None, "print(1)"):

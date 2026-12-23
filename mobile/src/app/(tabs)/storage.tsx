@@ -403,7 +403,7 @@ export default function StorageScreen(): React.ReactElement {
             >
               <Text
                 style={{
-                  color: active ? '#FFFFFF' : colors.textPrimary,
+                  color: active ? colors.onAccent : colors.textPrimary,
                   fontSize: 13,
                   fontWeight: '700',
                 }}
@@ -530,11 +530,11 @@ export default function StorageScreen(): React.ReactElement {
                     style={[
                       styles.actionBtn,
                       {
-                        backgroundColor: isAsleep ? colors.border : colors.accent,
+                        backgroundColor: isAsleep ? colors.surfaceElevated : colors.accent,
                       },
                     ]}
                   >
-                    <Text style={styles.actionBtnText}>
+                    <Text style={[styles.actionBtnText, { color: isAsleep ? colors.textSecondary : colors.onAccent }]}>
                       {isAsleep ? 'Wake Handheld to Move' : `Move to ${targetDrive}`}
                     </Text>
                   </Pressable>
@@ -593,10 +593,10 @@ export default function StorageScreen(): React.ReactElement {
               testID="send-files-button"
               style={[
                 styles.actionBtn,
-                { backgroundColor: isAsleep ? colors.border : colors.accent },
+                { backgroundColor: isAsleep ? colors.surfaceElevated : colors.accent },
               ]}
             >
-              <Text style={styles.actionBtnText}>
+              <Text style={[styles.actionBtnText, { color: isAsleep ? colors.textSecondary : colors.onAccent }]}>
                 {isAsleep ? 'Wake Handheld to Send Files' : 'Send File from Phone'}
               </Text>
             </Pressable>
@@ -715,10 +715,10 @@ export default function StorageScreen(): React.ReactElement {
               testID="preview-sd-ntfs-button"
               style={[
                 styles.actionBtn,
-                { backgroundColor: isAsleep ? colors.border : colors.accent },
+                { backgroundColor: isAsleep ? colors.surfaceElevated : colors.accent },
               ]}
             >
-              <Text style={styles.actionBtnText}>
+              <Text style={[styles.actionBtnText, { color: isAsleep ? colors.textSecondary : colors.onAccent }]}>
                 Check the Card
               </Text>
             </Pressable>
@@ -746,10 +746,10 @@ export default function StorageScreen(): React.ReactElement {
               testID="preview-shader-cleaner-button"
               style={[
                 styles.actionBtn,
-                { backgroundColor: isAsleep ? colors.border : colors.accent },
+                { backgroundColor: isAsleep ? colors.surfaceElevated : colors.accent },
               ]}
             >
-              <Text style={styles.actionBtnText}>
+              <Text style={[styles.actionBtnText, { color: isAsleep ? colors.textSecondary : colors.onAccent }]}>
                 Look for Leftovers
               </Text>
             </Pressable>
@@ -941,7 +941,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   actionBtnText: {
-    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
   },

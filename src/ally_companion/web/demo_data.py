@@ -8,6 +8,7 @@ import math
 import struct
 import time
 import zlib
+from datetime import datetime, timedelta
 from typing import Any
 
 from ..features.battery import evaluate_bag_safety
@@ -234,6 +235,20 @@ def demo_save_scan() -> dict[str, Any]:
         },
         "emulators": [[f"D:/Emulation/saves/retroarch/{n}.srm", 32768, now - day * n] for n in range(1, 9)],
     })
+
+
+def new_demo_old_backups() -> list[dict[str, Any]]:
+    def one(name: str, kind: str, days: int, games: list[str], files: int, size: int) -> dict[str, Any]:
+        made = datetime.now().astimezone() - timedelta(days=days)
+        return {
+            "snapshot_id": name, "kind": kind, "created_at": made.isoformat(timespec="seconds"), "size_bytes": size,
+            "game_count": len(games), "file_count": files, "games": games,
+        }
+
+    return [
+        one("EmuDeckSaves_sample.zip", "emudeck_zip", 9, ["EmuDeck Saves"], 12, 256 * 1024),
+        one("pre_restore_sample", "pre_restore", 16, ["Stardew Valley"], 6, 4 * 1024**2),
+    ]
 
 
 def new_demo_backups() -> dict[str, dict[str, Any]]:

@@ -453,7 +453,7 @@ export default function ModsScreen(): React.ReactElement {
               >
                 <Text
                   style={{
-                    color: active ? '#FFFFFF' : colors.textPrimary,
+                    color: active ? colors.onAccent : colors.textPrimary,
                     fontSize: 13,
                     fontWeight: '700',
                   }}
@@ -594,10 +594,10 @@ export default function ModsScreen(): React.ReactElement {
             testID="open-fomod-installer-button"
             style={[
               styles.primaryBtn,
-              { backgroundColor: isAsleep ? colors.border : colors.accent },
+              { backgroundColor: isAsleep ? colors.surfaceElevated : colors.accent },
             ]}
           >
-            <Text style={styles.primaryBtnText}>
+            <Text style={[styles.primaryBtnText, { color: isAsleep ? colors.textSecondary : colors.onAccent }]}>
               Add a Mod (.zip)
             </Text>
           </Pressable>
@@ -631,7 +631,7 @@ export default function ModsScreen(): React.ReactElement {
             testID="search-mod-catalog-button"
             style={[styles.searchBtn, { backgroundColor: colors.accent }]}
           >
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+            <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 13 }}>
               Search
             </Text>
           </Pressable>
@@ -847,7 +847,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   primaryBtnText: {
-    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
   },

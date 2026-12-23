@@ -93,7 +93,9 @@ from ..features.roms import MAX_ROM_BYTES, add_rom, check_file_type, list_rom_li
 from ..features.save_picker import back_up_chosen, find_saves, for_display, load_scan, store_scan
 from ..features.saves import (
     check_cloud_save_sync_health,
+    delete_save_snapshot,
     list_save_snapshots,
+    only_backup_of,
     preview_or_restore_save_snapshot,
     run_save_backup,
 )
@@ -153,6 +155,8 @@ from ..safety import (
 )
 from ..sync import (
     capture_shared_settings,
+    copies_on_this_computer,
+    delete_copy_on_this_computer,
     diff_shared_settings,
     load_cached_handheld_snapshot,
     record_local_mutation,
@@ -161,6 +165,7 @@ from ..sync import (
     sync_bidirectional_state,
     sync_save_snapshots,
 )
+from ..themes import clean_appearance, describe_appearance
 from ..transport import HandheldTransport, LocalWindowsTransport, SshTransport
 from ..update_helper import (
     confirm_started,
@@ -188,6 +193,7 @@ from .demo_data import (
     new_demo_leftovers,
     new_demo_mods,
     new_demo_nexus_links,
+    new_demo_old_backups,
     new_demo_roms,
 )
 from .native_window import end_program_soon, launch_native_or_app_window, show_running_app
@@ -290,6 +296,15 @@ def update_shared_config(
                     setattr(live, item.name, copy.deepcopy(new))
                     if saved is not None and live_saved is not None and saved[0] == live_saved[0]:
                         live_saved[1][item.name] = copy.deepcopy(saved[1].get(item.name))
+
+
+def _not_copied(saves: dict[str, Any]) -> str:
+    """Say what a copy of the save backups left out, or return an empty string."""
+    different = [str(c.get("name") or "") for c in saves.get("conflicts") or []]
+    said = [str(w) for w in saves.get("warnings") or []]
+    if different:
+        said.append(f"Not copied, because the other place has a different version with the same name: {', '.join(different[:5])}.")
+    return " ".join(said)
 
 
 @contextlib.contextmanager
@@ -461,6 +476,8 @@ class ConsoleState:
     demo_leftovers: list[dict[str, Any]] = field(default_factory=new_demo_leftovers)
     demo_skipped_saves: list[str] = field(default_factory=list)
     demo_backups: dict[str, dict[str, Any]] = field(default_factory=new_demo_backups)
+    demo_old_backups: list[dict[str, Any]] = field(default_factory=new_demo_old_backups)
+    demo_copied: dict[str, int] = field(default_factory=dict)  # backup -> how new it was when it was copied
     _cached_overview: dict[str, Any] | None = field(default=None, repr=False)
     _cached_at: float = field(default=0.0, repr=False)
     _staging_tmp: tempfile.TemporaryDirectory[str] | None = field(default=None, repr=False)
@@ -546,6 +563,18 @@ class ConsoleState:
     @property
     def session_cookie_name(self) -> str:
         return f"ally_session_{self.port}"
+
+    def demo_copy_backups(self) -> None:
+        newest = max(b["at"] for b in self.demo_backups.values())
+        self.demo_copied = {"ludusavi_latest": newest, **{b["snapshot_id"]: 1 for b in self.demo_old_backups}}
+
+    def demo_copy_state(self) -> dict[str, str]:
+        newest = max(b["at"] for b in self.demo_backups.values())
+        copied = self.demo_copied.get("ludusavi_latest")
+        return {
+            "ludusavi_latest": "no" if copied is None else "yes" if copied == newest else "different",
+            **{b["snapshot_id"]: "yes" if b["snapshot_id"] in self.demo_copied else "no" for b in self.demo_old_backups},
+        }
 
     def config_snapshot(self) -> CompanionConfig:
         """Return a private copy of the settings, safe to pass to code that contacts the handheld."""
@@ -1573,7 +1602,12 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             nonce = secrets.token_urlsafe(18)
             self._send_html(
                 HTTPStatus.OK,
-                render_console_html(self.state.token, auto_open_wizard=auto_wiz, csp_nonce=nonce),
+                render_console_html(
+                    self.state.token,
+                    auto_open_wizard=auto_wiz,
+                    csp_nonce=nonce,
+                    appearance=self.state.config_snapshot().appearance,
+                ),
                 script_nonce=nonce,
             )
             return
@@ -1795,9 +1829,13 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/saves/snapshots":
-                self._send_operational_json(
-                    list_save_snapshots(transport, preferred_data_root=data_root)
-                )
+                listing = list_save_snapshots(transport, preferred_data_root=data_root)
+                copy_cfg = self.state.config_snapshot()
+                if listing.get("ok") and copy_cfg.resolved_mode() != "local_handheld":
+                    listing["copies"] = {
+                        **copies_on_this_computer(listing, cfg=copy_cfg), "always": copy_cfg.copy_saves_here,
+                    }
+                self._send_operational_json(listing)
                 return
 
             if path == "/api/saves/list":
@@ -2082,6 +2120,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         if path == "/api/saves/snapshots":
             last = self.state.demo_backups
             made = max(b["at"] for b in last.values())
+            older = self.state.demo_old_backups
             snapshot = {
                 "snapshot_id": "ludusavi_latest",
                 "kind": "ludusavi",
@@ -2093,7 +2132,13 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             }
             self._send_json(
                 HTTPStatus.OK,
-                {"ok": True, "backup_dir": "D:\\AllyCompanion\\Saves", "snapshots": [snapshot], "last_backups": last},
+                {
+                    "ok": True, "backup_dir": "D:\\AllyCompanion\\Saves", "snapshots": [snapshot, *older], "last_backups": last,
+                    "copies": {
+                        "state": self.state.demo_copy_state(), "only_here": 0, "always": self.state.config.copy_saves_here,
+                        "folder": "",
+                    },
+                },
             )
             return
         if path == "/api/saves/list":
@@ -2343,6 +2388,44 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     upload_slot.rmdir()
                 except OSError:
                     pass
+
+    def _this_handheld(self) -> tuple[CompanionConfig, Any]:
+        """Settings and connection that belong together, for a job during which another handheld can be chosen."""
+        with self.state._config_lock:
+            return self.state.config_snapshot(), self.state.make_transport()
+
+    def _start_save_copy(self, direction: str) -> None:
+        """Copy the backups that are missing on this computer, or on the handheld, in the background."""
+        if direction not in ("to_computer", "to_handheld"):
+            raise SafetyViolationError("Choose where the backups should be copied to.")
+        is_demo = self.state.demo_mode and self.state.transport_override is None
+        copy_cfg, copy_from = self._this_handheld()
+
+        def _worker(rep: ProgressReporter) -> dict[str, Any]:
+            try:
+                if is_demo:
+                    for step in range(1, 11):
+                        rep.raise_if_cancelled()
+                        rep.update(message="Copying 3 save backups", bytes_done=step * 2**20, bytes_total=10 * 2**20)
+                        time.sleep(0.2)
+                    self.state.demo_copy_backups()
+                    saves: dict[str, Any] = {"downloaded": ["Hades", "Stardew Valley", "Emulator saves"], "uploaded": []}
+                else:
+                    saves = sync_save_snapshots(copy_from, cfg=copy_cfg, progress=rep, direction=direction)
+            except JobCancelledError:
+                raise JobCancelledError("Stopped. Save backups that were already copied are kept.") from None
+            copied = len(saves["downloaded"]) + len(saves["uploaded"])
+            place = "this computer" if direction == "to_computer" else "the handheld"
+            said = f"{'1 save backup' if copied == 1 else f'{copied} save backups'} copied to {place}."
+            if not copied:
+                said = f"All your save backups were already on {place}."
+            if left := _not_copied(saves):
+                said = f"{said if copied else 'Nothing was copied.'} {left}"
+            rep.update(message=said)
+            return {"ok": True, **{k: saves.get(k, []) for k in ("downloaded", "uploaded", "conflicts", "warnings")}}
+
+        job = self.state.job_manager.submit("sync.copy_saves", _worker)
+        self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
 
     def _start_save_sync(self) -> None:
         """Match the settings, then copy save backups both ways, in the background."""
@@ -2789,6 +2872,17 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 if not on:
                     forget_game_info(self.state.game_info_dir())
                 self._send_json(HTTPStatus.OK, {"ok": True, "enabled": on})
+                return
+
+            if path == "/api/appearance":
+                # Without "save" the page only tries a look on. Nothing is kept then.
+                wanted = body.get("appearance")
+                look = clean_appearance(self.state.config_snapshot().appearance if wanted is None else wanted)
+                if body.get("save") is True:
+                    with self.state.edit_config() as cfg:
+                        cfg.appearance = look
+                        save_config(cfg)
+                self._send_json(HTTPStatus.OK, {"ok": True, **describe_appearance(look, with_themes=body.get("themes") is True)})
                 return
 
             if path == "/api/mods/nexus-links/download":
@@ -3334,12 +3428,47 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._start_save_sync()
                 return
 
+            if path in ("/api/saves/copy", "/api/saves/copy-always"):
+                if self.state.config_snapshot().resolved_mode() == "local_handheld":
+                    raise SafetyViolationError("Open Ally Companion on your computer to copy the backups there.")
+                if path == "/api/saves/copy":
+                    self._start_save_copy(str(body.get("direction") or ""))
+                    return
+                with self.state.edit_config() as cfg:
+                    cfg.copy_saves_here = body.get("on") is True
+                    save_config(cfg)
+                self._send_json(HTTPStatus.OK, {"ok": True, "always": body.get("on") is True})
+                return
+
             if self.state.demo_mode and self.state.transport_override is None:
                 self._handle_demo_post(path, body)
                 return
 
             transport = self.state.make_transport()
             data_root = self.state.config.data_root
+
+            if path == "/api/saves/delete":
+                gone_name, is_dry = str(body.get("snapshot_id") or ""), bool(body.get("dry_run", True))
+                lock_ctx = (
+                    contextlib.nullcontext()
+                    if is_dry
+                    else self.state.lock_manager.acquire("saves.delete", holder="desktop_web")
+                )
+                gone_cfg, gone_from = self._this_handheld()
+                with lock_ctx:
+                    gone = delete_save_snapshot(
+                        gone_from, snapshot_id=gone_name, dry_run=is_dry, preferred_data_root=gone_cfg.data_root
+                    )
+                    if not is_dry and body.get("also_here") is True:
+                        try:
+                            gone["deleted_here"] = delete_copy_on_this_computer(gone_name, cfg=gone_cfg)
+                        except OSError as exc:
+                            gone["deleted_here"] = False
+                            gone.setdefault("warnings", []).append(
+                                f"The copy on this computer could not be deleted completely. ({exc.strerror or exc})"
+                            )
+                self._send_operational_json(gone)
+                return
 
             if path == "/api/sync/run":
                 with self.state._sync_lock:
@@ -3602,7 +3731,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
 
             if path == "/api/saves/backup-chosen":
                 games, parts = _chosen_saves(body)
-                pick_cfg = self.state.config_snapshot()
+                pick_cfg, pick_from = self._this_handheld()
                 scan = load_scan(pick_cfg)["scan"]
                 if not scan:
                     raise SafetyViolationError("Choose Find My Saves first.")
@@ -3611,8 +3740,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
 
                 def _chosen_worker(rep: ProgressReporter) -> dict[str, Any]:
                     try:
-                        return back_up_chosen(
-                            self.state.make_transport(),
+                        made = back_up_chosen(
+                            pick_from,
                             scan,
                             games=games,
                             parts=parts,
@@ -3622,6 +3751,18 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                         )
                     finally:
                         self.state.invalidate_cache()
+                    if made.get("ok") and pick_cfg.copy_saves_here and pick_cfg.resolved_mode() != "local_handheld":
+                        # The backup is made by now, so a copy that fails must not make it look as if there was none.
+                        try:
+                            left = _not_copied(
+                                sync_save_snapshots(pick_from, cfg=pick_cfg, progress=rep, direction="to_computer")
+                            )
+                            made["copy_problem" if left else "copied_here"] = left or True
+                        except JobCancelledError:
+                            made["copy_problem"] = "You stopped it."
+                        except (OSError, RuntimeError, ValueError) as exc:
+                            made["copy_problem"] = str(exc)
+                    return made
 
                 job = self.state.job_manager.submit("saves.backup", _chosen_worker)
                 self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
@@ -4180,6 +4321,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             "/api/presets/apply": "presets.apply",
             "/api/saves/backup": "saves.backup",
             "/api/saves/restore": "saves.restore",
+            "/api/saves/delete": "saves.delete",
             "/api/storage/move": "storage.move",
             "/api/storage/archive": "storage.archive",
             "/api/storage/restore-archive": "storage.restore_archive",
@@ -4230,10 +4372,14 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 time.sleep(0.25)
                 if not finding and (name not in parts or name not in self.state.demo_backups):
                     self.state.demo_backups[name] = {"at": int(time.time()), "single_saves": name in parts}
-            return {
+            made = {
                 "ok": True, "preview": True, "backup_dir": "D:\\AllyCompanion\\Saves",
                 "games_saved": len(steps), "games_asked": len(steps), "error": "", "warnings": [],
             }
+            if not finding and self.state.config.copy_saves_here:
+                self.state.demo_copy_backups()
+                made["copied_here"] = True
+            return made
 
         job = self.state.job_manager.submit(
             "saves.find" if finding else "saves.backup", _worker, needs_lock=not finding
@@ -4273,6 +4419,19 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     },
                 },
             )
+            return
+        if path == "/api/saves/delete":
+            name = str(body.get("snapshot_id") or "")
+            listed = [
+                {"snapshot_id": "ludusavi_latest", "kind": "ludusavi", "games": sorted(self.state.demo_backups)},
+                *self.state.demo_old_backups,
+            ]
+            if name not in [b["snapshot_id"] for b in self.state.demo_old_backups]:
+                raise SafetyViolationError("This backup is not on the handheld any more.")
+            only = only_backup_of({"snapshots": listed}, name)
+            if not is_dry:
+                self.state.demo_old_backups = [b for b in self.state.demo_old_backups if b["snapshot_id"] != name]
+            self._send_json(HTTPStatus.OK, {"ok": True, "dry_run": is_dry, "snapshot_id": name, "only_backup_of": only})
             return
         if path == "/api/saves/restore":
             self._send_json(

@@ -178,14 +178,14 @@ export const PreviewConfirmSheet: React.FC<PreviewConfirmSheetProps> = ({
                 styles.button,
                 {
                   backgroundColor: !canConfirm
-                    ? colors.border
+                    ? colors.surfaceElevated
                     : destructive
                       ? colors.danger
                       : colors.accent,
                 },
               ]}
             >
-              <Text style={[styles.buttonText, { color: '#FFFFFF' }]}>
+              <Text style={[styles.buttonText, { color: !canConfirm ? colors.textSecondary : destructive ? colors.onDanger : colors.onAccent }]}>
                 {busy ? 'Working...' : confirmLabel}
               </Text>
             </Pressable>

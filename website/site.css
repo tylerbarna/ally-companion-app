@@ -1,0 +1,24 @@
+:root, [data-md-color-scheme] { --md-default-fg-color--light: var(--md-default-fg-color); }
+.md-typeset h1, .md-typeset h2 { font-weight: 700; letter-spacing: 0; }
+.md-content .md-typeset a:not(.md-button, .headerlink) { text-decoration: underline; text-underline-offset: 2px; }
+.md-typeset .md-button { margin: 0 .4rem .4rem 0; }
+.md-typeset img { border: 1px solid var(--md-default-fg-color--lightest); border-radius: 8px; }
+.md-typeset summary { font-weight: 700; }
+[data-md-color-scheme="slate"] .md-typeset .md-button:not(.md-button--primary) { color: var(--md-typeset-a-color); border-color: currentcolor; }
+
+#guide [hidden] { display: none; }
+#guide .choices { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); margin: 1rem 0; }
+#guide .choices button { align-content: start; border: 2px solid var(--md-typeset-a-color); border-radius: 8px; cursor: pointer; display: grid; gap: .3rem; padding: .8rem; text-align: left; }
+#guide .choices button:hover { background: var(--md-code-bg-color); }
+#guide h2:focus { outline: none; }
+#guide button:focus-visible, #guide a:focus-visible, #guide summary:focus-visible { outline: 3px solid var(--md-typeset-a-color); outline-offset: 2px; }
+#guide .where { font-weight: 700; margin: 1rem 0 0; }
+#guide .where + h2 { margin-top: .2rem; }
+#guide .see { border-left: 4px solid var(--md-typeset-a-color); padding: .2rem .8rem; }
+#guide dt { font-weight: 700; margin-top: .8rem; }
+#guide dd { margin: .2rem 0 0; }
+#progress { align-items: center; display: flex; flex-wrap: wrap; gap: .8rem; }
+#progress progress { accent-color: var(--md-typeset-a-color); flex: 1 1 8rem; }
+#change { color: var(--md-typeset-a-color); cursor: pointer; min-height: 2.2rem; text-decoration: underline; }
+#steps-nav { display: flex; gap: .6rem; justify-content: space-between; margin: 1.5rem 0; }
+#steps-nav button { cursor: pointer; }

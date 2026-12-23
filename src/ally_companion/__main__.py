@@ -61,8 +61,7 @@ from .locks import OperationLockedError, OperationLockManager
 from .pairing_wizard import (
     DEFAULT_PAIR_PORT,
     DEFAULT_PAIR_TTL_SECONDS,
-    TemporaryPinPairingServer,
-    run_local_preflight,
+    run_pairing_window,
 )
 from .provisioning import deploy_local_app_to_handheld, inspect_handheld_local_app_status
 from .safety import SafetyViolationError
@@ -163,6 +162,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     pair_p.add_argument("--port", type=int, default=DEFAULT_PAIR_PORT)
     pair_p.add_argument("--timeout", type=int, default=DEFAULT_PAIR_TTL_SECONDS)
     pair_p.add_argument("--bind", default="0.0.0.0")
+    pair_p.add_argument("--keep-going", action="store_true", help="Offer a new PIN when one has run out")
 
     save_p = sub.add_parser("backup-saves", help="Preview, back up, list, or restore game save snapshots")
     save_p.add_argument("--apply", action="store_true", help="Write backup or restore (defaults to preview)")
@@ -470,23 +470,9 @@ def _main(argv: list[str] | None = None) -> int:
             return 1
 
     if args.cmd == "pair-host":
-        preflight = run_local_preflight(cfg)
-        subnets = (preflight.get("network") or {}).get("lan_subnets") or []
-        pair_srv = TemporaryPinPairingServer(
-            bind_host=args.bind,
-            port=args.port,
-            ttl_seconds=args.timeout,
+        return run_pairing_window(
+            bind_host=args.bind, port=args.port, ttl_seconds=args.timeout, keep_going=args.keep_going
         )
-        print("========================================================")
-        print("Ally Companion - Temporary 6-Digit PIN Pairing Listener")
-        print(f"  Pairing PIN  : {pair_srv.pin}")
-        print(f"  Listening On : port {pair_srv.port} (expires in {pair_srv.ttl_seconds}s)")
-        if subnets:
-            print(f"  LAN Subnets  : {', '.join(subnets)}")
-        print("Enter this handheld's Wi-Fi IPv4 address and 6-digit PIN in Ally Companion Setup Wizard.")
-        print("Then check that both screens show the same code, and approve it here.")
-        print("========================================================")
-        return pair_srv.serve_until_done()
 
     operation = _mutating_operation(args)
     lock_ctx = (

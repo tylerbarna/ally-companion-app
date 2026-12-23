@@ -252,6 +252,11 @@ if ($DryRun) {
     exit 0
 }
 
+if (-not $IsSandboxed) {
+    # Normally gone since the pairing window was closed.
+    Get-NetFirewallRule -Name 'AllyCompanion-Pairing' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+}
+
 if ($TurnOff) {
     if ($IsSandboxed) {
         $OffJson = ([ordered]@{ existed = $true; status = 'Stopped'; start_type = 'Disabled' } | ConvertTo-Json)

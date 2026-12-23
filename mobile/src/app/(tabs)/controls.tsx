@@ -305,7 +305,7 @@ export default function ControlsAndDiagnosticsScreen(): React.ReactElement {
                   styles.powerBtn,
                   {
                     backgroundColor: powerDisabled
-                      ? colors.border
+                      ? colors.surfaceElevated
                       : act === 'hibernate'
                         ? colors.accent
                         : colors.surfaceElevated,
@@ -315,7 +315,7 @@ export default function ControlsAndDiagnosticsScreen(): React.ReactElement {
               >
                 <Text
                   style={{
-                    color: act === 'hibernate' && !powerDisabled ? '#FFFFFF' : colors.textPrimary,
+                    color: act === 'hibernate' && !powerDisabled ? colors.onAccent : powerDisabled ? colors.textSecondary : colors.textPrimary,
                     fontSize: 13,
                     fontWeight: '700',
                   }}
@@ -733,7 +733,7 @@ export default function ControlsAndDiagnosticsScreen(): React.ReactElement {
             testID="export-sanitized-diagnostics-button"
             style={[styles.exportBtn, { backgroundColor: colors.accent }]}
           >
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+            <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 13 }}>
               Share Diagnostics
             </Text>
           </Pressable>

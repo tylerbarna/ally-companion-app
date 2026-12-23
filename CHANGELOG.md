@@ -2,6 +2,16 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.1.0
+
+- **Pairing without a USB drive:** download one small file on the handheld, and type the PIN it shows into the Setup Wizard. The USB drive still works.
+- **What to Do Next:** the Overview names the few things worth doing now, such as games without an up-to-date backup.
+- **Backups on this computer too:** copy your save backups to this computer with one button, or let the app do it after every backup. If the handheld is lost or reset, copy them back.
+- **Delete old backups:** the app says first if a backup is the only one of a game.
+- **Themes:** choose from 29 themes under Health & Settings, Look & Feel: basic, calm and fun ones, and one with extra strong contrast. Or make your own, with your colors, letters and background, and let the app make the matching light or dark version.
+- **Made for you:** choose light or dark, an accent color, the text size and the spacing, the page the app starts with, and the order of the pages.
+- **Phone app:** it has the same themes, under Settings. Buttons that can't be used right now are easier to read.
+
 ## 1.0.0
 
 The first public version.

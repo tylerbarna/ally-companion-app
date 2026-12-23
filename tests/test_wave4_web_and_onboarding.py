@@ -653,7 +653,7 @@ class TestWave4WebAndOnboarding(unittest.TestCase):
                                 save_to_disk=False,
                             )
                     # Only the guessing address is locked out, and even the right PIN no longer helps it.
-                    with self.assertRaisesRegex(SafetyViolationError, "Maximum PIN attempts"):
+                    with self.assertRaisesRegex(SafetyViolationError, "Too many wrong PINs"):
                         complete_pin_pairing(
                             CompanionConfig(),
                             handheld_host="127.0.0.1",

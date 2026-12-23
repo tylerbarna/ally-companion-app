@@ -62,6 +62,7 @@ _PLAIN_NAMES = (
     ("mods.", "changing mods"),
     ("saves.restore", "putting back a save"),
     ("saves.find", "finding your saves"),
+    ("saves.delete", "deleting a backup"),
     ("saves.", "backing up saves"),
     ("emudeck.backup", "backing up saves"),
     ("sync.", "syncing your saves"),

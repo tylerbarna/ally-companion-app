@@ -236,11 +236,11 @@ export const FomodWizardModal: React.FC<FomodWizardModalProps> = ({
               style={[
                 styles.btn,
                 {
-                  backgroundColor: validationError ? colors.border : colors.accent,
+                  backgroundColor: validationError ? colors.surfaceElevated : colors.accent,
                 },
               ]}
             >
-              <Text style={[styles.btnText, { color: '#FFFFFF' }]}>
+              <Text style={[styles.btnText, { color: validationError ? colors.textSecondary : colors.onAccent }]}>
                 {after < 0 ? 'Continue' : 'Next Step'}
               </Text>
             </Pressable>

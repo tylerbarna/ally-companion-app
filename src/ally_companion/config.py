@@ -24,6 +24,7 @@ from .safety import (
     sanitize_ssh_field,
     write_json_atomic,
 )
+from .themes import clean_appearance
 
 ALLOWED_OPTIONAL_FEATURE_IDS = frozenset({
     "saves",
@@ -86,9 +87,11 @@ class CompanionConfig:
     nxm_handler_registered: bool = False
     game_info_enabled: bool = False  # look games up on Steam's store and Wikipedia
     update_check_enabled: bool = True  # ask GitHub at most once a day whether there is a newer version
+    copy_saves_here: bool = False  # after each backup on the handheld, copy it to this computer
     custom_mod_targets: list[dict[str, Any]] | None = None
     devices: list[dict[str, Any]] | None = None
     active_device_id: str = ""
+    appearance: dict[str, Any] = field(default_factory=dict)  # theme, text size, order of pages: see themes.py
 
     # Not persisted: why the settings file could not be used, for the UI and CLI to show.
     load_warning: ClassVar[str] = ""
@@ -98,6 +101,7 @@ class CompanionConfig:
     def __post_init__(self) -> None:
         self.hidden_features = _normalize_feature_list(self.hidden_features)
         self.enabled_features = _normalize_feature_list(self.enabled_features)
+        self.appearance = clean_appearance(self.appearance)
 
     def resolved_mode(self) -> str:
         if self.mode in ("local_handheld", "remote_ssh"):
@@ -734,6 +738,10 @@ def load_config(path: Path | None = None) -> CompanionConfig:
         coerced["game_info_enabled"] = raw["game_info_enabled"] is True
     if "update_check_enabled" in raw:
         coerced["update_check_enabled"] = raw["update_check_enabled"] is not False
+    if "copy_saves_here" in raw:
+        coerced["copy_saves_here"] = raw["copy_saves_here"] is True
+    if "appearance" in raw:
+        coerced["appearance"] = raw["appearance"]
     if "nexus_api_key" in coerced and any(ord(c) < 32 for c in coerced["nexus_api_key"]):
         coerced["nexus_api_key"] = ""
 

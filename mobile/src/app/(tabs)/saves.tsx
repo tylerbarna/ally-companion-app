@@ -170,10 +170,10 @@ export default function SavesScreen(): React.ReactElement {
           testID="preview-save-backup-button"
           style={[
             styles.primaryBtn,
-            { backgroundColor: isAsleep || looking ? colors.border : colors.accent },
+            { backgroundColor: isAsleep || looking ? colors.surfaceElevated : colors.accent },
           ]}
         >
-          <Text style={styles.primaryBtnText}>
+          <Text style={[styles.primaryBtnText, { color: isAsleep || looking ? colors.textSecondary : colors.onAccent }]}>
             {isAsleep ? 'Wake Handheld to Back Up Saves' : looking ? 'Looking...' : 'Back Up Saves'}
           </Text>
         </Pressable>
@@ -355,7 +355,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryBtnText: {
-    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
   },

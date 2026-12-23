@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import html
 import json
+from typing import Any
 
 from ..guides import get_help_reference, get_mod_guides
 from ..guides.emudeck import render_emudeck_steps, render_emulator_table
+from ..themes import clean_appearance, css
+from ..updates import PAIR_PAGE
 
 
 def _render_help_html() -> str:
@@ -44,82 +47,10 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Ally Companion</title>
+<style id="themeStyle">__THEME_CSS__</style>
 <style>
-  :root {
-    color-scheme: light dark;
-    --bg-light: #f4f6fb;
-    --bg-dark: #0d1117;
-    --surface-light: #ffffff;
-    --surface-dark: #161b22;
-    --surface2-light: #edf1f7;
-    --surface2-dark: #1f2630;
-    --border-light: #d3dbe6;
-    --border-dark: #30363d;
-    --text-light: #131922;
-    --text-dark: #edf2f8;
-    --muted-light: #4f5d72;
-    --muted-dark: #9aa7b8;
-    --accent-light: #155eef;
-    --accent-dark: #58a6ff;
-    --accent-soft-light: #e8f0ff;
-    --accent-soft-dark: #16263d;
-    --ok-light: #117a37;
-    --ok-dark: #3fb950;
-    --warn-light: #9a6700;
-    --warn-dark: #d29922;
-    --danger-light: #c62828;
-    --danger-dark: #f85149;
-
-    --bg: var(--bg-light);
-    --surface: var(--surface-light);
-    --surface-2: var(--surface2-light);
-    --border: var(--border-light);
-    --text: var(--text-light);
-    --muted: var(--muted-light);
-    --accent: var(--accent-light);
-    --accent-soft: var(--accent-soft-light);
-    --ok: var(--ok-light);
-    --warn: var(--warn-light);
-    --danger: var(--danger-light);
-    --on-accent: #ffffff;
-
-    --radius: 14px;
-    --tap-target: 48px;
-    accent-color: var(--accent);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: var(--bg-dark);
-      --surface: var(--surface-dark);
-      --surface-2: var(--surface2-dark);
-      --border: var(--border-dark);
-      --text: var(--text-dark);
-      --muted: var(--muted-dark);
-      --accent: var(--accent-dark);
-      --accent-soft: var(--accent-soft-dark);
-      --ok: var(--ok-dark);
-      --warn: var(--warn-dark);
-      --danger: var(--danger-dark);
-      --on-accent: #08172b;
-    }
-  }
-  @supports (color: light-dark(white, black)) {
-    :root {
-      --bg: light-dark(var(--bg-light), var(--bg-dark));
-      --surface: light-dark(var(--surface-light), var(--surface-dark));
-      --surface-2: light-dark(var(--surface2-light), var(--surface2-dark));
-      --border: light-dark(var(--border-light), var(--border-dark));
-      --text: light-dark(var(--text-light), var(--text-dark));
-      --muted: light-dark(var(--muted-light), var(--muted-dark));
-      --accent: light-dark(var(--accent-light), var(--accent-dark));
-      --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
-      --ok: light-dark(var(--ok-light), var(--ok-dark));
-      --warn: light-dark(var(--warn-light), var(--warn-dark));
-      --danger: light-dark(var(--danger-light), var(--danger-dark));
-      --on-accent: light-dark(#ffffff, #08172b);
-    }
-  }
-
+  /* Every color comes from the theme in themeStyle, which themes.py writes. */
+  :root { accent-color: var(--accent); }
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   .name-btn {
@@ -139,15 +70,15 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   .game-select-btn .cover img { block-size: 26px; }
   #gamesBody td:nth-child(n + 2), #gamesBody .pill { white-space: nowrap; }
   #gamesBody td .row { flex-wrap: nowrap; }
-  .game-info-picture { display: block; max-inline-size: 100%; max-block-size: 260px; border-radius: 10px; margin-inline: auto; }
+  .game-info-picture { display: block; max-inline-size: 100%; max-block-size: 260px; border-radius: var(--radius-small); margin-inline: auto; }
   .game-info-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
   .game-info-facts dt { color: var(--muted); }
   .game-info-facts dd { margin: 0; }
   html { scroll-padding-top: 84px; }
   body {
     margin: 0;
-    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-    background: var(--bg);
+    font-family: var(--font);
+    background: var(--drawing, none), var(--bg);
     color: var(--text);
     line-height: 1.5;
     overflow-wrap: break-word;
@@ -162,13 +93,14 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   pre.code-block {
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-small);
     padding: 12px;
     overflow-x: auto;
     margin: 6px 0;
   }
 
   :where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), .btn) {
+    font-family: inherit;
     min-block-size: var(--tap-target);
     min-inline-size: var(--tap-target);
   }
@@ -227,7 +159,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   input[type="checkbox"].switch-input:checked::before {
     transform: translateX(20px);
-    background: #ffffff;
+    background: var(--on-accent);
   }
   input[type="checkbox"].switch-input:disabled {
     cursor: not-allowed;
@@ -315,7 +247,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 11px;
+    border-radius: var(--radius-small);
     padding: 10px 13px;
     font-weight: 600;
     font-size: 0.94rem;
@@ -339,10 +271,10 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     margin: 0 auto;
     padding: 16px 20px 56px;
   }
-  .panel-inner { display: grid; gap: 16px; }
+  .panel-inner { display: grid; gap: calc(16px * var(--room)); }
   .grid {
     display: grid;
-    gap: 16px;
+    gap: calc(16px * var(--room));
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
   }
   /* Mods workspace */
@@ -384,7 +316,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     color: var(--text);
     background: transparent;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--radius-small);
     cursor: pointer;
   }
   .game-select-btn:hover { background: var(--surface-2); }
@@ -475,7 +407,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     padding: 6px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 11px;
+    border-radius: var(--radius-small);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   }
   .menu-items button { justify-content: start; border: 0; background: transparent; }
@@ -491,7 +423,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 18px;
+    padding: calc(18px * var(--room));
     min-inline-size: 0;
   }
   .card h2, .card h3 { margin: 0 0 10px; font-size: 1.08rem; }
@@ -501,7 +433,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     align-items: center;
     justify-content: center;
     gap: 6px;
-    border-radius: 10px;
+    border-radius: var(--radius-small);
     padding: 10px 15px;
     font-weight: 600;
     font-size: 0.92rem;
@@ -530,7 +462,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .row-between { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-  .stack { display: grid; gap: 12px; }
+  .stack { display: grid; gap: calc(12px * var(--room)); }
 
   /* Feature Setup Card (progressive enable state) */
   .feature-setup-card {
@@ -566,7 +498,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   .save-stats dd { margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .save-list {
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-small);
     max-block-size: max(340px, calc(100vh - 430px));
     overflow-y: auto;
   }
@@ -623,7 +555,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   .media-tile {
     position: relative;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-small);
     background: var(--surface-2);
     overflow: hidden;
   }
@@ -664,6 +596,39 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   .media-meta > div { flex: 1; min-inline-size: 0; }
   .media-meta strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  .copy-row { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-block-end: 12px; }
+  .copy-row.warn { border-inline-start: 4px solid var(--warn); }
+  .next-step { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding-block: 12px; border-block-start: 1px solid var(--border); }
+  .next-step:first-child { padding-block-start: 0; border-block-start: 0; }
+  .next-step:last-child { padding-block-end: 0; }
+  .next-step > div { flex: 1 1 280px; }
+  #tab-safety.look-open > .panel-inner:not(#lookPage), #tab-safety:not(.look-open) > #lookPage { display: none; }
+
+  /* Look & Feel */
+  .theme-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 142px), 1fr)); }
+  .theme-pick {
+    display: grid; gap: 6px; align-content: start; padding: 8px; text-align: start; font: inherit; color: var(--text); cursor: pointer;
+    background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-small);
+  }
+  .theme-pick:hover { border-color: var(--muted); }
+  .theme-pick[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .theme-pick strong { display: flex; justify-content: space-between; gap: 6px; }
+  .theme-pick[aria-pressed="true"] strong::after { content: "\2713" / ""; color: var(--accent); }
+  .theme-thumb { display: flex; block-size: 58px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; }
+  .theme-half { flex: 1 1 0; min-inline-size: 0; display: grid; place-items: center; }
+  .theme-half > span { display: flex; align-items: center; gap: 4px; padding: 4px 7px; border: 1px solid; font-weight: 700; font-size: 0.86rem; }
+  .theme-half i { inline-size: 11px; block-size: 11px; border-radius: 50%; }
+  .accent-pick { inline-size: var(--tap-target); padding: 0; border: 2px solid var(--border); border-radius: 50%; cursor: pointer; }
+  .accent-pick[aria-pressed="true"] { outline: 3px solid var(--text); outline-offset: 2px; }
+  .accent-pick[aria-pressed="true"]::after { content: "\2713" / ""; color: #fff; font-weight: 800; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  input[type="color"] { inline-size: 100%; max-inline-size: 120px; padding: 4px; cursor: pointer; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-small); }
+  .look-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); align-items: end; }
+  .theme-editor { display: grid; gap: 14px; padding: 14px; border: 2px solid var(--accent); border-radius: var(--radius-small); }
+  .page-order { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .page-order li { display: flex; align-items: center; gap: 8px; padding-inline-start: 12px; border: 1px solid var(--border); border-radius: var(--radius-small); }
+  .page-order span { flex: 1; }
+  @media (forced-colors: active) { .theme-thumb, .accent-pick { forced-color-adjust: none; } }
+
   /* Capture viewer */
   #mediaViewer {
     inline-size: 100vw;
@@ -674,6 +639,8 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     border: 0;
     border-radius: 0;
     color-scheme: dark;
+    /* Always dark, whatever the theme, so that pictures look right. */
+    --accent: #58a6ff; --on-accent: #08172b; --text: #edf2f8; --muted: #a9b4c4; --border: #30363d; --surface: #11151c; --surface-2: #232a35;
     color: #edf2f8;
     background: #07090d;
     overflow: hidden;
@@ -692,7 +659,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   .mv-stage.is-panning { cursor: grabbing; }
   .mv-stage img { position: absolute; inset-block-start: 0; inset-inline-start: 0; max-inline-size: none; transform-origin: 0 0; -webkit-user-drag: none; }
   .mv-note { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; color: #c5cedb; pointer-events: none; }
-  .mv-nav { position: absolute; inset-block: 0; margin-block: auto; block-size: 56px; inline-size: 48px; padding: 0; color: #fff; background: rgba(10, 13, 18, 0.66); border: 0; border-radius: 10px; cursor: pointer; }
+  .mv-nav { position: absolute; inset-block: 0; margin-block: auto; block-size: 56px; inline-size: 48px; padding: 0; color: #fff; background: rgba(10, 13, 18, 0.66); border: 0; border-radius: var(--radius-small); cursor: pointer; }
   .mv-nav:hover { background: rgba(35, 42, 53, 0.92); }
   .mv-nav svg { inline-size: 24px; block-size: 24px; vertical-align: middle; }
   #mvPrevBtn { inset-inline-start: 12px; }
@@ -711,7 +678,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     max-block-size: min(540px, 75vh);
     container-type: inline-size;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-small);
   }
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.92rem; }
   thead { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface-2); }
@@ -725,7 +692,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   details {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-small);
     padding: 12px 14px;
   }
   details + details { margin-top: 10px; }
@@ -755,7 +722,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   label.field { display: grid; gap: 5px; font-weight: 600; font-size: 0.9rem; }
   input:not([type="checkbox"], [type="radio"]), select, textarea {
     padding: 10px 12px;
-    border-radius: 9px;
+    border-radius: var(--radius-small);
     border: 1px solid var(--border);
     background: var(--bg);
     color: var(--text);
@@ -766,7 +733,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   .banner {
     padding: 13px 16px;
-    border-radius: 11px;
+    border-radius: var(--radius-small);
     margin-bottom: 14px;
     border: 1px solid var(--border);
     background: var(--accent-soft);
@@ -796,7 +763,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     min-block-size: 32px;
     margin: -5px -6px -5px 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-small);
     background: transparent;
     color: inherit;
     font-size: 1.2rem;
@@ -824,7 +791,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   .wiz-step-pill {
     padding: 8px 10px;
-    border-radius: 10px;
+    border-radius: var(--radius-small);
     border: 1px solid var(--border);
     background: var(--surface-2);
     font-size: 0.83rem;
@@ -839,7 +806,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   .choice-card {
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-small);
     padding: 14px;
     background: var(--surface-2);
     display: grid;
@@ -866,15 +833,16 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   .kv-row {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 10px;
+    gap: 2px 10px;
     border-bottom: 1px solid var(--border);
     padding-bottom: 6px;
   }
   .kv-row:last-child { border-bottom: none; padding-bottom: 0; }
   .travel-check-row {
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-small);
     padding: 14px;
     background: var(--surface-2);
     display: grid;
@@ -882,7 +850,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   .rescue-proc-row {
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-small);
     padding: 14px;
     background: var(--surface-2);
     display: flex;
@@ -909,7 +877,6 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   </div>
   <div class="row">
     <button class="btn primary compact" id="topUpdateBtn" type="button" hidden>Update Ready</button>
-    <label class="check-label" id="mirrorSavesWrap" style="font-size:0.84rem;" title="Sync Now also copies the newest save backups both ways."><input id="mirrorSavesChk" type="checkbox"> Include saves</label>
     <button class="btn compact" id="syncNowBtn" type="button" title="Makes this app's settings the same on this computer and the handheld.">Sync Now</button>
     <button class="btn compact" id="openMobilePairBtn" type="button">Pair Mobile Phone</button>
     <button class="btn compact" id="gamepadNavBtn" type="button" aria-pressed="false">Gamepad Nav: Off</button>
@@ -969,6 +936,10 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   <section id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview">
     <div class="panel-inner">
       <div id="headsUpBanner" class="banner" style="margin:0;" hidden></div>
+      <article class="card" id="nextStepsCard" aria-labelledby="nextStepsTitle" hidden>
+        <h2 id="nextStepsTitle" tabindex="-1">What to Do Next</h2>
+        <div id="nextStepsList" class="stack" style="gap:0;"></div>
+      </article>
       <div class="grid">
         <article class="card">
           <div class="row-between" style="margin-bottom:8px;">
@@ -1000,18 +971,17 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
         </article>
       </div>
 
-      <article class="card">
+      <article class="card" id="quickActionsCard">
         <div class="row-between" style="margin-bottom:10px;">
           <h2 style="margin:0;">Quick Actions</h2>
           
         </div>
         <div class="row">
-          <button class="btn primary" type="button" id="openTravelCheckBtn">Travel &amp; Flight Check</button>
+          <button class="btn" type="button" id="openTravelCheckBtn">Travel &amp; Flight Check</button>
           <button class="btn" type="button" id="openRescueBtn">Unstick Frozen Game</button>
           <button class="btn" type="button" data-jump-tab="saves">Back Up Game Saves</button>
           <button class="btn" type="button" data-jump-tab="storage">Move Games or Get Screenshots</button>
           <button class="btn" type="button" data-jump-tab="safety">Battery &amp; Startup Apps</button>
-          <button class="btn" type="button" id="quickWizardBtn">Setup Wizard</button>
         </div>
       </article>
     </div>
@@ -1207,8 +1177,18 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
 
       <article class="card">
-        <div class="row-between"><h2 style="margin:0;">Your Backups</h2><button class="btn compact" id="refreshSnapshotsBtn" type="button">Refresh</button></div>
+        <div class="row-between"><h2 style="margin:0;" id="yourBackupsTitle" tabindex="-1">Your Backups</h2><button class="btn compact" id="refreshSnapshotsBtn" type="button">Refresh</button></div>
         <p class="muted" style="margin-top:0;">Restoring a backup first checks that no game is running and that the backup is undamaged, then saves a copy of your current saves so you can go back.</p>
+        <div id="copyRow" class="copy-row" hidden>
+          <div class="row-between">
+            <div><strong id="copyTitle" role="status"></strong><div id="copyText" class="muted"></div></div>
+            <div class="row">
+              <button class="btn compact" id="copyBackBtn" type="button" hidden>Copy Back to the Handheld</button>
+              <button class="btn compact" id="copyHereBtn" type="button">Copy to This Computer</button>
+            </div>
+          </div>
+          <label class="check-label" style="margin-top:8px;"><input id="copyAlwaysChk" type="checkbox"> Copy every new backup to this computer by itself</label>
+        </div>
         <div id="snapshotProgressText" class="muted" style="overflow-wrap:anywhere;" hidden></div>
         <div class="row" id="snapshotProgressRow" style="margin-block:8px;" hidden>
           <progress id="snapshotProgressBar" max="100" style="flex:1 1 200px;" aria-label="Progress"></progress>
@@ -1216,8 +1196,8 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
         <div class="table-wrapper" tabindex="0" role="region" aria-label="Save backup snapshots">
           <table>
-            <thead><tr><th scope="col">Backup</th><th scope="col">Made on</th><th scope="col">Games / Files</th><th scope="col">Size</th><th scope="col">Actions</th></tr></thead>
-            <tbody id="snapshotsBody"><tr><td colspan="5" class="muted">Reading your backups...</td></tr></tbody>
+            <thead><tr><th scope="col">Backup</th><th scope="col">Made on</th><th scope="col">Games / Files</th><th scope="col">Size</th><th scope="col" id="copyColumn">On this computer</th><th scope="col">Actions</th></tr></thead>
+            <tbody id="snapshotsBody"><tr><td colspan="6" class="muted">Reading your backups...</td></tr></tbody>
           </table>
         </div>
       </article>
@@ -1553,6 +1533,16 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
         </article>
       </div>
 
+      <article class="card" id="lookEntryCard">
+        <div class="row-between">
+          <div>
+            <h2 style="margin:0 0 4px;">Look &amp; Feel</h2>
+            <p class="muted" style="margin:0;">Themes, colors, text size, and the order of the pages.</p>
+          </div>
+          <button class="btn" id="openLookBtn" type="button">Change the Look</button>
+        </div>
+      </article>
+
       <article class="card" id="updatesCard">
         <div class="row-between">
           <div>
@@ -1627,6 +1617,63 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
         </div>
       </details>
+    </div>
+    <div id="lookPage" class="panel-inner">
+      <article class="card stack" id="lookCard">
+        <button class="btn compact" id="closeLookBtn" type="button" style="justify-self:start;">&larr; Health &amp; Settings</button>
+        <div class="row-between">
+          <h2 style="margin:0;" id="lookTitle" tabindex="-1">Look &amp; Feel</h2>
+          <div class="row">
+            <button class="btn" id="newThemeBtn" type="button">Make Your Own Theme</button>
+            <button class="btn" id="resetLookBtn" type="button">Reset</button>
+          </div>
+        </div>
+        <p class="muted" style="margin:0;">Every choice shows at once and stays after a restart. It belongs to this computer, so your other devices keep their own look. Export Settings takes it along.</p>
+        <form id="themeEditor" class="theme-editor" hidden>
+          <h3 id="themeEditorTitle" style="margin:0;" tabindex="-1">Your own theme</h3>
+          <p class="muted" style="margin:0;">The whole page shows your theme while you change it. Nothing is kept until you choose Save Theme.</p>
+          <label class="field">Name <input id="ownName" type="text" maxlength="40" autocomplete="off"></label>
+          <div class="look-grid" id="ownColors"></div>
+          <div class="look-grid">
+            <label class="field">Letters <select id="ownFont"><option value="">Standard</option><option value="round">Round</option><option value="serif">Like a book</option><option value="mono">Like a typewriter</option></select></label>
+            <label class="field">Corners <select id="ownCorners"><option value="">Standard</option><option value="sharp">Sharp</option><option value="soft">Very round</option></select></label>
+            <label class="field">Background drawing <select id="ownPattern"><option value="">None</option><option value="stars">Stars</option><option value="dots">Dots</option><option value="grid">Grid</option><option value="pixels">Pixels</option><option value="scanlines">Lines of an old screen</option><option value="rain">Rain</option><option value="felt">Cloth</option></select></label>
+          </div>
+          <label class="check-label"><input id="ownBoth" type="checkbox"> Also make a matching light or dark version, so that the theme can follow this computer</label>
+          <div class="row" aria-hidden="true"><span class="pill ok">All good</span><span class="pill warn">Take a look</span><span class="pill danger">Problem</span><span class="pill accent">Chosen</span><span class="muted">Small text looks like this.</span></div>
+          <p id="ownNote" class="muted" style="margin:0;" role="status"></p>
+          <div class="row">
+            <button class="btn primary" type="submit">Save Theme</button>
+            <button class="btn" id="cancelThemeBtn" type="button">Cancel</button>
+            <button class="btn" id="randomThemeBtn" type="button">Surprise Me</button>
+          </div>
+          <details>
+            <summary>Share this theme, or use one from someone else</summary>
+            <div class="stack" style="margin-top:10px;">
+              <label class="field">Theme code <textarea id="themeCode" rows="4" spellcheck="false"></textarea></label>
+              <div class="row"><button class="btn compact" id="copyThemeCodeBtn" type="button">Copy Code</button><button class="btn compact" id="useThemeCodeBtn" type="button">Use This Code</button></div>
+            </div>
+          </details>
+        </form>
+        <div id="themeGallery" class="stack"></div>
+        <div class="look-grid">
+          <label class="field">Light or dark <select id="lookBrightness"><option value="auto">Match my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label class="field">Text size <select id="lookTextSize"><option value="90">Small</option><option value="100">Normal</option><option value="110">Large</option><option value="125">Larger</option><option value="150">Largest</option></select></label>
+          <label class="field">Spacing <select id="lookSpacing"><option value="compact">Compact</option><option value="normal">Normal</option><option value="roomy">Roomy</option></select></label>
+          <label class="field">Page to start with <select id="lookStart"></select></label>
+        </div>
+        <p id="lookOnly" class="muted" style="margin:0;" role="status"></p>
+        <div class="stack" role="group" aria-labelledby="accentTitle">
+          <strong id="accentTitle">Accent color</strong>
+          <div id="accentRow" class="row"></div>
+        </div>
+        <label class="check-label"><input id="lookDecorations" type="checkbox"> Show the quiet drawing behind the page, for themes that have one</label>
+        <details>
+          <summary>Order of the pages</summary>
+          <ol id="pageOrder" class="page-order" style="margin-top:10px;"></ol>
+          <p class="muted" style="margin:8px 0 0;">To hide a page you don't use, see Tabs &amp; Features.</p>
+        </details>
+      </article>
     </div>
   </section>
 
@@ -1769,50 +1816,52 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div id="preflightSummaryBox" class="card" style="padding:12px; background:var(--surface-2);">Checking this computer...</div>
 
       <div id="remoteFields" class="stack">
-        <strong>On this computer</strong>
-        <ol class="muted" style="margin:0; padding-left:20px;">
-          <li>Download the pairing file: <button class="btn primary compact" id="wizDownloadZipBtn" type="button">Download Pair-This-Handheld.zip</button></li>
-          <li>Copy it to your handheld with a USB drive or a cloud folder such as OneDrive.</li>
-        </ol>
+        <div id="pinPairing" class="stack">
         <strong>On your handheld</strong>
-        <ol class="muted" start="3" style="margin:0; padding-left:20px;">
-          <li>Right-click <code>Pair-This-Handheld.zip</code> (or press and hold it) and choose <strong>Extract All...</strong></li>
+        <ol class="muted" style="margin:0; padding-left:20px;">
+          <li>Open a browser there and go to <strong style="overflow-wrap:anywhere;">__PAIR_PAGE__</strong></li>
+          <li>Download <strong>Pair-This-Handheld.zip</strong>. Right-click it (or press and hold it) and choose <strong>Extract All...</strong></li>
           <li>In the new folder, double-click <strong><code>1-Double-Click-To-Pair-Handheld.cmd</code></strong> and choose <strong>Yes</strong> when Windows asks for permission.</li>
-          <li>Wait for <strong>Pairing setup succeeded!</strong> and leave that window open. It shows the two details to type below. If it says <strong>Do this first</strong>, do that before you connect.</li>
+          <li>Wait until it shows an address and a PIN. The first time can take several minutes.</li>
         </ol>
-
         <strong>Back on this computer</strong>
+        <span class="muted">Type both, then choose Connect.</span>
         <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
           <label class="field">Handheld address
-            <input id="cfgHost" placeholder="192.168.1.45" autocomplete="off">
+            <input id="pinPairHostInput" type="text" placeholder="192.168.1.45" autocomplete="off">
           </label>
-          <label class="field">Windows Account Name on the handheld
-            <input id="cfgUser" placeholder="Shown in the pairing window" autocomplete="off">
+          <label class="field">PIN
+            <input id="pinPairCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="6 numbers" autocomplete="off">
           </label>
         </div>
-        <div id="discoveredPeersBox" class="stack" hidden></div>
+        <div class="card stack" id="pinPairVerifyBox" style="padding:12px;" tabindex="-1" hidden>
+          <span>Compare this code with the one on your handheld:</span>
+          <strong><code id="pinPairVerifyCode" style="font-size:1.4rem; letter-spacing:0.08em;"></code></strong>
+          <span class="muted" id="pinPairStatus" role="status">If they are the same, choose Codes Match here and type yes on the handheld. If they differ, cancel.</span>
+          <div class="row">
+            <button class="btn primary compact" id="pinPairMatchBtn" type="button">Codes Match</button>
+            <button class="btn compact" id="pinPairCancelBtn" type="button">Cancel Pairing</button>
+          </div>
+        </div>
+        </div>
 
-        <details>
-          <summary>Other way to pair: use a 6-digit PIN instead of the file</summary>
+        <details id="usbPairing">
+          <summary>Already paired, or no internet on the handheld? Use a USB drive</summary>
           <div class="stack" style="margin-top:8px;">
-            <span class="muted">This works if the pairing file was used on the handheld before, for example for another computer. There, open <strong>Terminal</strong>, paste these three lines and press Enter. Then type the address and the 6-digit PIN it shows here:</span>
-            <pre style="margin:0; white-space:pre-wrap; overflow-wrap:anywhere;"><code>cd "$env:LOCALAPPDATA\AllyCompanion\app\src"
-py -3 -m pip install cryptography
-py -3 -m ally_companion pair-host</code></pre>
-            <div class="row">
-              <input id="pinPairHostInput" type="text" placeholder="Handheld address, such as 192.168.1.45" style="flex:1 1 180px;">
-              <input id="pinPairCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" style="max-inline-size:150px;">
-              <button class="btn primary compact" id="runPinPairBtn" type="button">Pair With PIN</button>
+            <ol class="muted" style="margin:0; padding-left:20px;">
+              <li>Download the pairing file made for this computer: <button class="btn compact" id="wizDownloadZipBtn" type="button">Download Pair-This-Handheld.zip</button></li>
+              <li>Copy it to your handheld with a USB drive or a cloud folder such as OneDrive. Extract it there and double-click <strong><code>1-Double-Click-To-Pair-Handheld.cmd</code></strong>.</li>
+              <li>Wait for <strong>Pairing setup succeeded!</strong> and leave that window open. It shows the two details to type below. If it says <strong>Do this first</strong>, do that before you connect.</li>
+            </ol>
+            <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+              <label class="field">Handheld address
+                <input id="cfgHost" placeholder="192.168.1.45" autocomplete="off">
+              </label>
+              <label class="field">Windows Account Name on the handheld
+                <input id="cfgUser" placeholder="Shown in the pairing window" autocomplete="off">
+              </label>
             </div>
-            <div class="card stack" id="pinPairVerifyBox" style="padding:12px;" hidden>
-              <span>Compare this code with the one on your handheld:</span>
-              <strong><code id="pinPairVerifyCode" style="font-size:1.4rem; letter-spacing:0.08em;"></code></strong>
-              <span class="muted" id="pinPairStatus" role="status">If they are the same, approve on both devices. If they differ, cancel here and refuse on the handheld.</span>
-              <div class="row">
-                <button class="btn primary compact" id="pinPairMatchBtn" type="button">Codes Match</button>
-                <button class="btn compact" id="pinPairCancelBtn" type="button">Cancel Pairing</button>
-              </div>
-            </div>
+            <div id="discoveredPeersBox" class="stack" hidden></div>
           </div>
         </details>
 
@@ -2021,6 +2070,7 @@ py -3 -m ally_companion pair-host</code></pre>
   <div class="stack">
     <h1 id="confirmTitle" style="margin:0; font-size:1.2rem;">Confirm Action</h1>
     <pre id="confirmBody" style="white-space:pre-wrap; margin:0; font-family:inherit;"></pre>
+    <label class="check-label" id="confirmExtra" hidden><input id="confirmExtraChk" type="checkbox"> <span id="confirmExtraText"></span></label>
     <div class="row" style="justify-content:flex-end;">
       <button class="btn" id="confirmCancel" type="button" autofocus>Cancel</button>
       <button class="btn primary" id="confirmProceed" type="button">Confirm</button>
@@ -2238,6 +2288,14 @@ function getCapState(capId) {
   return (caps[capId] && caps[capId].state) || "ready";
 }
 
+/* The themes have a page of their own inside Health & Settings. */
+function showLookPage(open) {
+  document.getElementById("tab-safety").classList.toggle("look-open", open);
+  if (!open && ownDraft) document.getElementById("cancelThemeBtn").click(); // leaves a theme that was not saved
+}
+document.getElementById("openLookBtn").addEventListener("click", () => { showLookPage(true); window.scrollTo(0, 0); document.getElementById("lookTitle").focus(); });
+document.getElementById("closeLookBtn").addEventListener("click", () => { showLookPage(false); document.getElementById("openLookBtn").focus(); });
+
 function switchTab(tabName) {
   const targetBtn = document.getElementById("tabbtn-" + tabName);
   if (targetBtn && targetBtn.hidden) {
@@ -2269,6 +2327,8 @@ function switchTab(tabName) {
   if (tabName === "mods" && getCapState("mods") === "ready") {
     showModView(activeModView);
   }
+  if (tabName === "safety") showLookPage(false);
+  if (tabName === "safety" && !lookInfo) showLook(null).catch(showError);
   if (tabName === "safety" && !healthTabLoadedOnce) {
     healthTabLoadedOnce = true;
     loadBatteryHealth(true);
@@ -2324,7 +2384,10 @@ document.getElementById("confirmProceed").addEventListener("click", async () => 
 });
 
 /* The button says what it does, such as "Move" or "Delete". */
-function openConfirm(title, action, bodyText, onConfirm) {
+function openConfirm(title, action, bodyText, onConfirm, extraChoice = "") {
+  document.getElementById("confirmExtra").hidden = !extraChoice;
+  document.getElementById("confirmExtraText").textContent = extraChoice;
+  document.getElementById("confirmExtraChk").checked = false;
   document.getElementById("confirmTitle").textContent = title;
   document.getElementById("confirmProceed").textContent = action;
   document.getElementById("confirmBody").textContent = bodyText;
@@ -2365,10 +2428,10 @@ function trackBackgroundJob(job) {
   }, 900);
 }
 
-const JOB_NAMES = { steam_move: "Moving a game", steam_archive: "Archiving a game", steam_restore_archive: "Bringing back a game", sd_ntfs_migrate: "Converting the memory card", sd_restore_resume: "Restoring the memory card", "emulation.add_game": "Copying a game", "transfer.send": "Sending a file", "saves.find": "Finding your saves", "saves.backup": "Backing up saves", "setup.mac_app": "Installing the Mac app", "mods.nexus_download": "Getting a mod from Nexus Mods", "mods.thunderstore_download": "Getting a mod from Thunderstore", "mods.install": "Adding mods", "media.export": "Downloading captures", "sync.mirror_saves": "Syncing your saves", "app.update": "Updating Ally Companion" };
+const JOB_NAMES = { steam_move: "Moving a game", steam_archive: "Archiving a game", steam_restore_archive: "Bringing back a game", sd_ntfs_migrate: "Converting the memory card", sd_restore_resume: "Restoring the memory card", "emulation.add_game": "Copying a game", "transfer.send": "Sending a file", "saves.find": "Finding your saves", "saves.backup": "Backing up saves", "setup.mac_app": "Installing the Mac app", "mods.nexus_download": "Getting a mod from Nexus Mods", "mods.thunderstore_download": "Getting a mod from Thunderstore", "mods.install": "Adding mods", "media.export": "Downloading captures", "sync.mirror_saves": "Syncing your saves", "sync.copy_saves": "Copying your backups", "app.update": "Updating Ally Companion" };
 
 /* Long jobs that keep going when the page is closed. The banner picks them up again when it is reopened. */
-const LONG_JOBS = ["steam_move", "steam_archive", "steam_restore_archive", "sd_ntfs_migrate", "sd_restore_resume", "transfer.send", "sync.mirror_saves"];
+const LONG_JOBS = ["steam_move", "steam_archive", "steam_restore_archive", "sd_ntfs_migrate", "sd_restore_resume", "transfer.send", "sync.mirror_saves", "sync.copy_saves"];
 let sendJobId = ""; // set while the Send File card shows its own progress
 let fetchJobId = ""; // set while a file is downloaded from the handheld
 let jobPace = null; // where this job's copying stood when first seen, to work out the time left
@@ -2584,6 +2647,14 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+/* A page that someone hides stays until its running task is over, because only that page shows how far it is. */
+const pageBusy = (page) => Boolean({ saves: saveJobId, mods: nexusBusy || packageBusy }[page]);
+function hideUnusedPages() {
+  document.querySelectorAll('.nav [data-capability-state="hidden"]').forEach((btn) => {
+    if (btn.getAttribute("aria-selected") !== "true") btn.hidden = !pageBusy(btn.dataset.tab);
+  });
+}
+
 function renderCapabilitiesAndTabs(data) {
   const capsMap = (data.capabilities && data.capabilities.capabilities) || {};
   const tabCaps = ["saves", "mods", "emulation", "streaming"];
@@ -2597,8 +2668,8 @@ function renderCapabilitiesAndTabs(data) {
 
     const st = cap.state || "ready";
     tabBtn.dataset.capabilityState = st;
-    tabBtn.hidden = (st === "hidden");
-    if (st === "hidden" && tabBtn.getAttribute("aria-selected") === "true") {
+    tabBtn.hidden = st === "hidden" && !pageBusy(capId);
+    if (tabBtn.hidden && tabBtn.getAttribute("aria-selected") === "true") {
       switchTab("overview");
     }
 
@@ -2724,6 +2795,228 @@ document.getElementById("hideTailscaleCardBtn").addEventListener("click", async 
   await executeCapabilitySetup("remote_tailscale", "hide_capability", null, e.currentTarget).catch(() => {});
 });
 
+/* --- Look & Feel. The app works out the colors (themes.py), the page only shows them. --- */
+let look = __APPEARANCE_JSON__;
+let lookInfo = null;    // themes and accent colors to choose from, once the card was opened
+let ownDraft = null;    // the theme in the editor
+let lookAsk = 0;
+const OWN_COLOR_NAMES = { bg: "Background", surface: "Cards", text: "Text", accent: "Accent", ok: "All good", warn: "Take a look", danger: "Problem" };
+const THEME_GROUPS = { own: "Your own", basic: "Basics", calm: "Calm", fun: "Fun" };
+
+function pageTabs() { return [...document.querySelectorAll('.nav button[role="tab"]')]; }
+
+function orderPages() {
+  const nav = document.querySelector(".nav");
+  for (const tab of look.tab_order) nav.append(document.getElementById("tabbtn-" + tab));
+}
+
+/* Show a look. Only with "save" is it kept. The answer to an older question never replaces a newer look. */
+async function showLook(wanted, { save = false } = {}) {
+  const ask = ++lookAsk;
+  const res = await api("/api/appearance", { method: "POST", body: { appearance: wanted, save, themes: save || !lookInfo } });
+  if (res.themes) lookInfo = res;
+  if (ask !== lookAsk) return res;
+  if (save || !wanted) look = res.appearance;
+  document.getElementById("themeStyle").textContent = res.css;
+  if (save || !wanted) { orderPages(); renderLookCard(res); }
+  return res;
+}
+
+/* One after the other, so that two quick choices are both kept. */
+let lookQueue = Promise.resolve();
+function setLook(changes) {
+  lookQueue = lookQueue.then(() => showLook({ ...look, ...changes }, { save: true })).then(() => { if (ownDraft) tryDraft(); }, (err) => { renderLookCard(lookInfo); showError(err); });
+  return lookQueue;
+}
+
+function themeThumb(theme) {
+  return `<span class="theme-thumb" aria-hidden="true">${Object.values(theme.looks).map((c) =>
+    `<span class="theme-half" style="background:${c.bg}; font-family:${esc(theme.font)};"><span style="background:${c.surface}; color:${c.text}; border-color:${c.border}; border-radius:calc(${theme.corners} / 2);">Aa<i style="background:${c.accent};"></i><i style="background:${c.ok};"></i></span></span>`).join("")}</span>`;
+}
+
+function renderLookCard(res) {
+  if (!lookInfo) return;
+  const active = document.activeElement;
+  const again = active && active.closest("#lookCard") && ["theme", "accent", "move"].map((k) => active.dataset[k] !== undefined && `#lookCard [data-${k}="${active.dataset[k]}"]`).find(Boolean);
+  document.getElementById("themeGallery").innerHTML = Object.entries(THEME_GROUPS).map(([group, title]) => {
+    const themes = lookInfo.themes.filter((t) => t.group === group);
+    return !themes.length ? "" : `<div class="stack" role="group" aria-label="${title}"><h3 style="margin:0;">${title}</h3><div class="theme-grid">${themes.map((t) =>
+      `<div class="stack" style="gap:4px;"><button type="button" class="theme-pick" data-theme="${esc(t.id)}" aria-pressed="${t.id === look.theme}">${themeThumb(t)}<strong>${esc(t.name)}</strong>${t.about ? `<span class="muted">${esc(t.about)}</span>` : ""}</button>${
+        group === "own" ? `<div class="row"><button class="btn compact" type="button" data-edit-theme="${esc(t.id)}" aria-label="Change ${esc(t.name)}">Change</button><button class="btn compact" type="button" data-delete-theme="${esc(t.id)}" aria-label="Delete ${esc(t.name)}">Delete</button></div>` : ""}</div>`).join("")}</div></div>`;
+  }).join("");
+  const listed = lookInfo.accents.some((a) => a.color === look.accent);
+  document.getElementById("accentRow").innerHTML = `<button type="button" class="btn filter-pill" data-accent="" aria-pressed="${!look.accent}">From the theme</button>` +
+    lookInfo.accents.map((a) => `<button type="button" class="accent-pick" data-accent="${a.color}" style="background:${a.color};" aria-label="${a.name}" title="${a.name}" aria-pressed="${a.color === look.accent}"></button>`).join("") +
+    `<label class="field" style="grid-auto-flow:column; align-items:center;">Another color${look.accent && !listed ? " (in use)" : ""} <input type="color" id="ownAccent" value="${look.accent || "#2f6fed"}" style="inline-size:64px;"></label>`;
+  document.getElementById("lookBrightness").value = look.brightness;
+  document.getElementById("lookBrightness").disabled = Boolean(res.only);
+  document.getElementById("lookOnly").textContent = res.only ? `This theme is always ${res.only}.` : "";
+  document.getElementById("lookOnly").hidden = !res.only;
+  document.getElementById("lookTextSize").value = String(look.text_size);
+  document.getElementById("lookSpacing").value = look.spacing;
+  document.getElementById("lookDecorations").checked = look.decorations;
+  const tabs = pageTabs();
+  const title = (b) => `${esc(b.textContent.trim())}${b.hidden ? " (hidden)" : ""}`;
+  document.getElementById("lookStart").innerHTML = tabs.map((b) => `<option value="${b.dataset.tab}">${title(b)}</option>`).join("");
+  document.getElementById("lookStart").value = look.start_tab;
+  document.getElementById("pageOrder").innerHTML = tabs.map((b, i) => `<li><span>${title(b)}</span>${[["up", "↑", -1, i === 0], ["down", "↓", 1, i === tabs.length - 1]].map(([word, sign, by, off]) =>
+    `<button type="button" class="btn ghost icon-btn" data-move="${b.dataset.tab} ${by}" aria-label="Move ${esc(b.textContent.trim())} ${word}"${off ? " disabled" : ""}>${sign}</button>`).join("")}</li>`).join("");
+  if (again) {
+    const el = document.querySelector(again);
+    if (el && el.disabled) el.parentElement.querySelector("button:not([disabled])").focus();
+    else if (el) el.focus({ preventScroll: true });
+  }
+}
+
+/* The editor works on a copy. Until it is saved, closing it brings the old look back. */
+function draftLook(shown = ownDraft) {
+  return { ...look, theme: ownDraft.id, accent: "", own_themes: [...look.own_themes.filter((t) => t.id !== ownDraft.id), shown].slice(-24) };
+}
+
+function fillThemeEditor() {
+  document.getElementById("ownName").value = ownDraft.name;
+  document.getElementById("ownColors").innerHTML = Object.entries(OWN_COLOR_NAMES).map(([key, name]) => `<label class="field">${name} <input type="color" data-own-color="${key}" value="${ownDraft[key]}"></label>`).join("");
+  for (const key of ["Font", "Corners", "Pattern"]) document.getElementById("own" + key).value = ownDraft[key.toLowerCase()] || "";
+  document.getElementById("ownBoth").checked = Boolean(ownDraft.both);
+}
+
+let tryTimer = 0;
+function tryDraft() {
+  clearTimeout(tryTimer);
+  tryTimer = setTimeout(async () => {
+    if (!ownDraft) return;
+    const { id, ...shared } = ownDraft;
+    document.getElementById("themeCode").value = JSON.stringify(shared);
+    try {
+      // While you change colors the page shows exactly these, not the version made from them.
+      const res = await showLook(draftLook({ ...ownDraft, both: false }));
+      if (!ownDraft) return;
+      const moved = res.moved.map((k) => OWN_COLOR_NAMES[k]);
+      document.getElementById("ownNote").textContent = moved.length ? `Changed a little so that everything stays easy to read: ${moved.join(", ")}.` : "Everything is easy to read with these colors.";
+    } catch (err) { showError(err); }
+  }, 80);
+}
+
+/* A new theme starts from the one in use, in the brightness that is on the screen now. */
+function openThemeEditor(own) {
+  const base = lookInfo.themes.find((t) => t.id === (own ? own.id : look.theme)) || lookInfo.themes[0];
+  const dark = look.brightness === "dark" || (look.brightness === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const colors = (dark ? base.looks.dark : base.looks.light) || Object.values(base.looks)[0];
+  const start = {};
+  for (const key of Object.keys(OWN_COLOR_NAMES)) start[key] = colors[key];
+  ownDraft = own ? { ...start, ...own } : { ...start, id: "own-" + Date.now().toString(36), name: `My ${base.name}`.slice(0, 40) };
+  document.getElementById("themeEditorTitle").textContent = own ? `Change ${own.name}` : "Your own theme";
+  document.getElementById("themeEditor").hidden = false;
+  document.getElementById("themeEditorTitle").focus();
+  fillThemeEditor();
+  tryDraft();
+}
+
+function closeThemeEditor() {
+  clearTimeout(tryTimer);
+  ownDraft = null;
+  document.getElementById("themeEditor").hidden = true;
+  document.getElementById("newThemeBtn").focus();
+}
+
+document.getElementById("newThemeBtn").addEventListener("click", () => {
+  if (look.own_themes.length >= 24) showBanner("You have 24 themes of your own. Delete one to make another.", true);
+  else if (lookInfo) openThemeEditor(null);
+});
+document.getElementById("cancelThemeBtn").addEventListener("click", () => { closeThemeEditor(); showLook(null).catch(showError); });
+document.getElementById("themeEditor").addEventListener("input", (e) => {
+  if (!ownDraft) return;
+  if (e.target.dataset.ownColor) ownDraft[e.target.dataset.ownColor] = e.target.value;
+  else if (e.target.id === "ownName") ownDraft.name = e.target.value;
+  else if (e.target.id === "ownBoth") ownDraft.both = e.target.checked;
+  else if (["ownFont", "ownCorners", "ownPattern"].includes(e.target.id)) ownDraft[e.target.id.slice(3).toLowerCase()] = e.target.value;
+  else return;
+  if (ownDraft.name.trim()) tryDraft();
+});
+document.getElementById("themeEditor").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!ownDraft.name.trim()) { showBanner("Give your theme a name first.", true); document.getElementById("ownName").focus(); return; }
+  clearTimeout(tryTimer);
+  try {
+    await showLook(draftLook(), { save: true });
+    showBanner(`${ownDraft.name.trim()} is saved and in use.`);
+    closeThemeEditor();
+  } catch (err) { showError(err); }
+});
+document.getElementById("randomThemeBtn").addEventListener("click", () => {
+  const any = (list) => list[Math.floor(Math.random() * list.length)];
+  const hue = Math.random() * 360, dark = Math.random() < 0.6;
+  const color = (h, s, l) => {
+    const part = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); };
+    return `#${part(0)}${part(8)}${part(4)}`;
+  };
+  Object.assign(ownDraft, {
+    bg: color(hue, 0.45, dark ? 0.08 : 0.93), surface: color(hue, 0.4, dark ? 0.13 : 0.98), text: color(hue, 0.3, dark ? 0.93 : 0.12),
+    accent: color((hue + any([30, 120, 150, 180, 210])) % 360, 0.85, dark ? 0.66 : 0.4),
+    ok: dark ? "#3fb950" : "#117a37", warn: dark ? "#d29922" : "#9a6700", danger: dark ? "#f85149" : "#c62828",
+    font: any(["", "", "round", "serif", "mono"]), corners: any(["", "sharp", "soft"]), pattern: any(["", "stars", "dots", "grid", "pixels", "rain", "felt"]),
+  });
+  fillThemeEditor();
+  tryDraft();
+});
+document.getElementById("copyThemeCodeBtn").addEventListener("click", async () => {
+  const box = document.getElementById("themeCode");
+  try { await navigator.clipboard.writeText(box.value); showBanner("Theme code copied."); }
+  catch (_) { box.select(); showBanner("Press Ctrl+C or Command+C to copy the code.", true); }
+});
+document.getElementById("useThemeCodeBtn").addEventListener("click", async () => {
+  try {
+    const given = JSON.parse(document.getElementById("themeCode").value);
+    // The app checks the code. What it does not know or trust is left out.
+    const id = "own-code";
+    const res = await api("/api/appearance", { method: "POST", body: { appearance: { theme: id, own_themes: [{ ...given, id }] }, themes: true } });
+    const theme = res.appearance.own_themes[0];
+    if (!theme) throw new Error();
+    const colors = Object.values(res.themes.find((t) => t.id === id).looks)[0];
+    const start = {};
+    for (const key of Object.keys(OWN_COLOR_NAMES)) start[key] = colors[key];
+    ownDraft = { ...start, ...theme, id: ownDraft.id };
+    showBanner("");
+    fillThemeEditor();
+    tryDraft();
+  } catch (_) { showBanner("That is not a theme code. Copy all of it and try again.", true); }
+});
+document.getElementById("resetLookBtn").addEventListener("click", async () => {
+  if (ownDraft) closeThemeEditor();
+  await setLook({ theme: "standard", brightness: "auto", accent: "", text_size: 100, spacing: "normal", decorations: true, start_tab: "overview", tab_order: pageTabs().map((b) => b.dataset.tab).sort((a, b) => ALL_PAGES.indexOf(a) - ALL_PAGES.indexOf(b)) });
+  showBanner("Everything looks as it did at first. Themes you made are still there.");
+});
+document.getElementById("lookCard").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const own = (id) => look.own_themes.find((t) => t.id === id);
+  if (btn.dataset.theme !== undefined || btn.dataset.accent !== undefined) {
+    if (ownDraft) closeThemeEditor();
+    setLook(btn.dataset.theme !== undefined ? { theme: btn.dataset.theme } : { accent: btn.dataset.accent });
+  } else if (btn.dataset.editTheme) openThemeEditor(own(btn.dataset.editTheme));
+  else if (btn.dataset.deleteTheme) {
+    const id = btn.dataset.deleteTheme;
+    openConfirm(`Delete ${own(id).name}?`, "Delete", "The theme is removed from this computer. You can't undo this.", async () => {
+      if (ownDraft) closeThemeEditor();
+      await showLook({ ...look, theme: look.theme === id ? "standard" : look.theme, own_themes: look.own_themes.filter((t) => t.id !== id) }, { save: true });
+    });
+  } else if (btn.dataset.move) {
+    const [tab, by] = btn.dataset.move.split(" ");
+    const order = pageTabs().map((b) => b.dataset.tab);
+    const from = order.indexOf(tab);
+    order.splice(from + Number(by), 0, order.splice(from, 1)[0]);
+    setLook({ tab_order: order });
+  }
+});
+document.getElementById("lookCard").addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.id === "lookBrightness") setLook({ brightness: el.value });
+  else if (el.id === "lookTextSize") setLook({ text_size: Number(el.value) });
+  else if (el.id === "lookSpacing") setLook({ spacing: el.value });
+  else if (el.id === "lookStart") setLook({ start_tab: el.value });
+  else if (el.id === "lookDecorations") setLook({ decorations: el.checked });
+  else if (el.id === "ownAccent") setLook({ accent: el.value });
+});
 /* --- Games Table & Mods Sidebar --- */
 const STORE_NAMES = { steam: "Steam", steam_archived: "Cold Archive", xbox: "Xbox", epic: "Epic Games", gog: "GOG", emulation: "Emulation", custom: "Added by you" };
 
@@ -3049,9 +3342,7 @@ function renderState(data) {
   const connected = data.mode === "demo" || Boolean(data.connection && data.connection.ok);
   const isLocalHandheld = data.mode === "local_handheld" || (data.mode !== "demo" && cfg.mode === "local_handheld");
   const syncBtn = document.getElementById("syncNowBtn");
-  const mirrorWrap = document.getElementById("mirrorSavesWrap");
   if (syncBtn) syncBtn.hidden = isLocalHandheld;
-  if (mirrorWrap) mirrorWrap.hidden = isLocalHandheld;
   const hhRow = document.getElementById("handheldAppStatusRow");
   if (hhRow && (!connected || isLocalHandheld)) hhRow.hidden = true;
   const unfinished = setupUnfinished(data);
@@ -3106,6 +3397,9 @@ function renderState(data) {
     ? "The Setup Wizard takes you through it step by step and ends with your first save backup."
     : "The Setup Wizard goes on where you stopped. If this handheld was connected before, wake it and choose Refresh.";
   document.getElementById("previewBanner").hidden = data.mode !== "demo";
+  document.getElementById("quickActionsCard").hidden = unfinished; // none of them works without a handheld
+  isConnected = connected;
+  renderNextSteps();
   if ((AUTO_OPEN_WIZARD || unconfigured) && !wizardAutoShown && data.mode !== "demo") {
     wizardAutoShown = true;
     openWizard();
@@ -3532,6 +3826,7 @@ async function refreshAll(force = false) {
     // Before setup, the banner above it already says what to do.
     headsUp.hidden = !data.warnings?.length || (nothingReadYet(data) && !hasHandheld(data));
     headsUp.textContent = data.warnings?.length ? "Heads up: " + data.warnings.join(" ") : "";
+    if (isConnected && getCapState("saves") === "ready" && !saveJobId) readForNextSteps();
     await refreshHandheldAppStatus();
     if (selectedModGameId && getCapState("mods") === "ready") {
       loadInstalledModsForSelected();
@@ -4530,6 +4825,8 @@ function openWizard() {
   document.getElementById("cfgHost").value = cfg.host || "";
   document.getElementById("cfgUser").value = cfg.ssh_user || "";
   document.getElementById("cfgKey").value = cfg.ssh_key || "";
+  document.getElementById("pinPairHostInput").value = cfg.host || "";
+  document.getElementById("usbPairing").open = Boolean(cfg.ssh_user); // paired before: only the address may be new
   document.querySelectorAll("#wizModeChoices .choice-card").forEach((c) => {
     c.classList.toggle("selected", c.dataset.choiceMode === wizardChosenMode);
   });
@@ -4556,7 +4853,6 @@ document.getElementById("leavePreviewBtn").addEventListener("click", async (e) =
     btn.disabled = false;
   }
 });
-document.getElementById("quickWizardBtn").addEventListener("click", openWizard);
 
 document.getElementById("wizModeChoices").addEventListener("click", (e) => {
   const card = e.target.closest(".choice-card[data-choice-mode]");
@@ -4610,7 +4906,6 @@ document.getElementById("discoveredPeersBox").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-pick-peer-ip]");
   if (btn) {
     document.getElementById("cfgHost").value = btn.dataset.pickPeerIp;
-    document.getElementById("pinPairHostInput").value = btn.dataset.pickPeerIp;
   }
 });
 
@@ -4699,6 +4994,8 @@ async function confirmPinPairing(started) {
   document.getElementById("pinPairVerifyCode").textContent = started.verification_code;
   matchBtn.disabled = false;
   box.hidden = false;
+  box.scrollIntoView({ block: "nearest" });
+  matchBtn.focus({ preventScroll: true });
   try {
     const matched = await new Promise((resolve) => {
       matchBtn.onclick = () => resolve(true);
@@ -4734,35 +5031,31 @@ async function confirmPinPairing(started) {
   }
 }
 
-document.getElementById("runPinPairBtn").addEventListener("click", async () => {
-  const btn = document.getElementById("runPinPairBtn");
-  const errEl = document.getElementById("setupError");
-  errEl.hidden = true;
-  btn.disabled = true;
-  try {
-    const hostVal = document.getElementById("pinPairHostInput").value || document.getElementById("cfgHost").value;
-    const pinVal = document.getElementById("pinPairCodeInput").value;
-    const started = await api("/api/setup/pin-pair", { method: "POST", body: { host: hostVal, pin: pinVal } });
-    const res = await confirmPinPairing(started);
-    if (!res) return;
-    document.getElementById("cfgHost").value = res.host || hostVal;
-    document.getElementById("cfgUser").value = res.ssh_user || "";
-    wizardStep = 3;
-    wizardConnected = Boolean(res.ok);
-    renderWizardStep();
-    const syncNote = res.ok ? await maybeProvisionLocalAppAndSyncFromWizard() : "";
-    document.getElementById("wizTestResultBox").innerHTML =
-      `<strong>Paired with ${esc(res.device_name || res.host)}</strong>` + (res.ok
-        ? `<div class="muted" style="white-space:pre-line;">${esc(syncNote)}</div>`
-        : `<div class="muted">It is paired, but did not answer yet. On the handheld, set your Wi-Fi network to Private in Settings, then choose Try Again.</div>`);
-    await refreshAll(true);
-  } catch (err) {
-    errEl.textContent = err.message;
-    errEl.hidden = false;
-  } finally {
-    btn.disabled = false;
-  }
+/* Only one way to pair is shown at a time, so that it is clear what Connect does. */
+document.getElementById("usbPairing").addEventListener("toggle", (e) => {
+  document.getElementById("pinPairing").hidden = e.target.open;
 });
+
+/* The person types what the handheld shows. The code on both screens proves that nobody is in between. */
+async function pairWithPin() {
+  const host = document.getElementById("pinPairHostInput").value.trim();
+  const pin = document.getElementById("pinPairCodeInput").value.replace(/\s/g, "");
+  if (!host || !pin) throw new Error("Type the address and the PIN that the handheld shows.");
+  const res = await confirmPinPairing(await api("/api/setup/pin-pair", { method: "POST", body: { host, pin } }));
+  if (!res) return;
+  document.getElementById("pinPairCodeInput").value = "";
+  document.getElementById("cfgHost").value = res.host || host;
+  document.getElementById("cfgUser").value = res.ssh_user || "";
+  wizardStep = 3;
+  wizardConnected = Boolean(res.ok);
+  renderWizardStep();
+  const syncNote = res.ok ? await maybeProvisionLocalAppAndSyncFromWizard() : "";
+  document.getElementById("wizTestResultBox").innerHTML =
+    `<strong>Paired with ${esc(res.device_name || res.host)}</strong>` + (res.ok
+      ? `<div class="muted" style="white-space:pre-line;">${esc(syncNote)}</div>`
+      : `<div class="muted">It is paired, but did not answer yet. On the handheld, set your Wi-Fi network to Private in Settings, then choose Try Again.</div>`);
+  await refreshAll(true);
+}
 
 async function saveWizardConfigAndTest() {
   const errEl = document.getElementById("setupError");
@@ -4855,6 +5148,10 @@ document.getElementById("wizNextBtn").addEventListener("click", async () => {
     btn.disabled = true;
     backBtn.disabled = true;
     try {
+      if (!document.getElementById("usbPairing").open) {
+        await pairWithPin();
+        return;
+      }
       wizardConnected = false;
       wizardStep = 3;
       renderWizardStep();
@@ -5331,6 +5628,9 @@ document.getElementById("cleanCachesBtn").addEventListener("click", () => {
 let saveScan = null;
 let lastBackups = null; // game name -> when it was last backed up; null until the handheld has answered
 let saveListLoading = null;
+let saveListAsked = false; // the app has said whether it knows the saves of this handheld
+let backupsInfo = null; // what /api/saves/snapshots said last
+let isConnected = false;
 let savesOf = 0; // goes up when another handheld is chosen, so a late answer from the last one is dropped
 const SAVE_INTRO = document.getElementById("saveIntro").textContent;
 let saveJobId = "";
@@ -5370,22 +5670,28 @@ function forgetSaves() {
   savesOf += 1;
   saveScan = null;
   lastBackups = null;
+  backupsInfo = null;
   saveListLoading = null;
+  saveListAsked = false;
   savePick.clear();
   savePartPick.clear();
   document.getElementById("saveIntro").textContent = SAVE_INTRO;
-  document.getElementById("snapshotsBody").innerHTML = '<tr><td colspan="5" class="muted">Reading your backups...</td></tr>';
+  document.getElementById("snapshotsBody").innerHTML = '<tr><td colspan="6" class="muted">Reading your backups...</td></tr>';
+  document.getElementById("copyRow").hidden = true;
   updateSaveButtons();
   // After the page has taken in the new handheld.
   if (!document.getElementById("tab-saves").hidden) Promise.resolve().then(openSavesPage);
 }
 
-function loadSaveList() {
+function loadSaveList(quiet = false) {
   if (saveListLoading) return saveListLoading;
   const asked = savesOf;
   const loading = api("/api/saves/list").then((res) => {
-    if (asked === savesOf && res.scan) useSaveScan(res.scan);
-  }).catch((err) => showBanner(err.message, true)).finally(() => { if (saveListLoading === loading) saveListLoading = null; });
+    if (asked !== savesOf) return;
+    saveListAsked = true;
+    if (res.scan) useSaveScan(res.scan);
+    renderNextSteps();
+  }).catch((err) => { if (!quiet) showBanner(err.message, true); }).finally(() => { if (saveListLoading === loading) saveListLoading = null; });
   saveListLoading = loading;
   return loading;
 }
@@ -5508,6 +5814,7 @@ async function runSaveJob(path, body, startText, onUpdate) {
   } finally {
     saveJobId = "";
     updateSaveButtons();
+    hideUnusedPages();
   }
 }
 
@@ -5541,12 +5848,12 @@ async function backUpChosenSaves() {
   try {
     const job = await runSaveJob("/api/saves/backup-chosen", { games: [...savePick], parts }, "Starting the backup...", (j, bar, text) => {
       bar.value = j.progress_pct;
-      if (j.message) text.textContent = `Backing up ${j.message}`;
+      if (j.message) text.textContent = /^(Copying|Comparing) /.test(j.message) ? j.message : `Backing up ${j.message}`;
     });
     const out = job.result || {};
     if (job.status === "cancelled") showBanner("The backup was stopped. Games that were already copied are kept.");
     else if (!out.ok) showBanner(out.error || "Some saves could not be backed up.", true);
-    else showResult(`${out.games_saved === 1 ? "1 game" : `${out.games_saved} games`} backed up to ${out.backup_dir}.`, out);
+    else showResult(`${out.games_saved === 1 ? "1 game" : `${out.games_saved} games`} backed up to ${out.backup_dir}${out.copied_here ? " and copied to this computer" : ""}.${out.copy_problem ? ` The copy to this computer is not complete: ${out.copy_problem}` : ""}`, out);
   } catch (err) {
     showBanner(err.message, true);
   }
@@ -5611,7 +5918,152 @@ document.getElementById("saveList").addEventListener("change", (e) => {
 /* --- Saves, Snapshots & Cloud Sync --- */
 const BACKUP_KINDS = { ludusavi: "Your games", chosen_saves: "Single saves you picked", native_folders: "Your save folders", emudeck_zip: "Emulator saves", zip_archive: "Backup file", pre_restore: "Safety copy from before a restore" };
 
-async function loadSnapshots() {
+const COPY_WORDS = { yes: "Yes", different: "A different one", no: "No" };
+
+/* The backups are on the handheld itself, so without a copy they are lost together with it. */
+function renderCopyRow() {
+  const copies = backupsInfo && backupsInfo.copies;
+  const states = copies ? Object.values(copies.state) : [];
+  const row = document.getElementById("copyRow");
+  row.hidden = !copies || (!states.length && !copies.only_here);
+  if (row.hidden) return;
+  const missing = states.filter((state) => state !== "yes").length;
+  row.classList.toggle("warn", missing > 0);
+  document.getElementById("copyTitle").textContent = !missing ? (states.length ? "✓ These backups are also on this computer." : "The handheld has no backups, but this computer does.")
+    : missing === states.length && !states.includes("different") ? "These backups are only on the handheld." : "Some backups are not on this computer yet.";
+  document.getElementById("copyText").textContent = (missing ? "If the handheld breaks or gets lost, you would lose them too. " : "")
+    + (copies.only_here ? `${copies.only_here === 1 ? "1 backup is" : `${copies.only_here} backups are`} only on this computer.` : "");
+  document.getElementById("copyRow").title = copies.folder ? `Kept in ${copies.folder}` : "";
+  document.getElementById("copyHereBtn").hidden = !missing;
+  document.getElementById("copyHereBtn").classList.toggle("primary", missing > 0);
+  document.getElementById("copyBackBtn").hidden = !copies.only_here;
+  document.getElementById("copyAlwaysChk").checked = Boolean(copies.always);
+}
+
+let copyRunning = false;
+async function copyBackups(direction) {
+  if (copyRunning) return;
+  copyRunning = true;
+  const buttons = ["copyHereBtn", "copyBackBtn"].map((id) => document.getElementById(id));
+  buttons.forEach((b) => { b.disabled = true; });
+  renderNextSteps();
+  try {
+    const { job } = await api("/api/saves/copy", { method: "POST", body: { direction } });
+    trackBackgroundJob(job); // the bar at the top shows how far it is, and how it ended
+    await followJob(job.job_id, () => {});
+  } catch (err) {
+    showBanner(err.message, true);
+  } finally {
+    copyRunning = false;
+    buttons.forEach((b) => { b.disabled = false; });
+    renderNextSteps();
+    await loadSnapshots(true);
+  }
+}
+document.getElementById("copyHereBtn").addEventListener("click", () => copyBackups("to_computer"));
+document.getElementById("copyBackBtn").addEventListener("click", () => copyBackups("to_handheld"));
+document.getElementById("copyAlwaysChk").addEventListener("change", async (e) => {
+  const box = e.currentTarget;
+  box.disabled = true;
+  try {
+    const res = await api("/api/saves/copy-always", { method: "POST", body: { on: box.checked } });
+    if (backupsInfo && backupsInfo.copies) backupsInfo.copies.always = res.always;
+  } catch (err) {
+    showBanner(err.message, true);
+  } finally {
+    box.disabled = false;
+    renderCopyRow();
+  }
+});
+
+/* The Overview: at most a few things that are worth doing now, the most important first. */
+function nextSteps() {
+  const steps = [];
+  const lookedDaysAgo = saveScan ? (Date.now() / 1000 - saveScan.scanned_at) / 86400 : 0;
+  if (getCapState("saves") === "ready" && savesNotRead) {
+    steps.push({ title: "Your saves could not be read", text: "Check that the handheld is awake, then try again.", button: "Try Again", act: readForNextSteps });
+  } else if (getCapState("saves") === "ready") {
+    if (!saveListAsked || !lastBackups) return null;
+    if (!saveScan) {
+      steps.push({ title: "Find out which saves are safe", text: "Some games keep their saves online. Others keep them only on the handheld.", button: "Find My Saves", act: chooseSavesToBackUp });
+    } else {
+      const open = saveScan.games.filter((g) => !g.settings_only && !lastBackupText(g, lastBackups[g.name]).startsWith("Backed up"));
+      const offline = open.filter((g) => !["steam", "xbox"].includes(g.cloud.state));
+      const names = (offline.length ? offline : open).slice(0, 3).map((g) => saveTitle(g.name)).join(", ");
+      if (open.length) steps.push({
+        title: open.length === 1 ? "1 game has no up-to-date backup" : `${open.length} games have no up-to-date backup`,
+        text: offline.length ? `Not safe online either: ${names}${offline.length > 3 ? ` and ${offline.length - 3} more` : ""}.` : `Steam or Xbox has them online: ${names}${open.length > 3 ? ` and ${open.length - 3} more` : ""}.`,
+        button: "Back Up Saves", act: chooseSavesToBackUp,
+      });
+      else if (lookedDaysAgo >= 3) steps.push({ title: "Look for new saves", text: `The app last looked ${fmtAgo(saveScan.scanned_at)}. Saves that changed since then have no backup yet.`, button: "Check Again", act: () => { switchTab("saves"); findMySaves(); } });
+    }
+    const copies = backupsInfo && backupsInfo.copies;
+    if (copies && Object.values(copies.state).some((state) => state !== "yes")) {
+      steps.push({ title: "Keep a copy of your backups on this computer", text: "They are on the handheld itself. If it breaks or gets lost, you would lose them too.", button: "Copy to This Computer", act: () => copyBackups("to_computer"), busy: copyRunning });
+    }
+  }
+  for (const v of ((stateCache && stateCache.environment) || {}).volumes || []) {
+    if (v.total_bytes && v.free_bytes < v.total_bytes * 0.1 && v.free_bytes < 50 * 1024 ** 3) {
+      steps.push({ title: `${v.letter}: is almost full`, text: `${fmtGib(v.free_bytes)} free. Move or pack away games you aren't playing.`, button: "Make Room", act: () => switchTab("storage") });
+    }
+  }
+  return steps;
+}
+
+let shownSteps = [];
+function renderNextSteps() {
+  const card = document.getElementById("nextStepsCard");
+  card.hidden = !isConnected;
+  if (!isConnected) return;
+  const steps = nextSteps();
+  shownSteps = steps || [];
+  const list = document.getElementById("nextStepsList");
+  const hadFocus = document.activeElement?.closest?.("#nextStepsList");
+  document.getElementById("nextStepsList").innerHTML = !steps ? '<p class="muted" style="margin:0;">Looking at your saves...</p>'
+    : steps.map((step, i) => `<div class="next-step"><div><strong>${esc(step.title)}</strong><div class="muted">${esc(step.text)}</div></div><button class="btn${i ? "" : " primary"}" type="button" data-next-step="${i}"${step.busy ? " disabled" : ""}>${esc(step.button)}</button></div>`).join("")
+      || `<p style="margin:0;">✓ Nothing to do right now.${getCapState("saves") === "ready" && saveScan && saveScan.games.length ? ` Your saves were backed up when the app last looked, ${fmtAgo(saveScan.scanned_at)}.` : ""}</p>`;
+  // The list was made anew, so the keyboard would start at the top of the page again.
+  if (hadFocus) (list.querySelector("button:not(:disabled)") || document.getElementById("nextStepsTitle")).focus();
+}
+
+let savesNotRead = false;
+/* Quiet: the Overview itself says when it did not work. */
+async function readForNextSteps() {
+  savesNotRead = false;
+  renderNextSteps();
+  const read = await Promise.all([loadSnapshots(true), saveScan || loadSaveList(true)]);
+  savesNotRead = !read[0] || !(saveScan || saveListAsked);
+  renderNextSteps();
+}
+document.getElementById("nextStepsList").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-next-step]");
+  if (btn && shownSteps[btn.dataset.nextStep]) shownSteps[btn.dataset.nextStep].act();
+});
+
+async function deleteBackup(btn) {
+  const name = btn.dataset.deleteSnap;
+  btn.disabled = true;
+  try {
+    const look = await api("/api/saves/delete", { method: "POST", body: { snapshot_id: name, dry_run: true } });
+    const only = look.only_backup_of.map(saveTitle);
+    const copied = Boolean(backupsInfo && backupsInfo.copies && backupsInfo.copies.state[name] === "yes");
+    openConfirm("Delete this backup?", "Delete",
+      `${btn.dataset.deleteWhat}, made ${btn.dataset.deleteWhen}. It is deleted from the handheld and can't be brought back${copied ? " from there" : ""}. Your games and the saves in them stay as they are.`
+        + (only.length ? `\n\nIt is the only complete backup on the handheld of: ${only.slice(0, 8).join(", ")}${only.length > 8 ? ` and ${only.length - 8} more` : ""}.` : ""),
+      async () => {
+        const res = await api("/api/saves/delete", { method: "POST", body: { snapshot_id: name, dry_run: false, also_here: copied && document.getElementById("confirmExtraChk").checked } });
+        showBanner(["The backup was deleted.", ...(res.warnings || [])].join(" "));
+        await loadSnapshots();
+        confirmDlg.addEventListener("close", () => document.getElementById("yourBackupsTitle").focus(), { once: true });
+      }, copied ? "Also delete the copy on this computer" : "");
+  } catch (err) {
+    showBanner(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadSnapshots(quiet = false) {
   if (getCapState("saves") !== "ready") return;
   const asked = savesOf;
   try {
@@ -5619,28 +6071,37 @@ async function loadSnapshots() {
     if (asked !== savesOf) return;
     const snaps = res.snapshots || [];
     lastBackups = res.last_backups || null;
+    backupsInfo = res;
     showLastBackups();
+    renderCopyRow();
+    renderNextSteps();
+    const copyState = res.copies ? res.copies.state : null;
+    document.getElementById("copyColumn").hidden = !copyState;
     document.getElementById("snapshotsBody").innerHTML = snaps.map((s) => {
       const isZip = String(s.snapshot_id || "").toLowerCase().endsWith(".zip");
       const dlBtn = isZip
         ? `<button class="btn compact" type="button" data-dl-snap="${esc(s.snapshot_id)}">Download</button>`
         : "";
       const restBtn = `<button class="btn compact" type="button" data-restore-snap="${esc(s.snapshot_id)}" data-restore-when="${esc(fmtLocalTime(s.created_at))}">Restore</button>`;
+      const kind = BACKUP_KINDS[s.kind] || s.kind;
+      const delBtn = s.kind === "ludusavi" ? "" : `<button class="btn compact" type="button" data-delete-snap="${esc(s.snapshot_id)}" data-delete-what="${esc(kind)}" data-delete-when="${esc(fmtLocalTime(s.created_at))}">Delete</button>`;
       const names = s.games || [];
       return `<tr>
         <td title="${esc(s.snapshot_id)}"><strong>${esc(BACKUP_KINDS[s.kind] || s.kind)}</strong><br><span class="muted" style="font-size:0.8rem;">${esc(names.slice(0, 3).map(saveTitle).join(", "))}${names.length > 3 ? ` and ${names.length - 3} more` : ""}</span></td>
         <td>${esc(fmtLocalTime(s.created_at))}</td>
         <td>${esc(s.game_count)} ${Number(s.game_count) === 1 ? "game" : "games"} · ${esc(s.file_count)} files</td>
         <td>${fmtGib(s.size_bytes)}</td>
-        <td><div class="row">${restBtn}${dlBtn}</div></td>
+        ${copyState ? `<td>${COPY_WORDS[copyState[s.snapshot_id]] || "No"}</td>` : ""}
+        <td><div class="row">${restBtn}${dlBtn}${delBtn}</div></td>
       </tr>`;
-    }).join("") || '<tr><td colspan="5" class="muted">No backups yet. Choose your games above to make the first one.</td></tr>';
+    }).join("") || '<tr><td colspan="6" class="muted">No backups yet. Choose your games above to make the first one.</td></tr>';
+    return true;
   } catch (err) {
-    showBanner(err.message, true);
+    if (!quiet) showBanner(err.message, true);
   }
 }
 
-document.getElementById("refreshSnapshotsBtn").addEventListener("click", loadSnapshots);
+document.getElementById("refreshSnapshotsBtn").addEventListener("click", () => loadSnapshots());
 
 /* Restoring: nothing is ticked at first, because a restore replaces newer saves. */
 const restoreDlg = document.getElementById("restoreDialog");
@@ -5726,6 +6187,8 @@ document.getElementById("snapshotsBody").addEventListener("click", async (e) => 
     }
     return;
   }
+  const delBtn = e.target.closest("button[data-delete-snap]");
+  if (delBtn) { await deleteBackup(delBtn); return; }
   const dlBtn = e.target.closest("button[data-dl-snap]");
   if (dlBtn) {
     fetchFromHandheld(dlBtn, "snapshot", "save_backups", dlBtn.dataset.dlSnap, dlBtn.dataset.dlSnap);
@@ -6479,6 +6942,7 @@ async function installNexusLink(id) {
   } finally {
     nexusBusy = null;
     renderNexusLinks();
+    hideUnusedPages();
   }
 }
 
@@ -6563,6 +7027,7 @@ async function withPackageBusy(pkg, text, work) {
   } finally {
     packageBusy = null;
     renderCatalog();
+    hideUnusedPages();
   }
 }
 
@@ -7450,6 +7915,7 @@ document.getElementById("importConfigFileInput").addEventListener("change", asyn
       `${f.name} replaces the settings of this app, including which handheld it uses. Your games, saves and mods are not touched. To keep a copy of the current settings, use Export Settings first.`,
       async () => {
         await api("/api/config/import", { method: "POST", body: { raw_json: text } });
+        await showLook(null);
         showBanner("Settings loaded. If the handheld does not connect, open the Setup Wizard and pair this computer.");
       });
   } catch (err) {
@@ -7461,11 +7927,9 @@ document.getElementById("importConfigFileInput").addEventListener("change", asyn
 
 document.getElementById("syncNowBtn").addEventListener("click", async () => {
   const btn = document.getElementById("syncNowBtn");
-  const includeSaves = Boolean(document.getElementById("mirrorSavesChk")?.checked);
   btn.disabled = true;
   try {
-    const res = await api("/api/sync/run", { method: "POST", body: { mirror_saves: includeSaves } });
-    if (res.job) { trackBackgroundJob(res.job); return; } // the bar at the top says the rest
+    const res = await api("/api/sync/run", { method: "POST", body: { mirror_saves: false } });
     await refreshAll(true);
     showResult("Your settings now match on this computer and the handheld.", res.preferences);
   } catch (err) {
@@ -7764,7 +8228,9 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 
 document.getElementById("refreshBtn").addEventListener("click", () => refreshAll(true));
 renderModGuides();
-const initialRequestedTab = resolveUrlRequestedTab();
+const ALL_PAGES = pageTabs().map((b) => b.dataset.tab);  // the order for Reset
+orderPages();
+const initialRequestedTab = resolveUrlRequestedTab() || look.start_tab;
 if (initialRequestedTab) {
   switchTab(initialRequestedTab);
 }
@@ -7791,7 +8257,9 @@ refreshAll(false).then(() => {
 """
 
 
-def render_console_html(token: str, *, auto_open_wizard: bool = False, csp_nonce: str = "") -> str:
+def render_console_html(
+    token: str, *, auto_open_wizard: bool = False, csp_nonce: str = "", appearance: dict[str, Any] | None = None
+) -> str:
     """Render the single-page localhost Web Console HTML with embedded CSPRNG token.
 
     ``csp_nonce`` must match the nonce in the response's Content-Security-Policy, or the script will not run.
@@ -7799,6 +8267,8 @@ def render_console_html(token: str, *, auto_open_wizard: bool = False, csp_nonce
     safe_token_json = json.dumps(str(token)).replace("</", "<\\/")
     help_cards_html = _render_help_html()
     packaged_guides_json = json.dumps(get_mod_guides()).replace("</", "<\\/")
+    look = clean_appearance(appearance)
+    look_json = json.dumps(look).replace("<", "\\u003c")  # a theme can have any name
     auto_wiz_js = "true" if auto_open_wizard else "false"
     return (
         _CONSOLE_HTML_TEMPLATE.replace("__CSP_NONCE__", html.escape(csp_nonce, quote=True))
@@ -7808,4 +8278,7 @@ def render_console_html(token: str, *, auto_open_wizard: bool = False, csp_nonce
         .replace("__HELP_CARDS_HTML__", help_cards_html)
         .replace("__EMU_GUIDE__", render_emudeck_steps("mods-guide"))
         .replace("__EMU_TABLE__", render_emulator_table())
+        .replace("__PAIR_PAGE__", PAIR_PAGE)
+        .replace("__THEME_CSS__", css(look))
+        .replace("__APPEARANCE_JSON__", look_json)  # last, so that nothing in it is taken for a placeholder
     )

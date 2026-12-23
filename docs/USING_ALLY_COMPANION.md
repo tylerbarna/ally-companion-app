@@ -8,14 +8,17 @@ For setup, see [Getting Started](GETTING_STARTED.md). If something goes wrong, s
 2. Open Ally Companion on your computer: from the Start menu on Windows, or from Applications on a Mac.
 3. Check that the top of the page says **Connected**.
 
-At the top you can also switch between handhelds, choose **Sync Now**, pair a phone, or turn on **Gamepad Nav** to move around with a controller. **Sync Now** makes the app's settings the same on this computer and the handheld. Tick **Include saves** first to copy save backups both ways too.
+At the top you can also switch between handhelds, choose **Sync Now**, pair a phone, or turn on **Gamepad Nav** to move around with a controller. **Sync Now** makes the app's settings the same on this computer and the handheld.
 
 ## Tabs
 
 **Saves**, **Mods**, **Emulation** and **Streaming** are optional. If the programs they need are already on the handheld, they open straight away. If not, they show what's missing and offer to install it. Hide or show them under **Health & Settings -> Tabs & Features**.
 
+You can change how the app looks under **Health & Settings**, with **Change the Look**: pick a theme, make your own, and choose the text size, the spacing, the page to start with and the order of the pages. If a color you pick is hard to read, the app changes it a little. The look belongs to one computer. **Export Settings** takes it along to another one. The phone app has the same themes in its own settings.
+
 ### Overview
 
+- **What to Do Next** names the few things worth doing now, such as games without an up-to-date backup or a drive that is almost full.
 - Battery, storage, and basic facts about your handheld.
 - **Travel & Flight Check** looks at the battery, sleep settings, free space, Steam offline login, latest save backup, and background activity.
 - **Unstick Frozen Game** closes a game that has stopped responding. Windows itself can't be closed from here.
@@ -32,6 +35,8 @@ At the top you can also switch between handhelds, choose **Sync Now**, pair a ph
 ### Saves
 
 Back up your PC game and emulator saves, and restore an earlier backup. The list shows which games Steam or Xbox keep online, when each game was last backed up, and whether its saves changed since. Your current saves are copied first, so you can go back. **Cloud Save Check** tells you whether Steam and Xbox have finished uploading.
+
+Backups are kept on the handheld. **Copy to This Computer** keeps them on your computer too, and **Copy every new backup to this computer by itself** does it after each backup. If the handheld was lost or reset, **Copy Back to the Handheld** brings them back. When a newer version replaces a copy on your computer, the earlier one is kept there for 30 days, in the folder `Ludusavi.previous` of Ally Companion's own folder. **Delete** removes an old backup you don't need any more. The app says first if it is the only one of a game. The current backup of your games can't be deleted.
 
 ### Mods
 

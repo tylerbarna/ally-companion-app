@@ -601,7 +601,7 @@ def list_save_snapshots(
     backup_target = _saves_backup_dir(env.backup_root)
 
     py = (
-        "import datetime, json, os, zipfile\n"
+        "import datetime, hashlib, json, os, zipfile\n"
         + REMOTE_WIN_LONG_PATH_PREAMBLE
         + "\nenable_remote_win_long_paths()\n"
         + r"""
@@ -717,13 +717,14 @@ def _read_mapping(path, folder_name):
 
 snapshots = []
 ludu_games = []
+ludu_marks = {}  # changes with every new backup of the game, so a copy elsewhere can be compared
 ludu_bytes = 0
 ludu_files = 0
 ludu_latest_mtime = 0.0
 
 for entry in sorted(_safe_listdir(backup_dir)):
     full = os.path.join(backup_dir, entry)
-    if _safe_islink(full):
+    if _safe_islink(full) or entry.startswith(".ally-deleting-"):
         continue
     if _safe_isdir(full):
         manifest_p = os.path.join(full, "snapshot_manifest.json")
@@ -738,9 +739,14 @@ for entry in sorted(_safe_listdir(backup_dir)):
                     "kind": str(meta.get("kind") or ("pre_restore" if entry.startswith("pre_restore_") else "native_folders")),
                     "created_at": str(meta.get("created_at") or fmt_epoch_local(os.path.getmtime(manifest_p))),
                     "size_bytes": int(meta.get("total_bytes") if meta.get("total_bytes") is not None else _dir_bytes(full)),
+                    "archive_bytes": _dir_bytes(full),
                     "game_count": int(meta.get("total_games") if meta.get("total_games") is not None else len(folders)),
                     "file_count": int(meta.get("total_files") or sum(int(f.get("file_count") or 0) for f in folders if isinstance(f, dict))),
                     "games": [str(f.get("label") or "") for f in folders if isinstance(f, dict) and f.get("label")],
+                    "incomplete": [
+                        str(f["label"]) for f in folders
+                        if isinstance(f, dict) and f.get("label") and (meta.get("skipped_files") or f.get("file_count") == 0)
+                    ],
                     "path": full,
                 })
                 if snapshots[-1]["kind"] != "pre_restore":
@@ -750,6 +756,11 @@ for entry in sorted(_safe_listdir(backup_dir)):
                 continue
         elif _safe_isfile(mapping_yaml):
             ludu_games.append(entry)
+            try:
+                with open(mapping_yaml, "rb") as mark_fh:
+                    ludu_marks[entry] = hashlib.sha256(mark_fh.read()).hexdigest()
+            except OSError:
+                pass
             _note_backup(*_read_mapping(mapping_yaml, entry))
             ludu_bytes += _dir_bytes(full)
             ludu_files += _ludu_payload_file_count(full)
@@ -780,12 +791,13 @@ for entry in sorted(_safe_listdir(backup_dir)):
                     file_count = len(names)
                     top_dirs = sorted({n.split("/", 1)[0] for n in names if "/" in n})
                     game_count = max(1, len(top_dirs))
-                    games_names = top_dirs[:10]
+                    games_names = top_dirs
             snapshots.append({
                 "snapshot_id": entry,
                 "kind": "emudeck_zip" if entry.startswith("EmuDeckSaves_") else "zip_archive",
                 "created_at": created_iso,
                 "size_bytes": size_b,
+                "archive_bytes": int(st.st_size),
                 "game_count": game_count,
                 "file_count": file_count,
                 "games": games_names,
@@ -809,6 +821,7 @@ if ludu_games:
         "game_count": len(ludu_games),
         "file_count": ludu_files,
         "games": sorted(ludu_games),
+        "marks": ludu_marks,
         "path": backup_dir,
     })
 
@@ -826,6 +839,105 @@ print(json.dumps({"ok": True, "backup_dir": backup_dir, "snapshots": snapshots, 
             "error": (res.stderr or "Could not list save snapshots.").strip(),
         }
     return json.loads(res.stdout)
+
+
+def only_backup_of(listing: dict, snapshot_id: str) -> list[str]:
+    """Name the games that have no other complete backup on the handheld. When unsure, a game is named."""
+
+    def label(name: object) -> str:
+        text = str(name)
+        return "EmuDeck Saves" if text.startswith("EmuDeck Saves") else text
+
+    here: set[str] = set()
+    elsewhere: set[str] = set()
+    for snap in listing.get("snapshots") or []:
+        names = {label(n) for n in snap.get("games") or []}
+        if snap.get("snapshot_id") == snapshot_id:
+            here = set() if snap.get("kind") == "pre_restore" else names
+        elif snap.get("kind") not in ("pre_restore", "chosen_saves"):  # these hold only a part, or saves that were replaced
+            elsewhere |= names - {label(n) for n in snap.get("incomplete") or []}
+    return sorted(here - elsewhere)
+
+
+def delete_save_snapshot(
+    transport: HandheldTransport,
+    *,
+    snapshot_id: str,
+    dry_run: bool = True,
+    preferred_data_root: str = "",
+    timeout: int = 120,
+) -> dict:
+    """Delete one old backup from the handheld. The current backup of the games cannot be deleted."""
+    name = validate_single_folder_name(snapshot_id, "backup name")
+    listing = list_save_snapshots(transport, preferred_data_root=preferred_data_root)
+    if not listing.get("ok"):
+        raise SafetyViolationError(str(listing.get("error") or "Could not read the backups on the handheld."))
+    # The check takes spaces off the name, and the name without them can be another backup.
+    found = next((s for s in listing["snapshots"] if s.get("snapshot_id") == name == snapshot_id), None)
+    if found is None:
+        raise SafetyViolationError("This backup is not on the handheld any more.")
+    if found.get("kind") == "ludusavi":
+        raise SafetyViolationError("This is the current backup of your games, so it can't be deleted.")
+    out = {
+        "ok": True, "dry_run": dry_run, "snapshot_id": name, "size_bytes": found.get("size_bytes", 0),
+        "only_backup_of": only_backup_of(listing, name),
+    }
+    if dry_run:
+        return out
+    py = (
+        "import json, os, shutil, stat, sys\n"
+        + REMOTE_WIN_LONG_PATH_PREAMBLE
+        + "\nenable_remote_win_long_paths()\n"
+        + r"""
+backup_dir, name = %s, %s
+full = os.path.join(backup_dir, name)
+
+def _is_link(p):
+    st = os.lstat(p)
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & 0x400)
+
+def _writable_again(function, path, _error):
+    os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+    function(path)
+
+def _remove(path):
+    if os.path.isdir(path) and not _is_link(path):
+        shutil.rmtree(path, onerror=_writable_again)
+    else:
+        os.remove(path)
+
+if _is_link(full) or not (
+    os.path.isfile(os.path.join(full, "snapshot_manifest.json")) or (os.path.isfile(full) and name.lower().endswith(".zip"))
+):
+    print(json.dumps({"ok": False, "error": "This is not a backup that Ally Companion made, so it was left alone."}))
+    sys.exit(0)
+# Renamed first: half of a backup must never look like a whole one.
+gone = os.path.join(backup_dir, ".ally-deleting-" + name)
+try:
+    if os.path.lexists(gone):
+        _remove(gone)
+    os.rename(full, gone)
+except OSError as exc:
+    print(json.dumps({"ok": False, "error": f"The backup is in use, so nothing was deleted. Try again. ({exc})"}))
+    sys.exit(0)
+left = []
+for entry in os.listdir(backup_dir):
+    if entry.startswith(".ally-deleting-"):
+        try:
+            _remove(os.path.join(backup_dir, entry))
+        except OSError:
+            left.append(entry)
+print(json.dumps({"ok": True, "left": left}))
+""" % (json.dumps(listing["backup_dir"]), json.dumps(name))  # noqa: UP031
+    )
+    with device_operation(transport, "saves.delete"):
+        res = transport.run_python(py, timeout=timeout)
+    done = parse_remote_json_result(res, "The handheld did not say whether the backup was deleted. Choose Refresh to see.")
+    if not done.get("ok"):
+        raise SafetyViolationError(str(done.get("error") or "The backup could not be deleted."))
+    if done.get("left"):
+        out["warnings"] = ["Some of its files are in use and take up space until the next time you delete a backup."]
+    return out
 
 
 def preview_or_restore_save_snapshot(
