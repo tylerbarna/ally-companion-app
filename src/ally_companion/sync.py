@@ -86,6 +86,7 @@ NEVER_SYNCED_CONFIG_FIELDS = frozenset({
     "game_info_enabled",
     "update_check_enabled",
     "copy_saves_here",
+    "look_for_saves_at_start",
     "appearance",  # a screen on a desk and one in the hands need different looks
 })
 

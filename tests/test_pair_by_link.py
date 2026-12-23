@@ -76,8 +76,11 @@ class PairingFileTests(unittest.TestCase):
         files = _files()
         stand_ins = r"""
 $global:asked = 0
-function Get-NetConnectionProfile { if ($env:STUB_PUBLIC -and $global:asked -eq 0) { [pscustomobject]@{ Name = 'Cafe'; NetworkCategory = 'Public'; IPv4Connectivity = 'Internet' } } }
-function Read-Host { $global:asked = 1; '' }
+function Get-NetConnectionProfile {
+    [pscustomobject]@{ Name = 'Virtual'; InterfaceIndex = 3; InterfaceAlias = 'vEthernet (x)'; NetworkCategory = 'Public'; IPv4Connectivity = 'Internet' }
+    if ($env:STUB_SECOND) { [pscustomobject]@{ Name = 'Home'; InterfaceIndex = 8; InterfaceAlias = 'Wi-Fi'; NetworkCategory = 'Private'; IPv4Connectivity = 'Internet' } }
+    if ($env:STUB_PUBLIC -and ($env:STUB_STAYS_PUBLIC -or $global:asked -eq 0)) { [pscustomobject]@{ Name = 'Cafe'; InterfaceIndex = 7; NetworkCategory = 'Public'; IPv4Connectivity = 'Internet' } } }
+function Read-Host { $global:asked = 1; "$env:STUB_ANSWER" }
 function Start-Process { param($FilePath, $ArgumentList, $Verb, $WindowStyle, [switch]$PassThru)
     if ($env:STUB_DECLINE) { throw 'declined' }
     Write-Host "ASKED $Verb $ArgumentList"; [pscustomobject]@{ HasExited = [bool]$env:STUB_NO_PYTHON } }
@@ -111,11 +114,62 @@ exit $LASTEXITCODE
         code, text = run(STUB_PUBLIC="1")
         self.assertEqual(code, 0, text)
         self.assertIn("network 'Cafe' as Public", text)
+        self.assertIn("Nothing was changed.", text)
+        self.assertNotIn("-HomeNetwork", text)
+        code, text = run(STUB_PUBLIC="1", STUB_ANSWER="yes")
+        self.assertEqual(code, 0, text)
+        self.assertIn("-PairingPort 8799 -HomeNetworks NyBDYWZl", text)  # "7 Cafe"
+        self.assertNotIn("still a Public network", text)
+        code, text = run(STUB_PUBLIC="1", STUB_ANSWER="yes", STUB_STAYS_PUBLIC="1")
+        self.assertEqual(code, 0, text)
+        self.assertIn("'Cafe' is still a Public network", text)
+        code, text = run(STUB_PUBLIC="1", STUB_SECOND="1")
+        self.assertEqual(code, 0, text)  # the other network is Private already, so a no to this one is fine
+        self.assertNotIn("Nothing was changed.", text)
         for reason, said in ({"STUB_DECLINE": "1"}, "Nothing was changed"), ({"STUB_NO_PYTHON": "1"}, "Python could not be installed"):
             code, text = run(**reason)
             self.assertNotEqual(code, 0, text)
             self.assertIn(said, text)
             self.assertNotIn("pair-host", text)
+
+
+@unittest.skipUnless(sys.platform == "win32", "needs Windows")
+class HomeNetworkTests(unittest.TestCase):
+    """A Public network becomes Private only after a yes, and only if it is still the same one."""
+
+    def _run(self, call: str, *, now: str = "Home", change: str = "$global:kind = $NetworkCategory") -> str:
+        setup = (ROOT / "setup" / "Setup-Handheld-Remote.ps1").read_text(encoding="utf-8")
+        parts = setup[setup.index("function Set-HomeNetwork"):setup.index("function Get-PublicNetworks")]
+        # The stand-ins come first, so nothing on this computer changes.
+        script = f"""
+$ErrorActionPreference = 'Stop'
+$global:kind = 'Public'
+function Get-NetConnectionProfile {{ [pscustomobject]@{{ Name = '{now}'; InterfaceIndex = 7; NetworkCategory = $global:kind }} }}
+function Set-NetConnectionProfile {{ param($InterfaceIndex, $NetworkCategory) Write-Host "SET $InterfaceIndex $NetworkCategory"; {change} }}
+{parts}
+{call}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "run.ps1"
+            file.write_text(script, encoding="utf-8")
+            out = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(file)],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, check=False,
+            )
+        self.assertEqual((out.returncode, out.stderr), (0, ""))
+        return out.stdout
+
+    def test_only_the_network_that_was_asked_about(self) -> None:
+        self.assertEqual(self._run("Set-HomeNetwork 7 'Home'").split(), ["SET", "7", "Private", "True"])
+        for other in ("Cafe", "home"):
+            self.assertEqual(self._run("Set-HomeNetwork 7 'Home'", now=other).split(), ["False"])
+
+    def test_a_change_that_windows_refuses_is_not_called_done(self) -> None:
+        for refused in ("throw 'not allowed'", "return"):
+            self.assertEqual(self._run("Set-HomeNetwork 7 'Home'; 'GOES ON'", change=refused).split()[-3:], ["False", "GOES", "ON"])
+
+    def test_nobody_there_is_a_no(self) -> None:
+        self.assertEqual(self._run("Read-HomeNetworkAnswer 'Home'").split(), ["False"])
 
 
 class PairingWindowTests(unittest.TestCase):

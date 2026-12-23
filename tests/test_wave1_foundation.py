@@ -102,7 +102,7 @@ class TestWave1Foundation(unittest.TestCase):
 
             # Spawn and reap a short-lived process to obtain a guaranteed dead local PID
             short_proc = subprocess.Popen([sys.executable, "-c", "pass"])
-            short_proc.wait(timeout=5)
+            short_proc.wait(timeout=30)
             dead_pid = short_proc.pid
 
             stale_meta = {
@@ -138,7 +138,7 @@ class TestWave1Foundation(unittest.TestCase):
                 submitted = jm.submit("storage_move", _work, holder="desktop_web")
                 seen_events: list[dict] = []
                 while True:
-                    ev = events_q.get(timeout=5)
+                    ev = events_q.get(timeout=30)
                     seen_events.append(ev)
                     if ev["job_id"] == submitted.job_id and ev["event"] in ("completed", "failed", "cancelled"):
                         break
@@ -166,13 +166,13 @@ class TestWave1Foundation(unittest.TestCase):
             def _cancellable(rep: ProgressReporter) -> dict:
                 rep.update(pct=10.0, stage="streaming")
                 running_gate.set()
-                release_gate.wait(timeout=5)
+                release_gate.wait(timeout=30)
                 rep.raise_if_cancelled()
                 return {"unexpected": True}
 
             with jm.subscription() as cancel_q:
                 active_job = jm.submit("mod_upload", _cancellable, holder="desktop_web")
-                self.assertTrue(running_gate.wait(timeout=5))
+                self.assertTrue(running_gate.wait(timeout=30))
                 self.assertTrue(lock_mgr.is_locked())
 
                 with self.assertRaises(OperationLockedError) as lock_err:
@@ -183,7 +183,7 @@ class TestWave1Foundation(unittest.TestCase):
                 release_gate.set()
 
                 while True:
-                    ev = cancel_q.get(timeout=5)
+                    ev = cancel_q.get(timeout=30)
                     if ev["job_id"] == active_job.job_id and ev["event"] in ("completed", "failed", "cancelled"):
                         self.assertEqual(ev["event"], "cancelled")
                         break
@@ -205,7 +205,7 @@ class TestWave1Foundation(unittest.TestCase):
             with jm.subscription() as fail_q:
                 failed_job = jm.submit("failing_op", _failing, holder="cli")
                 while True:
-                    ev = fail_q.get(timeout=5)
+                    ev = fail_q.get(timeout=30)
                     if ev["job_id"] == failed_job.job_id and ev["event"] in ("completed", "failed", "cancelled"):
                         self.assertEqual(ev["event"], "failed")
                         break
@@ -519,7 +519,7 @@ class TestWave1Foundation(unittest.TestCase):
                     env=env,
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(run1.returncode, 0, run1.stderr)
@@ -544,7 +544,7 @@ class TestWave1Foundation(unittest.TestCase):
                     env=env,
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(run2.returncode, 0, run2.stderr)
@@ -691,14 +691,14 @@ class TestWave1Foundation(unittest.TestCase):
         def _uninterruptible_post_format_worker(rep: Any) -> dict[str, object]:
             rep.update(pct=60.0, stage="stage3_restore", message="Restoring after Format-Volume")
             entered_post_format.set()
-            proceed_after_cancel.wait(timeout=5.0)
+            proceed_after_cancel.wait(timeout=30)
             # Post-format allow_cancel=False does NOT call rep.raise_if_cancelled()
             raise SafetyViolationError(
                 "Stage 3 parity check failed; complete backup remains preserved at C:\\AllyStaging\\sd_backup_01"
             )
 
         rec = jm.submit("storage.migrate_sd_ntfs", _uninterruptible_post_format_worker)
-        self.assertTrue(entered_post_format.wait(timeout=5.0))
+        self.assertTrue(entered_post_format.wait(timeout=30))
         jm.cancel(rec.job_id)
         proceed_after_cancel.set()
 

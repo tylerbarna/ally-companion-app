@@ -19,6 +19,7 @@ param(
     [switch]$DryRun,
     [switch]$ShowResult,
     [int]$PairingWindow = 0,
+    [string]$HomeNetworks = '',
     [int]$PairingPort = 8766
 )
 
@@ -389,13 +390,34 @@ function Get-ConnectAddresses {
     } } | Select-Object -ExpandProperty IPAddress)
 }
 
+# Only after the person said that this is their home network. The name is checked again, because the handheld may have
+# joined another network in the meantime.
+function Set-HomeNetwork([int]$InterfaceIndex, [string]$Name) {
+    $net = @(Get-NetConnectionProfile -InterfaceIndex $InterfaceIndex -ErrorAction SilentlyContinue | Where-Object { $_.Name -ceq $Name })
+    if ($net.Count -ne 1) { return $false }
+    # A rule of an employer or school can forbid it. The setup goes on, and says afterwards what to do.
+    try { Set-NetConnectionProfile -InterfaceIndex $InterfaceIndex -NetworkCategory Private } catch { Write-Verbose "$_" }
+    $now = @(Get-NetConnectionProfile -InterfaceIndex $InterfaceIndex -ErrorAction SilentlyContinue)
+    return ($now.Count -eq 1 -and "$($now[0].NetworkCategory)" -eq 'Private')
+}
+
+# Nobody there to answer, or anything but a yes, leaves the network as it is.
+function Read-HomeNetworkAnswer([string]$Name) {
+    if ([Console]::IsInputRedirected) { return $false }
+    Write-Host ''
+    Write-Host "Windows treats your network '$Name' as Public, which blocks your computer."
+    Write-Host 'Is it your own network at home? Then it can be made a Private network now, like in the Windows settings.'
+    Write-Host 'Not in a hotel, a cafe, at school or at work: others there could reach this handheld.'
+    return ("$(Read-Host "Type yes if '$Name' is your home network, or press Enter to leave it as it is")".Trim() -in @('yes', 'y'))
+}
+
 function Get-PublicNetworks {
     return @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object {
         $_.NetworkCategory -eq 'Public' -and $_.InterfaceAlias -notmatch 'Tailscale|vEthernet|Loopback'
     })
 }
 
-# What the person needs next, in plain words. Changes nothing.
+# What the person needs next, in plain words. Changes nothing without a yes.
 function Show-PairingResult {
     $addresses = @(Get-ConnectAddresses)
     $todo = New-Object System.Collections.Generic.List[string]
@@ -403,6 +425,10 @@ function Show-PairingResult {
         $todo.Add('This handheld is not on a network. Connect it to your home Wi-Fi, then run this file again.')
     }
     foreach ($net in @(Get-PublicNetworks)) {
+        if ((Test-IsAdministrator) -and (Read-HomeNetworkAnswer $net.Name) -and (Set-HomeNetwork $net.InterfaceIndex $net.Name)) {
+            Write-Host "'$($net.Name)' is a Private network now."
+            continue
+        }
         $todo.Add("Windows treats your network '$($net.Name)' as Public, which blocks your computer. If this is your home network, open Settings > Network & internet > Wi-Fi > $($net.Name) properties, and choose Private network.")
     }
     if (-not (Find-RealPython310)) {
@@ -474,6 +500,10 @@ if (-not $IsSandboxed -and -not $DryRun -and -not (Test-IsAdministrator)) {
 }
 
 if ($PairingWindow -gt 0) {
+    # The other window looks afterwards whether it worked, and tells the person.
+    foreach ($line in @([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($HomeNetworks)) -split "`n")) {
+        if ($line -match '^(\d{1,9}) (.+)$') { $null = Set-HomeNetwork ([int]$Matches[1]) $Matches[2] }
+    }
     $ReadyPython = Install-MissingPython
     if (-not $ReadyPython) { exit 1 }
     Open-ForPinPairing $ReadyPython

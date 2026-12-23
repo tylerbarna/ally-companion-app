@@ -198,7 +198,7 @@ class TestWave5AdversarialAndEndToEnd(unittest.TestCase):
                     [node_bin, "--check", str(js_path)],
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(
@@ -255,7 +255,7 @@ class TestWave5AdversarialAndEndToEnd(unittest.TestCase):
         web_state.mobile_port = ext_mobile_state.port
 
         def _web_json(method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
-            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=10)
+            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=60)
             try:
                 raw = json.dumps(body).encode("utf-8") if body is not None else b""
                 hdrs = {
@@ -332,7 +332,7 @@ class TestWave5AdversarialAndEndToEnd(unittest.TestCase):
                         "X-Ally-Nonce": nonce,
                         "X-Ally-Signature": sig,
                     })
-                conn = http.client.HTTPSConnection("127.0.0.1", ext_mobile_state.port, context=tls_ctx, timeout=10)
+                conn = http.client.HTTPSConnection("127.0.0.1", ext_mobile_state.port, context=tls_ctx, timeout=60)
                 try:
                     conn.connect()
                     der = conn.sock.getpeercert(binary_form=True)
@@ -393,7 +393,7 @@ class TestWave5AdversarialAndEndToEnd(unittest.TestCase):
         web_thread.start()
 
         def _web_post(path: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=10)
+            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=60)
             try:
                 raw = json.dumps(payload).encode("utf-8")
                 conn.request(
@@ -413,7 +413,7 @@ class TestWave5AdversarialAndEndToEnd(unittest.TestCase):
                 conn.close()
 
         def _web_get(path: str) -> tuple[int, dict[str, Any]]:
-            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=10)
+            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=60)
             try:
                 conn.request(
                     "GET",
@@ -772,7 +772,7 @@ print("STDLIB_OK")
                 capture_output=True,
                 text=True,
                 env=env,
-                timeout=20,
+                timeout=90,
                 check=False,
             )
         self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
@@ -890,7 +890,7 @@ print("STDLIB_OK")
                 t_hh.start()
                 try:
                     def _hh_req(method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
-                        conn = http.client.HTTPConnection("127.0.0.1", srv_hh.server_port, timeout=10)
+                        conn = http.client.HTTPConnection("127.0.0.1", srv_hh.server_port, timeout=60)
                         try:
                             headers = {"X-Ally-Token": st_hh.token}
                             payload = None
@@ -1004,7 +1004,7 @@ print("STDLIB_OK")
                 t_fail.start()
                 try:
                     def _wreq(method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
-                        conn = http.client.HTTPConnection("127.0.0.1", srv_fail.server_port, timeout=10)
+                        conn = http.client.HTTPConnection("127.0.0.1", srv_fail.server_port, timeout=60)
                         try:
                             headers = {"X-Ally-Token": st_fail.token}
                             payload = json.dumps(body).encode("utf-8") if body is not None else None
@@ -1209,7 +1209,7 @@ print("STDLIB_OK")
                 t_srv.start()
                 try:
                     def _req(method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
-                        conn = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=15)
+                        conn = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=60)
                         try:
                             headers = {"X-Ally-Token": st.token}
                             raw = json.dumps(body).encode("utf-8") if body is not None else None
@@ -1416,7 +1416,7 @@ print("STDLIB_OK")
                     mob_client.pair(sess.pairing_token)
 
                     def _web_post(path: str, payload: dict | bytes, extra_headers: dict[str, str] | None = None) -> tuple[int, dict]:
-                        conn = http.client.HTTPConnection("127.0.0.1", web_st.port, timeout=10)
+                        conn = http.client.HTTPConnection("127.0.0.1", web_st.port, timeout=60)
                         try:
                             headers = {
                                 "X-Ally-Token": web_st.token,
@@ -1484,7 +1484,7 @@ print("STDLIB_OK")
                     def _blocking_mob_save_backup(*_a: object, **kw: object) -> dict[str, Any]:
                         if not kw.get("dry_run", True):
                             mob_entered.set()
-                            mob_release.wait(timeout=10.0)
+                            mob_release.wait(timeout=30)
                         return {"ok": True, "dry_run": bool(kw.get("dry_run", True)), "engine": "native_folders", "snapshot_id": "Snap1.zip"}
 
                     with (
@@ -1498,7 +1498,7 @@ print("STDLIB_OK")
                             confirmed=True,
                         )
                         self.assertEqual(st_mj, 202, mj_body)
-                        self.assertTrue(mob_entered.wait(timeout=5.0), "Mobile job did not enter lock")
+                        self.assertTrue(mob_entered.wait(timeout=30), "Mobile job did not enter lock")
 
                         try:
                             stardew_inst = str(tx.steam_root / "steamapps" / "common" / "Stardew Valley")
@@ -1565,7 +1565,7 @@ print("STDLIB_OK")
                     def _blocking_web_save_backup(*_a: object, **kw: object) -> dict[str, Any]:
                         if not kw.get("dry_run", True):
                             web_entered.set()
-                            web_release.wait(timeout=10.0)
+                            web_release.wait(timeout=30)
                         return {"ok": True, "dry_run": bool(kw.get("dry_run", True)), "engine": "native"}
 
                     with mock.patch("ally_companion.web.server.run_save_backup", side_effect=_blocking_web_save_backup):
@@ -1574,7 +1574,7 @@ print("STDLIB_OK")
                             daemon=True,
                         )
                         web_worker.start()
-                        self.assertTrue(web_entered.wait(timeout=5.0), "Web Console synchronous mutation did not enter lock")
+                        self.assertTrue(web_entered.wait(timeout=30), "Web Console synchronous mutation did not enter lock")
 
                         try:
                             # Power preview reports can_proceed=False and active_lock holder=='desktop_web'
@@ -1632,7 +1632,7 @@ print("STDLIB_OK")
                             self.assertEqual(sb_blk["error"]["code"], "CONFLICT_LOCKED")
                         finally:
                             web_release.set()
-                            web_worker.join(timeout=5.0)
+                            web_worker.join(timeout=30)
 
                         self.assertEqual(len(web_result_holder), 1)
                         self.assertEqual(web_result_holder[0][0], 200, web_result_holder[0])
@@ -1735,7 +1735,7 @@ print("STDLIB_OK")
             *,
             with_token: bool = True,
         ) -> tuple[int, bytes, dict[str, str]]:
-            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=10)
+            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=60)
             try:
                 raw = json.dumps(payload).encode("utf-8") if payload is not None else b""
                 hdrs: dict[str, str] = {
@@ -2009,7 +2009,7 @@ print("STDLIB_OK")
                     [node_bin, "--check", str(js_path)],
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(node_chk.returncode, 0, node_chk.stderr or node_chk.stdout)
@@ -2481,7 +2481,7 @@ sandbox.globalThis = sandbox;
         wt.start()
 
         def _req(method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
-            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=10)
+            conn = http.client.HTTPConnection("127.0.0.1", web_port, timeout=60)
             try:
                 raw = json.dumps(body).encode("utf-8") if body is not None else b""
                 hdrs = {

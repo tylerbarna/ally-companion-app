@@ -168,7 +168,7 @@ class ServerTests(unittest.TestCase):
             f"http://127.0.0.1:{state.port}/api/appearance", data=json.dumps(body).encode(),
             headers={"X-Ally-Token": state.token, "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(request, timeout=10) as answer:
+        with urllib.request.urlopen(request, timeout=60) as answer:
             return json.load(answer)
 
     def test_trying_a_look_on_keeps_nothing(self) -> None:

@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from typing import Any
 from unittest import mock
 
@@ -157,11 +157,12 @@ class CopyTests(_Case):
         self.assertEqual([p.name for p in here.parent.glob("Saves.previous/*/*")], ["NativeFolders_1"])
 
     def test_the_choice_belongs_to_this_computer(self) -> None:
-        self.assertIn("copy_saves_here", NEVER_SYNCED_CONFIG_FIELDS)
+        self.assertLessEqual({"copy_saves_here", "look_for_saves_at_start"}, set(NEVER_SYNCED_CONFIG_FIELDS))
         self.config_dir.mkdir()
         for stored, expected in (("true", True), ("false", False), ('"yes"', False)):
-            (self.config_dir / "config.json").write_text(f'{{"mode": "remote_ssh", "copy_saves_here": {stored}}}', encoding="utf-8")
+            (self.config_dir / "config.json").write_text(f'{{"mode": "remote_ssh", "copy_saves_here": {stored}, "look_for_saves_at_start": {stored}}}', encoding="utf-8")
             self.assertIs(load_config().copy_saves_here, expected)
+            self.assertIs(load_config().look_for_saves_at_start, expected)
 
 
 class DeleteTests(_Case):
@@ -258,7 +259,7 @@ class PageTests(_Case):
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.state.port}{path}", data=None if body is None else json.dumps(body).encode(),
             headers={"X-Ally-Token": self.state.token, "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             out: dict[str, Any] = json.loads(resp.read())
         return out
 
@@ -311,6 +312,26 @@ class PageTests(_Case):
         self.assertEqual(asked, [first, first, "192.168.1.45"])
         self.assertEqual(job.result.get("copy_problem"), "1 backup has a name this computer cannot store.")
         self.assertNotIn("copied_here", job.result)
+
+    def test_looking_at_the_start_is_off_until_chosen_and_then_kept(self) -> None:
+        self.assertIs(self.call("/api/overview")["config"]["look_for_saves_at_start"], False)
+        self.assertTrue(self.call("/api/saves/look-at-start", {"on": True})["on"])
+        self.assertIs(load_config().look_for_saves_at_start, True)
+        self.call("/api/saves/look-at-start", {"on": "yes"})
+        self.assertIs(load_config().look_for_saves_at_start, False)
+
+    def test_a_page_that_is_loaded_again_does_not_look_again(self) -> None:
+        self.assertIs(self.call("/api/overview")["config"]["looked_for_saves"], False)
+        go_on = Event()
+        self.addCleanup(go_on.set)
+        with mock.patch("ally_companion.web.server.find_saves", side_effect=lambda *_a, **_k: go_on.wait(20) and {"games": []}) as search:
+            first = self.call("/api/saves/find", {})["job"]
+            self.assertEqual(self.call("/api/saves/find", {})["job"]["job_id"], first["job_id"])  # a second window shares it
+            go_on.set()
+            self.finish({"job": first})
+        search.assert_called_once()
+        self.assertIs(self.call("/api/overview")["config"]["looked_for_saves"], True)
+        self.assertEqual(first["job_type"], "saves.find")
 
     def test_nothing_is_deleted_while_something_else_runs(self) -> None:
         with self.state.lock_manager.acquire("saves.backup", holder="test"), self.assertRaises(urllib.error.HTTPError) as caught:

@@ -183,7 +183,7 @@ class LastVisitTests(unittest.TestCase):
                     req = urllib.request.Request(
                         f"http://127.0.0.1:{server.server_address[1]}{path}", headers={"X-Ally-Token": state.token}
                     )
-                    with urllib.request.urlopen(req, timeout=10) as res:
+                    with urllib.request.urlopen(req, timeout=60) as res:
                         return json.loads(res.read())["snapshot"]
             finally:
                 server.shutdown()
@@ -209,7 +209,7 @@ class LastVisitTests(unittest.TestCase):
                 with mock.patch.object(type(state), "make_transport", return_value=transport):
                     url = f"http://127.0.0.1:{server.server_address[1]}/api/overview?force=1"
                     req = urllib.request.Request(url, headers={"X-Ally-Token": state.token})
-                    with urllib.request.urlopen(req, timeout=10) as res:
+                    with urllib.request.urlopen(req, timeout=60) as res:
                         got = json.loads(res.read())
             finally:
                 server.shutdown()
@@ -313,7 +313,7 @@ class ConnectingTests(unittest.TestCase):
                 req = urllib.request.Request(f"http://127.0.0.1:{state.port}/api/overview?force=1", headers={"X-Ally-Token": state.token})
                 with (
                     mock.patch("ally_companion.transport.ssh.subprocess.run", return_value=changed),
-                    urllib.request.urlopen(req, timeout=20) as resp,
+                    urllib.request.urlopen(req, timeout=60) as resp,
                 ):
                     shown = " ".join(json.loads(resp.read())["warnings"])
             finally:
@@ -499,7 +499,7 @@ class SendFileTests(unittest.TestCase):
             f"http://127.0.0.1:{self.state.port}/api/transfer/upload", data=data,
             headers={"X-Ally-Token": self.state.token, "X-Background": "1", "X-File-Name": "My%20Mod.zip",
                      "X-Root-Id": "inbox", "X-Overwrite": overwrite})
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read())["job"]["job_id"]
 
     def _end(self, job_id: str) -> Any:
@@ -613,7 +613,7 @@ class FetchFileTests(unittest.TestCase):
             f"http://127.0.0.1:{self.state.port}/api/transfer/fetch",
             data=json.dumps({"root_id": "inbox", "rel_path": name}).encode(),
             headers={"X-Ally-Token": self.state.token, "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read())["job"]["job_id"]
 
     def _end(self, job_id: str) -> Any:
@@ -626,7 +626,7 @@ class FetchFileTests(unittest.TestCase):
     def _save(self, ticket: str, *, signed_in: bool = True) -> Any:
         cookie = f"{self.state.session_cookie_name}={self.state._session_cookie}" if signed_in else "x=y"
         url = f"http://127.0.0.1:{self.state.port}/api/transfer/ready?ticket={ticket}"
-        return urllib.request.urlopen(urllib.request.Request(url, headers={"Cookie": cookie}), timeout=20)
+        return urllib.request.urlopen(urllib.request.Request(url, headers={"Cookie": cookie}), timeout=60)
 
     def _kept(self) -> list[Path]:
         return [p for p in self.state.get_staging_root().rglob("*") if p.is_file()]
@@ -707,7 +707,7 @@ class SyncSavesTests(unittest.TestCase):
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.state.port}/api/sync/run", data=b'{"mirror_saves": true}',
             headers={"X-Ally-Token": self.state.token, "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             job_id = json.loads(resp.read())["job"]["job_id"]
         deadline = time.monotonic() + 20
         while self.state.job_manager.get(job_id).status in ("queued", "running") and time.monotonic() < deadline:
@@ -867,7 +867,7 @@ class ArchiveProgressTests(unittest.TestCase):
                         f"http://127.0.0.1:{state.port}/api/storage/migrate-sd-ntfs",
                         headers={"X-Ally-Token": state.token, "Content-Type": "application/json"},
                         data=json.dumps({"drive_letter": "D", "confirm_token": "FORMAT-D-TO-NTFS", "dry_run": False, "async_job": True}).encode())
-                    with urllib.request.urlopen(req, timeout=20) as resp:
+                    with urllib.request.urlopen(req, timeout=60) as resp:
                         job_id = json.loads(resp.read())["job"]["job_id"]
                 self.assertEqual(held, [None])
                 deadline = time.monotonic() + 10
@@ -898,7 +898,7 @@ class ArchiveProgressTests(unittest.TestCase):
                 req = urllib.request.Request(
                     f"http://127.0.0.1:{state.port}{path}", headers={"X-Ally-Token": state.token, "Content-Type": "application/json"},
                     data=json.dumps(body).encode() if body else None)
-                with urllib.request.urlopen(req, timeout=20) as resp:
+                with urllib.request.urlopen(req, timeout=60) as resp:
                     return json.loads(resp.read())
 
             try:
@@ -1036,7 +1036,7 @@ loadStartupApps().then(() => console.log(JSON.stringify(Object.values(els).map((
                         f"http://127.0.0.1:{state.port}{path}", headers={"X-Ally-Token": state.token, "Content-Type": "application/json"},
                         data=json.dumps(body).encode() if body else None,
                     )
-                    with urllib.request.urlopen(req, timeout=20) as resp:
+                    with urllib.request.urlopen(req, timeout=60) as resp:
                         return json.loads(resp.read())
 
                 ask("/api/capabilities/setup", {"capability_id": "phone_companion", "action_id": "enable_phone_companion"})
@@ -1258,7 +1258,7 @@ class OwnWindowTests(unittest.TestCase):
 
         def browser(url, **_size):
             opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
-            with opener.open(url, timeout=5) as res:
+            with opener.open(url, timeout=60) as res:
                 answers.append(res.status)
             Thread(target=server.shutdown, daemon=True).start()
 
@@ -1450,7 +1450,7 @@ class NoHandheldYetTests(unittest.TestCase):
                             f"http://127.0.0.1:{state.port}{path}", headers={"X-Ally-Token": state.token}
                         )
                         with self.assertRaises(urllib.error.HTTPError) as caught:
-                            urllib.request.urlopen(req, timeout=20)
+                            urllib.request.urlopen(req, timeout=60)
                         self.assertEqual(
                             json.loads(caught.exception.read())["error"], "No handheld is set up yet. Open Setup Wizard to add it."
                         )

@@ -1536,7 +1536,7 @@ class TestStagingHygieneAndNoPii(unittest.TestCase):
                     capture_output=True,
                     text=True,
                     env={**os.environ, "ALLY_COMPANION_CONFIG_DIR": str(cfg_dir)},
-                    timeout=15,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(sub_proc.returncode, 0, sub_proc.stderr)

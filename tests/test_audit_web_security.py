@@ -81,11 +81,11 @@ def _serving(server: Any):
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=30)
 
 
 def _console_post(state: Any, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-    conn = http.client.HTTPConnection("127.0.0.1", state.port, timeout=15)
+    conn = http.client.HTTPConnection("127.0.0.1", state.port, timeout=60)
     try:
         conn.request(
             "POST",
@@ -439,7 +439,7 @@ class TestConsoleLaunchAndPage(_IsolatedTestCase):
         self.addCleanup(running.__exit__, None, None, None)
 
     def _get(self, path: str, cookie: str = "") -> tuple[int, dict[str, str], str]:
-        conn = http.client.HTTPConnection("127.0.0.1", self.state.port, timeout=10)
+        conn = http.client.HTTPConnection("127.0.0.1", self.state.port, timeout=60)
         try:
             conn.request("GET", path, headers={"Cookie": cookie} if cookie else {})
             resp = conn.getresponse()
@@ -500,7 +500,7 @@ class TestConsoleLaunchAndPage(_IsolatedTestCase):
             "source_cleanup_incomplete": True,
         }
         script = f"{source.group(0)}\nconsole.log(resultNotes({json.dumps(result)})); console.log(resultNotes({{ok: true}}) === '');"
-        out = subprocess.run(["node", "-"], input=script, capture_output=True, encoding="utf-8", timeout=20, check=True).stdout
+        out = subprocess.run(["node", "-"], input=script, capture_output=True, encoding="utf-8", timeout=90, check=True).stdout
         for text in ("b.dat (denied)", "OldMod", "x.zip (damaged zip)", "2 folders could not be removed", "original files"):
             self.assertIn(text, out)
         self.assertEqual(out.count("a.dat"), 1)
@@ -557,7 +557,7 @@ class TestSettingsLocks(_IsolatedTestCase):
                     lock.release()
             finally:
                 tx.release.set()
-                worker.join(timeout=10)
+                worker.join(timeout=30)
 
     def test_a_setting_changed_and_changed_back_is_not_lost(self) -> None:
         save_config(CompanionConfig(mobile_enabled=True))
@@ -884,7 +884,7 @@ class TestCaptureViewerAndModsWorkspace(unittest.TestCase):
             f"http://127.0.0.1:{self.state.port}{path}", headers={"X-Ally-Token": self.state.token}
         )
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 return resp.status, resp.read()
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read()

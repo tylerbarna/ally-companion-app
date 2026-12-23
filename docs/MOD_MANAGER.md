@@ -80,7 +80,7 @@ Other big mods work the same way. The **Requirements** on a mod's page list the 
 
 ## If you also use Vortex or another mod manager
 
-You can keep it. Use only one mod manager for each game, so that they don't undo each other's changes.
+You can keep it. Use only one mod manager for each game, so that they don't undo each other's changes. The Mods page tells you when Vortex has put mods into the chosen game.
 
 - **Vortex** puts its mods into the game's folder, so you may see them here too. Change those in Vortex. If you switch one off here, Vortex still has its own copy, but it will report a change made outside Vortex and may put the mod back.
 - **Moving a game from Vortex to Ally Companion:** choose **Purge Mods** for that game in Vortex. This takes its mods out of the game's folder. Then add them here with **Add Mod**.

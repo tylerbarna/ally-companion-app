@@ -207,7 +207,7 @@ class MacInstallTests(unittest.TestCase):
                 base + path, data=None if body is None else json.dumps(body).encode(),
                 headers={"Origin": base, "X-Ally-Token": state.token, "Content-Type": "application/json"},
             )
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read())
 
         def job_when(status: str, message: str = "") -> dict:

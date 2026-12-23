@@ -38,6 +38,8 @@ Back up your PC game and emulator saves, and restore an earlier backup. The list
 
 Backups are kept on the handheld. **Copy to This Computer** keeps them on your computer too, and **Copy every new backup to this computer by itself** does it after each backup. If the handheld was lost or reset, **Copy Back to the Handheld** brings them back. When a newer version replaces a copy on your computer, the earlier one is kept there for 30 days, in the folder `Ludusavi.previous` of Ally Companion's own folder. **Delete** removes an old backup you don't need any more. The app says first if it is the only one of a game. The current backup of your games can't be deleted.
 
+Tick **Look for changed saves each time the app opens** if the app should tell you by itself which games need a new backup. It only looks. Whether to back up stays your choice.
+
 ### Mods
 
 Choose a game, then add `.zip` or `.7z` files by dragging them in or choosing **Add Mod**. Turn mods on and off, save sets of them as profiles, and undo changes. Games with anti-cheat are locked. For games under **Other games** the app does not know how mods work: it can only copy files into a Mods folder, which many games ignore, so follow the instructions on the mod's own page. See [Mod Manager](MOD_MANAGER.md).

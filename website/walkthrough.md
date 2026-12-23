@@ -130,7 +130,7 @@ hide: [toc]
 <dl>
 <dt>Windows shows a blue box saying "Windows protected your PC"</dt><dd>Choose <strong>More info</strong>, then <strong>Run anyway</strong>. Only do it for the file from this page.</dd>
 <dt>It says to extract the zip first</dt><dd>You opened the file from inside the zip. Go back and use <strong>Extract All...</strong></dd>
-<dt>It says my network is Public</dt><dd>If this is your home network, change it to <strong>Private network</strong> as in the first step, then press Enter in that window. On any other network, close the window.</dd>
+<dt>It says my network is Public</dt><dd>If this is your own network at home, type <strong>yes</strong> and press Enter. The file then makes it a Private network. On any other network, such as in a hotel, close the window.</dd>
 <dt>The PIN has run out</dt><dd>It works for 5 minutes. Press Enter in that window for a new one.</dd>
 <dt>The handheld has no internet</dt><dd>In the Setup Wizard on your computer, open <strong>Use a USB drive</strong> and follow the steps there.</dd>
 </dl></details>

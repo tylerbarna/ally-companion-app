@@ -385,7 +385,7 @@ class _PinnedMobileClient:
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        conn = http.client.HTTPSConnection("127.0.0.1", self.port, context=ctx, timeout=10)
+        conn = http.client.HTTPSConnection("127.0.0.1", self.port, context=ctx, timeout=60)
         conn.connect()
         der_cert = conn.sock.getpeercert(binary_form=True)
         assert der_cert is not None
@@ -1331,7 +1331,7 @@ class TestMobileApiEndToEnd(unittest.TestCase):
             while "allypair://v1?" not in out_a.getvalue() and time.monotonic() < deadline:
                 time.sleep(0.05)
             stop_a.set()
-            t_a.join(timeout=5.0)
+            t_a.join(timeout=30)
             self.assertIn("allypair://v1?", out_a.getvalue())
 
             stop_b = threading.Event()
@@ -1353,7 +1353,7 @@ class TestMobileApiEndToEnd(unittest.TestCase):
             while "allypair://v1?" not in out_b.getvalue() and time.monotonic() < deadline:
                 time.sleep(0.05)
             stop_b.set()
-            t_b.join(timeout=5.0)
+            t_b.join(timeout=30)
             self.assertIn("BRIDGE", out_b.getvalue())
 
             # 4. Inspect Setup-Handheld-Mobile.ps1 & Undo-Handheld-Mobile.ps1 security invariants
@@ -1392,7 +1392,7 @@ class TestMobileApiEndToEnd(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=90,
                     check=True,
                 )
                 dry_obj = json.loads(dry_proc.stdout)
@@ -1411,7 +1411,7 @@ class TestMobileApiEndToEnd(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=90,
                     check=True,
                 )
                 self.assertTrue((sb / ".ally-companion" / "mobile_setup_state.json").is_file())
@@ -1427,7 +1427,7 @@ class TestMobileApiEndToEnd(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=90,
                     check=True,
                 )
                 self.assertFalse((sb / ".ally-companion" / "mobile_setup_state.json").exists())

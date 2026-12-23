@@ -2,7 +2,7 @@
 
 You run Ally Companion on your computer, and it looks after your handheld over your home Wi-Fi. The handheld gets its own copy of the app too. You can also use it on the handheld alone.
 
-Allow about 20 minutes. Choose the part that fits you:
+Allow about 20 minutes. If you like to tick off each step, use the [interactive guide](https://ally-companion.readthedocs.io) instead. Otherwise, choose the part that fits you:
 
 - [Use it from a Windows PC](#use-it-from-a-windows-pc)
 - [Use it from a Mac](#use-it-from-a-mac)

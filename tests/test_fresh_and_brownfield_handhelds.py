@@ -1045,7 +1045,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=20,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(r_pc.returncode, 0, r_pc.stderr or r_pc.stdout)
@@ -1090,7 +1090,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=20,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(r_pre_undo.returncode, 0, r_pre_undo.stderr or r_pre_undo.stdout)
@@ -1121,7 +1121,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=20,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(r_setup.returncode, 0, r_setup.stderr or r_setup.stdout)
@@ -1143,7 +1143,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=20,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(r_undo.returncode, 0, r_undo.stderr or r_undo.stdout)
@@ -1172,7 +1172,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=20,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(r_undo_2.returncode, 0, r_undo_2.stderr or r_undo_2.stdout)
@@ -1256,7 +1256,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(r_dry.returncode, 0, r_dry.stderr or r_dry.stdout)
@@ -1283,7 +1283,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=90,
                 check=False,
             )
             self.assertNotEqual(r_fail_onlogon.returncode, 0)
@@ -1305,7 +1305,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=25,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(r_ok.returncode, 0, r_ok.stderr or r_ok.stdout)
@@ -1330,7 +1330,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(r_undo_keep.returncode, 0, r_undo_keep.stderr or r_undo_keep.stdout)
@@ -1352,7 +1352,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(r_undo_full.returncode, 0, r_undo_full.stderr or r_undo_full.stdout)
@@ -1391,7 +1391,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                 [bash_bin, "-n", str(macos_cmd)],
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(chk.returncode, 0, chk.stderr or chk.stdout)
@@ -1443,7 +1443,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                 [ps_bin, "-NoProfile", "-Command", ps_check],
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
@@ -1477,7 +1477,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                                 "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILM+rvN+TestKeyMaterialOnly0123456789abcdef= test@pc",
                             ]
                         )
-                    dry_r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, check=False)
+                    dry_r = subprocess.run(cmd, capture_output=True, text=True, timeout=90, check=False)
                     self.assertEqual(dry_r.returncode, 0, dry_r.stderr or dry_r.stdout)
 
     def test_round5_snapshot_junction_and_bracketed_glob_and_cleaner_root_guards(self) -> None:

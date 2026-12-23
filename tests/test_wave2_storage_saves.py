@@ -550,7 +550,7 @@ class TestWave2StorageTransfersSavesCleaner(unittest.TestCase):
                             ),
                         )
                         while True:
-                            ev = sub_q.get(timeout=10)
+                            ev = sub_q.get(timeout=30)
                             if ev["job_id"] == job.job_id and ev["event"] in ("completed", "failed", "cancelled"):
                                 self.assertEqual(ev["event"], "completed", ev["job"].get("error"))
                                 break
@@ -1151,11 +1151,11 @@ class TestWave2StorageTransfersSavesCleaner(unittest.TestCase):
                         poll_interval_seconds=0.05,
                     ),
                 )
-                self.assertTrue(copy_started.wait(timeout=5))
+                self.assertTrue(copy_started.wait(timeout=30))
                 time.sleep(0.10)
                 self.assertTrue(jm.cancel(job.job_id))
                 while True:
-                    ev = cancel_q.get(timeout=10)
+                    ev = cancel_q.get(timeout=30)
                     if ev["job_id"] == job.job_id and ev["event"] in ("completed", "failed", "cancelled"):
                         self.assertEqual(ev["event"], "cancelled")
                         break

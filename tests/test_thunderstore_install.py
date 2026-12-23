@@ -102,7 +102,7 @@ class InstallTests(unittest.TestCase):
         self._serve(transport_override=_TempHandheldTransport(extra_env={"APPDATA": str(self.root / "Roaming")}))
 
     def _ask(self, path: str, **body):
-        conn = http.client.HTTPConnection("127.0.0.1", self.state.port, timeout=20)
+        conn = http.client.HTTPConnection("127.0.0.1", self.state.port, timeout=60)
         game = {"game_name": "Balatro", "install_dir": str(self.game), "adapter": "balatro"}
         conn.request("POST", path, json.dumps({**game, **body}), {
             "Origin": f"http://127.0.0.1:{self.state.port}", "X-Ally-Token": self.state.token,

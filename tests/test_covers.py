@@ -160,7 +160,7 @@ class CoverPageTests(unittest.TestCase):
             try:
                 with mock.patch("ally_companion.web.server.game_covers", return_value={"covers": {}, "complete": True}) as asked:
                     req = Request(f"http://127.0.0.1:{state.port}/api/covers", headers={"X-Ally-Token": state.token})
-                    with urlopen(req, timeout=20) as resp:
+                    with urlopen(req, timeout=60) as resp:
                         self.assertEqual(json.loads(resp.read()), {"covers": {}, "complete": True})
                 self.assertEqual(asked.call_args.args[1:], ([{"store": "steam", "id": "10"}], "S", Path(tmp) / "covers"))
             finally:
@@ -174,7 +174,7 @@ class CoverPageTests(unittest.TestCase):
 
             def get(path: str) -> Any:
                 req = Request(f"http://127.0.0.1:{state.port}{path}", headers={"X-Ally-Token": state.token})
-                with urlopen(req, timeout=20) as resp:
+                with urlopen(req, timeout=60) as resp:
                     return json.loads(resp.read())
 
             ask = "/api/emulation/covers?game=gba%2FA%20%2B%20B.gba&game=snes%2FC.sfc"

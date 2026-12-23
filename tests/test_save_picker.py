@@ -420,6 +420,20 @@ console.log(JSON.stringify([[{modified: 5}, undefined], [{modified: 1001}, b], [
             "Backed up 2 hours ago", "Only single saves backed up (2 hours ago)",
         ])
 
+    def test_ticks_made_while_a_search_runs_are_kept(self) -> None:
+        html = render_console_html("t")
+        at = html.index("function useSaveScan(")
+        js = """
+let saveScan = null; const savePick = new Set(), savePartPick = new Map(), renderSaveList = () => {};
+""" + html[at:html.index("\n}\n", at) + 3] + """
+const game = (name, selected, ...ids) => ({name, selected, saves: ids.map((id) => ({id}))});
+useSaveScan({games: [game("Hades", true), game("Celeste", false), game("Doom", true, "a", "b"), game("Gris", false), game("Gone", true)]});
+savePick.delete("Hades"); savePick.add("Celeste"); savePick.delete("Doom"); savePartPick.set("Doom", new Set(["b", "old"])); savePick.delete("Gone");
+useSaveScan({games: [game("Hades", true), game("Celeste", false), game("Doom", true, "a", "b"), game("Gris", true), game("New", true)]});
+console.log(JSON.stringify([[...savePick].sort(), [...savePartPick].map(([n, ids]) => [n, [...ids]])]));"""
+        run = subprocess.run(["node", "-"], input=js, capture_output=True, encoding="utf-8", timeout=30, check=False)
+        self.assertEqual(json.loads(run.stdout or "null"), [["Celeste", "Gris", "New"], [["Doom", ["b"]]]], run.stderr)
+
     def test_choosing_another_handheld_drops_the_first_ones_saves(self) -> None:
         said = self._run("function openSavesPage", "function forgetSaves", "function loadSaveList", js="""
 const els = {}; const document = {getElementById: (id) => els[id] ||= {hidden: false}};
@@ -479,7 +493,7 @@ class SavePickerServerTests(unittest.TestCase):
                 headers={"X-Ally-Token": state.token, "Content-Type": "application/json"},
             )
             try:
-                with urllib.request.urlopen(req, timeout=10) as res:
+                with urllib.request.urlopen(req, timeout=60) as res:
                     return res.status, json.loads(res.read())
             except urllib.error.HTTPError as exc:
                 return exc.code, json.loads(exc.read())

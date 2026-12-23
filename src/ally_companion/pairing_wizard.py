@@ -84,6 +84,7 @@ param(
     [switch]$DryRun,
     [switch]$ShowResult,
     [int]$PairingWindow = 0,
+    [string]$HomeNetworks = '',
     [int]$PairingPort = 8766
 )
 
@@ -454,13 +455,34 @@ function Get-ConnectAddresses {
     } } | Select-Object -ExpandProperty IPAddress)
 }
 
+# Only after the person said that this is their home network. The name is checked again, because the handheld may have
+# joined another network in the meantime.
+function Set-HomeNetwork([int]$InterfaceIndex, [string]$Name) {
+    $net = @(Get-NetConnectionProfile -InterfaceIndex $InterfaceIndex -ErrorAction SilentlyContinue | Where-Object { $_.Name -ceq $Name })
+    if ($net.Count -ne 1) { return $false }
+    # A rule of an employer or school can forbid it. The setup goes on, and says afterwards what to do.
+    try { Set-NetConnectionProfile -InterfaceIndex $InterfaceIndex -NetworkCategory Private } catch { Write-Verbose "$_" }
+    $now = @(Get-NetConnectionProfile -InterfaceIndex $InterfaceIndex -ErrorAction SilentlyContinue)
+    return ($now.Count -eq 1 -and "$($now[0].NetworkCategory)" -eq 'Private')
+}
+
+# Nobody there to answer, or anything but a yes, leaves the network as it is.
+function Read-HomeNetworkAnswer([string]$Name) {
+    if ([Console]::IsInputRedirected) { return $false }
+    Write-Host ''
+    Write-Host "Windows treats your network '$Name' as Public, which blocks your computer."
+    Write-Host 'Is it your own network at home? Then it can be made a Private network now, like in the Windows settings.'
+    Write-Host 'Not in a hotel, a cafe, at school or at work: others there could reach this handheld.'
+    return ("$(Read-Host "Type yes if '$Name' is your home network, or press Enter to leave it as it is")".Trim() -in @('yes', 'y'))
+}
+
 function Get-PublicNetworks {
     return @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object {
         $_.NetworkCategory -eq 'Public' -and $_.InterfaceAlias -notmatch 'Tailscale|vEthernet|Loopback'
     })
 }
 
-# What the person needs next, in plain words. Changes nothing.
+# What the person needs next, in plain words. Changes nothing without a yes.
 function Show-PairingResult {
     $addresses = @(Get-ConnectAddresses)
     $todo = New-Object System.Collections.Generic.List[string]
@@ -468,6 +490,10 @@ function Show-PairingResult {
         $todo.Add('This handheld is not on a network. Connect it to your home Wi-Fi, then run this file again.')
     }
     foreach ($net in @(Get-PublicNetworks)) {
+        if ((Test-IsAdministrator) -and (Read-HomeNetworkAnswer $net.Name) -and (Set-HomeNetwork $net.InterfaceIndex $net.Name)) {
+            Write-Host "'$($net.Name)' is a Private network now."
+            continue
+        }
         $todo.Add("Windows treats your network '$($net.Name)' as Public, which blocks your computer. If this is your home network, open Settings > Network & internet > Wi-Fi > $($net.Name) properties, and choose Private network.")
     }
     if (-not (Find-RealPython310)) {
@@ -539,6 +565,10 @@ if (-not $IsSandboxed -and -not $DryRun -and -not (Test-IsAdministrator)) {
 }
 
 if ($PairingWindow -gt 0) {
+    # The other window looks afterwards whether it worked, and tells the person.
+    foreach ($line in @([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($HomeNetworks)) -split "`n")) {
+        if ($line -match '^(\d{1,9}) (.+)$') { $null = Set-HomeNetwork ([int]$Matches[1]) $Matches[2] }
+    }
     $ReadyPython = Install-MissingPython
     if (-not $ReadyPython) { exit 1 }
     Open-ForPinPairing $ReadyPython
@@ -1591,20 +1621,41 @@ $ErrorActionPreference = 'Stop'
 if ($env:SystemRoot) { $env:PSModulePath = "$PSHOME\Modules;$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules;$env:ProgramFiles\WindowsPowerShell\Modules" }
 $SetupScript = Join-Path $PSScriptRoot 'Setup-Handheld-Remote.ps1'
 
+function Get-ConnectedNetworks {
+    return @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object {
+        "$($_.IPv4Connectivity)" -ne 'Disconnected' -and $_.InterfaceAlias -notmatch 'Tailscale|vEthernet|Loopback'
+    })
+}
+
+$homeNets = @()
 while ($true) {
-    $open = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' -and "$($_.IPv4Connectivity)" -ne 'Disconnected' })
+    $nets = @(Get-ConnectedNetworks)
+    $open = @($nets | Where-Object { $_.NetworkCategory -eq 'Public' })
     if ($open.Count -eq 0) { break }
-    Write-Host ''
-    Write-Host "Windows treats your network '$($open[0].Name)' as Public, which blocks your computer."
-    Write-Host "If this is your home network, open Settings > Network & internet > Wi-Fi > $($open[0].Name) properties,"
-    Write-Host 'and choose Private network. On any other network, close this window.'
-    $null = Read-Host 'Press Enter when that is done'
+    foreach ($net in $open) {
+        Write-Host ''
+        Write-Host "Windows treats your network '$($net.Name)' as Public, which blocks your computer."
+        Write-Host 'Is it your own network at home? Then it can be made a Private network now, like in the Windows settings.'
+        Write-Host 'Not in a hotel, a cafe, at school or at work: others there could reach this handheld.'
+        $answer = Read-Host "Type yes if '$($net.Name)' is your home network, or press Enter to leave it as it is"
+        if ("$answer".Trim() -in @('yes', 'y')) { $homeNets += $net }
+    }
+    # One home network is enough. The others stay as they are.
+    if ($homeNets.Count -gt 0 -or $open.Count -lt $nets.Count) { break }
+    Write-Host 'Nothing was changed. Connect this handheld to your home network, or close this window.'
+    $null = Read-Host 'Press Enter to look again'
+}
+$homeArgs = ''
+if ($homeNets.Count -gt 0) {
+    # The change needs the permission that Windows asks for below. A name can hold any character, so it is encoded.
+    $list = @($homeNets | ForEach-Object { "$([int]$_.InterfaceIndex) $($_.Name)" }) -join "`n"
+    $homeArgs = ' -HomeNetworks ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($list))
 }
 
 Write-Host ''
 Write-Host 'Getting this handheld ready. The first time can take several minutes.'
 Write-Host 'Windows will ask for permission. Choose Yes.'
-$helperArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$SetupScript`" -InstallPython -PairingWindow $PID -PairingPort $Port"
+$helperArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$SetupScript`" -InstallPython -PairingWindow $PID -PairingPort $Port$homeArgs"
 try {
     $helper = Start-Process -FilePath 'powershell.exe' -ArgumentList $helperArgs -Verb RunAs -WindowStyle Minimized -PassThru
 } catch {
@@ -1625,6 +1676,15 @@ while (-not $python) {
     if ($rule -match '\|App=([^|]+)\|') { $python = [Environment]::ExpandEnvironmentVariables($Matches[1]) }
     elseif ($helper.HasExited) { throw 'Python could not be installed. Check that this handheld is online.' }
     else { Start-Sleep -Seconds 1 }
+}
+foreach ($net in $homeNets) {
+    $still = @(Get-ConnectedNetworks | Where-Object { $_.InterfaceIndex -eq $net.InterfaceIndex -and $_.NetworkCategory -eq 'Public' })
+    if ($still.Count -eq 0) { continue }
+    Write-Host ''
+    Write-Host "'$($still[0].Name)' is still a Public network, so your computer may not reach this handheld."
+    Write-Host "Open Settings > Network & internet, choose that network's properties, and choose Private network."
+    Write-Host 'If the choice is missing, someone else manages this handheld.'
+    $null = Read-Host 'Press Enter to go on'
 }
 
 $parts = Join-Path $PSScriptRoot 'parts'
@@ -2810,6 +2870,7 @@ def import_config_json(
         game_info_enabled=old.game_info_enabled,
         update_check_enabled=old.update_check_enabled,
         copy_saves_here=old.copy_saves_here,
+        look_for_saves_at_start=old.look_for_saves_at_start,
         hidden_features=parsed["hidden_features"],
         enabled_features=parsed["enabled_features"],
         appearance=parsed["appearance"],

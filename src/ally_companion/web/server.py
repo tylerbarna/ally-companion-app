@@ -141,6 +141,7 @@ from ..pairing_wizard import (
     mask_secret_key,
     run_local_preflight,
 )
+from ..problem_report import build_problem_report
 from ..provisioning import deploy_local_app_to_handheld, inspect_handheld_local_app_status
 from ..safety import (
     SafetyViolationError,
@@ -478,6 +479,9 @@ class ConsoleState:
     demo_backups: dict[str, dict[str, Any]] = field(default_factory=new_demo_backups)
     demo_old_backups: list[dict[str, Any]] = field(default_factory=new_demo_old_backups)
     demo_copied: dict[str, int] = field(default_factory=dict)  # backup -> how new it was when it was copied
+    saves_find_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    saves_find_for: str = ""  # the handheld that the last search looked through
+    looked_for_saves: bool = False  # since the app was started; a page that is loaded again does not look again
     _cached_overview: dict[str, Any] | None = field(default=None, repr=False)
     _cached_at: float = field(default=0.0, repr=False)
     _staging_tmp: tempfile.TemporaryDirectory[str] | None = field(default=None, repr=False)
@@ -1297,6 +1301,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 "mobile_enabled": bool(cfg.mobile_enabled),
                 "nxm_handler_registered": bool(cfg.nxm_handler_registered),
                 "game_info_enabled": self.state.game_info_on(),
+                "look_for_saves_at_start": self.state.config.look_for_saves_at_start,
+                "looked_for_saves": self.state.looked_for_saves,
                 "devices": cfg.get_devices(),
                 "active_device_id": cfg.active_device_id,
                 "custom_mod_targets": list(cfg.custom_mod_targets or []),
@@ -3428,6 +3434,28 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._start_save_sync()
                 return
 
+            if path == "/api/problem-report":
+                with self.state._cache_lock:
+                    seen = self.state._cached_overview
+                demo = self.state.demo_mode and self.state.transport_override is None
+                said = body.get("messages")
+                report = build_problem_report(
+                    self.state.config_snapshot(),
+                    overview=self._collect_cached_or_fresh_overview() if demo else seen or self._last_saved_overview(),
+                    messages=said if isinstance(said, list) else (),
+                    connected=body["connected"] if isinstance(body.get("connected"), bool) else None,
+                    preview=demo,
+                )
+                self._send_json(HTTPStatus.OK, {"ok": True, "report": report})
+                return
+
+            if path == "/api/saves/look-at-start":
+                with self.state.edit_config() as cfg:
+                    cfg.look_for_saves_at_start = body.get("on") is True
+                    save_config(cfg)
+                self._send_json(HTTPStatus.OK, {"ok": True, "on": body.get("on") is True})
+                return
+
             if path in ("/api/saves/copy", "/api/saves/copy-always"):
                 if self.state.config_snapshot().resolved_mode() == "local_handheld":
                     raise SafetyViolationError("Open Ally Companion on your computer to copy the backups there.")
@@ -3724,8 +3752,14 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     store_scan(scan_cfg, scan, load_scan(scan_cfg)["skip"])
                     return {"ok": True, "games": len(scan["games"])}
 
-                # Only reads, so nothing else has to wait for it.
-                job = self.state.job_manager.submit("saves.find", _find_worker, needs_lock=False)
+                # Only reads, so nothing else has to wait for it. Two windows share one search.
+                with self.state.saves_find_lock:
+                    running = [j for j in self.state.job_manager.list_recent(50) if j.job_type == "saves.find" and j.status in ("queued", "running")]
+                    if self.state.saves_find_for != scan_cfg.host:
+                        running = []  # another handheld was chosen in the meantime
+                    self.state.saves_find_for = scan_cfg.host
+                    job = running[0] if running else self.state.job_manager.submit("saves.find", _find_worker, needs_lock=False)
+                    self.state.looked_for_saves = True
                 self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
                 return
 
@@ -4381,6 +4415,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 made["copied_here"] = True
             return made
 
+        self.state.looked_for_saves = self.state.looked_for_saves or finding
         job = self.state.job_manager.submit(
             "saves.find" if finding else "saves.backup", _worker, needs_lock=not finding
         )

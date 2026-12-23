@@ -1145,6 +1145,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
           <button class="btn compact" id="findSavesBtn" type="button" hidden>Check Again</button>
         </div>
         <p class="muted" id="saveIntro" style="margin:0;">Finds the saves of your PC games and emulators, and shows which ones Steam or Xbox already keep online. Then you choose what to back up.</p>
+        <label class="check-label"><input id="lookAtStartChk" type="checkbox"> Look for changed saves each time the app opens, and offer a backup on the Overview</label>
         <dl class="save-stats" id="saveStats" hidden></dl>
         <div class="row" id="saveTools" hidden>
           <input id="saveSearchInput" type="search" placeholder="Search games" aria-label="Search games" style="flex:1 1 180px;">
@@ -1256,6 +1257,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div class="mods-view" id="modView-installed">
             <div id="patchGuardBox" class="banner" style="margin:0;" hidden></div>
             <input id="modFilterInput" type="search" placeholder="Filter installed mods" aria-label="Filter installed mods" hidden>
+            <div id="vortexNotice" class="banner" style="margin:0; white-space:normal;" hidden><strong>Vortex also looks after this game's mods.</strong> <span>Use only one of the two for a game, or they undo each other's changes. To move the game here, choose <strong>Purge Mods</strong> for it in Vortex, then add its mods here.</span></div>
             <div id="modLoaderNotice" class="banner" style="margin:0; white-space:normal;" hidden></div>
             <div id="installedModsBody" class="mod-list"></div>
           </div>
@@ -1680,6 +1682,15 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   <!-- TAB 8: HELP -->
   <section id="tab-help" role="tabpanel" aria-labelledby="tabbtn-help" hidden>
     <div class="panel-inner">
+      <article class="card">
+        <div class="row-between">
+          <div style="flex:1 1 320px;">
+            <h2 style="margin:0 0 4px;">Something Doesn't Work?</h2>
+            <p class="muted" style="margin:0;">Look at the answers below first. If they don't help, tell us about it. The app puts together what helps to find the cause.</p>
+          </div>
+          <button class="btn" id="reportBtn" type="button">Details for a Problem Report</button>
+        </div>
+      </article>
       __HELP_CARDS_HTML__
     </div>
   </section>
@@ -2066,6 +2077,19 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   </div>
 </dialog>
 
+<dialog id="reportDialog" closedby="any" aria-labelledby="reportTitle">
+  <div class="stack">
+    <h1 id="reportTitle" style="margin:0; font-size:1.2rem;">Details for a Problem Report</h1>
+    <p class="muted" style="margin:0;">Nothing has been sent. The app took out names, addresses and keys, but everyone can read a report, so look it over. You can change the text here.</p>
+    <textarea id="reportText" rows="14" spellcheck="false" aria-label="Details to copy" style="width:100%; font-family:ui-monospace, monospace; font-size:0.86rem;"></textarea>
+    <div class="row" style="justify-content:flex-end;">
+      <form method="dialog" style="margin:0;"><button class="btn" value="cancel" type="submit">Close</button></form>
+      <a class="btn" href="https://github.com/tylerbarna/ally-companion-app/issues/new/choose" target="_blank" rel="noopener noreferrer">Open the Report Page</a>
+      <button class="btn primary" id="reportCopyBtn" type="button">Copy</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="confirmDialog" aria-labelledby="confirmTitle">
   <div class="stack">
     <h1 id="confirmTitle" style="margin:0; font-size:1.2rem;">Confirm Action</h1>
@@ -2254,7 +2278,9 @@ function showError(err) {
 }
 
 let refreshProblemShown = false; // so that a later refresh clears its own error, and nothing else
+const shownErrors = []; // for a problem report: the last few errors, the newest last
 function showBanner(msg, isError = false) {
+  if (msg && isError && shownErrors[shownErrors.length - 1] !== String(msg)) shownErrors.splice(0, Math.max(0, shownErrors.push(String(msg)) - 5));
   refreshProblemShown = false;
   const b = document.getElementById("statusBanner");
   b.innerHTML = msg ? `<span>${esc(msg)}</span><button type="button" data-close-banner aria-label="Close this message">×</button>` : "";
@@ -3399,6 +3425,7 @@ function renderState(data) {
   document.getElementById("previewBanner").hidden = data.mode !== "demo";
   document.getElementById("quickActionsCard").hidden = unfinished; // none of them works without a handheld
   isConnected = connected;
+  document.getElementById("lookAtStartChk").checked = Boolean(cfg.look_for_saves_at_start);
   renderNextSteps();
   if ((AUTO_OPEN_WIZARD || unconfigured) && !wizardAutoShown && data.mode !== "demo") {
     wizardAutoShown = true;
@@ -5241,6 +5268,34 @@ document.getElementById("overviewDeployLocalAppBtn").addEventListener("click", a
   }
 });
 
+document.getElementById("reportBtn").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await api("/api/problem-report", { method: "POST", body: { messages: shownErrors, connected: isConnected } });
+    document.getElementById("reportText").value = res.report;
+    document.getElementById("reportCopyBtn").textContent = "Copy";
+    document.getElementById("reportDialog").showModal();
+  } catch (err) {
+    showBanner(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+document.getElementById("reportText").addEventListener("input", () => { document.getElementById("reportCopyBtn").textContent = "Copy"; });
+document.getElementById("reportCopyBtn").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  const box = document.getElementById("reportText");
+  try {
+    await navigator.clipboard.writeText(box.value);
+    btn.textContent = "Copied";
+  } catch (_) {
+    box.focus();
+    box.select();
+    showBanner("Could not copy it. The text is selected, so you can copy it yourself.", true);
+  }
+});
+
 document.getElementById("copyRemoveRemoteBtn").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
   try {
@@ -5697,10 +5752,19 @@ function loadSaveList(quiet = false) {
 }
 
 function useSaveScan(scan) {
+  // A search can end while someone is choosing, so what they changed in the list stays changed.
+  const changed = new Map((saveScan ? saveScan.games : [])
+    .filter((g) => savePartPick.has(g.name) || savePick.has(g.name) !== Boolean(g.selected))
+    .map((g) => [g.name, savePartPick.get(g.name) || savePick.has(g.name)]));
   saveScan = scan;
   savePick.clear();
   savePartPick.clear();
-  scan.games.forEach((g) => { if (g.selected) savePick.add(g.name); });
+  scan.games.forEach((g) => {
+    const mine = changed.get(g.name);
+    const parts = mine instanceof Set ? new Set((g.saves || []).map((s) => s.id).filter((id) => mine.has(id))) : null;
+    if (parts && parts.size) savePartPick.set(g.name, parts);
+    else if (typeof mine === "boolean" ? mine : g.selected) savePick.add(g.name);
+  });
   renderSaveList();
 }
 
@@ -6034,7 +6098,25 @@ async function readForNextSteps() {
   const read = await Promise.all([loadSnapshots(true), saveScan || loadSaveList(true)]);
   savesNotRead = !read[0] || !(saveScan || saveListAsked);
   renderNextSteps();
+  const cfg = stateCache.config;
+  if (lookAtStart && !savesNotRead && cfg.look_for_saves_at_start && !cfg.looked_for_saves) findMySaves(); // only reads, and the list above changes when it is done
+  lookAtStart = lookAtStart && savesNotRead;
 }
+
+let lookAtStart = true; // once for each time the app is opened, also when the page is loaded again
+document.getElementById("lookAtStartChk").addEventListener("change", async (e) => {
+  const box = e.currentTarget;
+  box.disabled = true;
+  try {
+    const res = await api("/api/saves/look-at-start", { method: "POST", body: { on: box.checked } });
+    stateCache.config.look_for_saves_at_start = res.on;
+  } catch (err) {
+    showBanner(err.message, true);
+  } finally {
+    box.checked = Boolean(stateCache.config.look_for_saves_at_start);
+    box.disabled = false;
+  }
+});
 document.getElementById("nextStepsList").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-next-step]");
   if (btn && shownSteps[btn.dataset.nextStep]) shownSteps[btn.dataset.nextStep].act();
@@ -6321,6 +6403,7 @@ async function loadInstalledModsForSelected() {
     installedModLoader = res.loader || null;
     installedModDirThere = res.exists !== false;
     renderModLoaderNotice(g);
+    document.getElementById("vortexNotice").hidden = !res.vortex;
     if (activeModView === "find") { // the rows say what is installed
       if (catalogShownFor === gid) renderCatalog();
       else searchModCatalog();
@@ -6371,6 +6454,7 @@ document.getElementById("modGamesSidebar").addEventListener("click", (e) => {
   selectedModGameId = btn.dataset.selectModGame;
   document.getElementById("patchGuardBox").hidden = true;
   document.getElementById("modLoaderNotice").hidden = true;
+  document.getElementById("vortexNotice").hidden = true;
   installedModLoader = null;
   document.getElementById("catalogQueryInput").value = "";
   const sel = getSelectedGameObj();

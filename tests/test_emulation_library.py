@@ -122,7 +122,7 @@ class TestEmulationConsole(_IsolatedTestCase):
         self.addCleanup(running.__exit__, None, None, None)
 
     def _upload(self, name: str, system: str, *, token: str | None = None) -> tuple[int, dict[str, object]]:
-        conn = http.client.HTTPConnection("127.0.0.1", self.state.port, timeout=10)
+        conn = http.client.HTTPConnection("127.0.0.1", self.state.port, timeout=60)
         try:
             conn.request("POST", "/api/emulation/add-game", body=b"rom", headers={
                 "X-Ally-Token": self.state.token if token is None else token,

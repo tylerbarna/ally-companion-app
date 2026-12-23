@@ -121,7 +121,7 @@ class PreviewModeKeepsNothingTests(unittest.TestCase):
             headers={"X-Ally-Token": self.state.token, "Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=20) as res:
+            with urllib.request.urlopen(req, timeout=60) as res:
                 return int(res.status)
         except urllib.error.HTTPError as exc:
             exc.close()

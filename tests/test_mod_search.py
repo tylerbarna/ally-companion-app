@@ -367,6 +367,21 @@ class FirstModTests(unittest.TestCase):
             self._add(self._zip("two.zip", "Some Mod.zip"), "smapi")
         self.assertEqual(list(self.game.rglob("*.*")), [])
 
+    def test_the_page_knows_when_vortex_looks_after_a_game(self) -> None:
+        self.assertIs(self._installed("smapi")["vortex"], False)
+        (self.game / "Mods").mkdir(exist_ok=True)
+        for place in (self.game, self.game / "Mods"):
+            listing = place / "vortex.deployment.json"
+            for content, expected in (
+                ('{"version": 1, "files": [{"relPath": "A/a.dll", "source": "A"}]}', True),
+                ('{"version": 1, "files": []}', False),  # after "Purge Mods"
+                ("[1]", False),
+                ("not a list", False),
+            ):
+                listing.write_text(content, encoding="utf-8")
+                self.assertIs(self._installed("smapi")["vortex"], expected, (place.name, content))
+            listing.unlink()
+
     def test_a_loader_goes_beside_the_game_and_can_be_removed_again(self) -> None:
         # The file lists of the real downloads, read on 23 December 2026.
         page = ["CHANGELOG.md", "README.md", "icon.png", "manifest.json"]
@@ -570,7 +585,7 @@ console.log(JSON.stringify(["2K", "4K"].map((size) => {{
 
     def test_an_error_is_shown_inside_the_open_dialog(self) -> None:
         html = ui.render_console_html("t")
-        at = html.index("function showBanner(")
+        at = html.index("const shownErrors = ")
         js = """
 let refreshProblemShown, note = null, added = null; const esc = String;
 const banner = {classList: {toggle() {}}}, box = {lastElementChild: "buttons", insertBefore: (n, b) => { added = [n.textContent, b]; }};

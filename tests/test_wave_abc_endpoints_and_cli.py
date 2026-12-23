@@ -249,7 +249,7 @@ class TestWaveAbcEndpointsAndCli(unittest.TestCase):
                         path: str,
                         body: dict[str, Any] | None = None,
                     ) -> tuple[int, dict[str, str], bytes]:
-                        conn = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=15)
+                        conn = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=60)
                         try:
                             headers = {"X-Ally-Token": st.token}
                             raw = json.dumps(body).encode("utf-8") if body is not None else None

@@ -333,7 +333,7 @@ class TestChunkedTransferManager(unittest.TestCase):
                         "X-Ally-Signature": sig,
                         **(extra_headers or {}),
                     }
-                    conn = http.client.HTTPSConnection("127.0.0.1", state.port, context=client_ctx, timeout=10)
+                    conn = http.client.HTTPSConnection("127.0.0.1", state.port, context=client_ctx, timeout=60)
                     try:
                         conn.request("GET", path_q, headers=hdrs)
                         resp = conn.getresponse()

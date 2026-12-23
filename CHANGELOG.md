@@ -2,6 +2,13 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.1.1
+
+- **Reporting a problem:** the app puts together the details that help to find the cause, without names, addresses or keys. Nothing is sent. See Guides & Help.
+- **Reminder for your saves:** the app can look for changed saves each time it opens, and offers a backup. Off until you choose it on the Saves page.
+- **Easier pairing:** if Windows blocks your home network, the pairing file asks and changes it for you.
+- **Vortex:** the Mods page tells you when Vortex already looks after a game's mods.
+
 ## 1.1.0
 
 - **Pairing without a USB drive:** download one small file on the handheld, and type the PIN it shows into the Setup Wizard. The USB drive still works.

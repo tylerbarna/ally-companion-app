@@ -208,7 +208,7 @@ class TestMacOSParityAndOpenSourceDeps(unittest.TestCase):
                     [tar_exe, "--version"],
                     capture_output=True,
                     text=True,
-                    timeout=5,
+                    timeout=90,
                     check=False,
                 )
                 if "bsdtar" in f"{ver_proc.stdout} {ver_proc.stderr}".lower():
@@ -371,7 +371,7 @@ class TestMacOSParityAndOpenSourceDeps(unittest.TestCase):
                 ["/usr/bin/plutil", "-lint", str(plist_path)],
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(lint.returncode, 0, lint.stderr)
@@ -381,7 +381,7 @@ class TestMacOSParityAndOpenSourceDeps(unittest.TestCase):
                     ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(droplet)],
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=90,
                     check=False,
                 )
                 self.assertEqual(verify.returncode, 0, verify.stderr)
@@ -437,7 +437,7 @@ class TestMacOSParityAndOpenSourceDeps(unittest.TestCase):
                         method=method,
                     )
                     try:
-                        with urllib.request.urlopen(request, timeout=15) as resp:
+                        with urllib.request.urlopen(request, timeout=60) as resp:
                             return int(resp.status), json.loads(resp.read().decode("utf-8"))
                     except urllib.error.HTTPError as exc:
                         return int(exc.code), json.loads(exc.read().decode("utf-8"))

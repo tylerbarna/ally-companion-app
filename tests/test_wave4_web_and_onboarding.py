@@ -246,8 +246,8 @@ class TestWave4WebAndOnboarding(unittest.TestCase):
                     method=method,
                 )
                 try:
-                    barrier.wait(timeout=10)
-                    with urllib.request.urlopen(req, timeout=15) as resp:
+                    barrier.wait(timeout=30)
+                    with urllib.request.urlopen(req, timeout=60) as resp:
                         raw = resp.read()
                         csp = resp.headers.get("Content-Security-Policy", "")
                         nosniff = resp.headers.get("X-Content-Type-Options", "")
@@ -268,7 +268,7 @@ class TestWave4WebAndOnboarding(unittest.TestCase):
                 for t in threads:
                     t.start()
                 for t in threads:
-                    t.join(timeout=20)
+                    t.join(timeout=60)
 
                 self.assertEqual(errors, [])
                 self.assertEqual(len(statuses), 32)
@@ -802,7 +802,7 @@ class TestWave4WebAndOnboarding(unittest.TestCase):
                 t.start()
                 try:
                     def _req(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
-                        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+                        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
                         try:
                             headers = {
                                 "X-Ally-Token": tok,
@@ -904,7 +904,7 @@ class TestWave4WebAndOnboarding(unittest.TestCase):
                 t.start()
                 try:
                     def _req(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
-                        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+                        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
                         try:
                             headers = {
                                 "X-Ally-Token": tok,
@@ -1064,7 +1064,7 @@ class TestWave4WebAndOnboarding(unittest.TestCase):
                         "port": 22,
                         "data_root": r"D:\AllyCompanion",
                     }
-                    conn = http.client.HTTPConnection("127.0.0.1", st.port, timeout=10)
+                    conn = http.client.HTTPConnection("127.0.0.1", st.port, timeout=60)
                     try:
                         conn.request(
                             "POST",

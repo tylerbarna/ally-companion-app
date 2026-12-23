@@ -88,6 +88,7 @@ class CompanionConfig:
     game_info_enabled: bool = False  # look games up on Steam's store and Wikipedia
     update_check_enabled: bool = True  # ask GitHub at most once a day whether there is a newer version
     copy_saves_here: bool = False  # after each backup on the handheld, copy it to this computer
+    look_for_saves_at_start: bool = False  # when the app opens, look for saves that changed since their backup
     custom_mod_targets: list[dict[str, Any]] | None = None
     devices: list[dict[str, Any]] | None = None
     active_device_id: str = ""
@@ -740,6 +741,8 @@ def load_config(path: Path | None = None) -> CompanionConfig:
         coerced["update_check_enabled"] = raw["update_check_enabled"] is not False
     if "copy_saves_here" in raw:
         coerced["copy_saves_here"] = raw["copy_saves_here"] is True
+    if "look_for_saves_at_start" in raw:
+        coerced["look_for_saves_at_start"] = raw["look_for_saves_at_start"] is True
     if "appearance" in raw:
         coerced["appearance"] = raw["appearance"]
     if "nexus_api_key" in coerced and any(ord(c) < 32 for c in coerced["nexus_api_key"]):

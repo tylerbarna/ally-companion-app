@@ -692,6 +692,26 @@ if loader and _safe_isdir(install_dir):
             result["loader"]["start_line"] = line if starts is False else ""
         elif starts:
             result["loader"]["steam_wants_it"] = True
+# Vortex writes down which files it put into a game. The list is empty again after "Purge Mods".
+def _vortex_is_in(folder):
+    try:
+        lists = [n for n in os.listdir(folder) if n.lower().startswith("vortex.deployment") and n.lower().endswith(".json")]
+    except OSError:
+        return False
+    for n in lists:
+        try:
+            with open(os.path.join(folder, n), encoding="utf-8-sig") as fh:
+                if json.load(fh).get("files"):
+                    return True
+        except (OSError, ValueError, AttributeError):
+            pass
+    return False
+
+try:
+    parts = [os.path.join(install_dir, n) for n in sorted(os.listdir(install_dir))[:300]]
+except OSError:
+    parts = []
+result["vortex"] = any(_vortex_is_in(d) for d in dict.fromkeys([install_dir, mod_dir, os.path.dirname(mod_dir), *parts]) if _safe_isdir(d))
 print(json.dumps(result))
 """ % (  # noqa: UP031
         json.dumps(install_dir),

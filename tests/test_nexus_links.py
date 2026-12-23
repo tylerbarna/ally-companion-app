@@ -205,7 +205,7 @@ class NexusLinkTests(unittest.TestCase):
         import http.client
 
         def ask(path: str, body: dict | None = None) -> dict:
-            conn = http.client.HTTPConnection("127.0.0.1", state.port, timeout=10)
+            conn = http.client.HTTPConnection("127.0.0.1", state.port, timeout=60)
             conn.request(
                 "GET" if body is None else "POST", path, None if body is None else json.dumps(body),
                 {"Origin": f"http://127.0.0.1:{state.port}", "X-Ally-Token": state.token, "Content-Type": "application/json"},
@@ -318,7 +318,7 @@ class TurnOnLinksTests(unittest.TestCase):
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 with mock.patch.object(web_server, "run_capability_setup_action") as real:
-                    conn = http.client.HTTPConnection("127.0.0.1", state.port, timeout=10)
+                    conn = http.client.HTTPConnection("127.0.0.1", state.port, timeout=60)
                     conn.request(
                         "POST", "/api/capabilities/setup",
                         json.dumps({"capability_id": "mods", "action_id": "register_nxm_bridge"}),

@@ -60,7 +60,8 @@ HELP_SECTIONS: list[dict[str, Any]] = [
                 "question": "Something is wrong. Where can I ask or report it?",
                 "answer": (
                     "Look at Troubleshooting on the app's GitHub page first: "
-                    "github.com/tylerbarna/ally-companion-app. To report a problem there, choose Issues. "
+                    "github.com/tylerbarna/ally-companion-app. To report a problem, choose Details for a Problem Report "
+                    "at the top of this page. The app puts together what helps to find the cause, and sends nothing. "
                     "You need a free GitHub account, and everyone can read what you write, so leave out "
                     "names, passwords and keys."
                 ),
@@ -359,7 +360,7 @@ It's free and open source. You need no account, and your files stay on your own 
 
 ## Get it
 
-**[Getting Started](docs/GETTING_STARTED.md) takes you through it step by step.** Allow about 20 minutes.
+**[Getting Started](docs/GETTING_STARTED.md) takes you through it step by step.** Allow about 20 minutes. Or use the [interactive guide](https://ally-companion.readthedocs.io), where you tick off each step.
 
 | Where you want to use it | Download |
 | :--- | :--- |

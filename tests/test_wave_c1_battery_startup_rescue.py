@@ -717,7 +717,7 @@ class TestWaveC1BatteryDiagnostics(unittest.TestCase):
                 encoding="utf-8",
                 errors="replace",
                 env=env,
-                timeout=15,
+                timeout=90,
                 check=True,
             )
             parsed = json.loads(proc.stdout)

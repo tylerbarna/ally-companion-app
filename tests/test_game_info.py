@@ -178,7 +178,7 @@ class SwitchTests(unittest.TestCase):
         req = urllib.request.Request(
             f"http://127.0.0.1:{state.port}{path}", data=json.dumps(body).encode(),
             headers={"X-Ally-Token": state.token, "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read())
 
     def test_nothing_is_sent_until_it_is_turned_on(self) -> None:

@@ -8,7 +8,7 @@ It's free and open source. You need no account, and your files stay on your own 
 
 ## Get it
 
-**[Getting Started](docs/GETTING_STARTED.md) takes you through it step by step.** Allow about 20 minutes.
+**[Getting Started](docs/GETTING_STARTED.md) takes you through it step by step.** Allow about 20 minutes. Or use the [interactive guide](https://ally-companion.readthedocs.io), where you tick off each step.
 
 | Where you want to use it | Download |
 | :--- | :--- |
