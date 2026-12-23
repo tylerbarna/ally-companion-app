@@ -1,0 +1,14 @@
+name: Suggest something
+description: An idea, or something that could be easier.
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Say what you want to get done. Everyone can read this, so leave out private details.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?

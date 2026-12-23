@@ -1,0 +1,11 @@
+# What the Mac app gets at its first start. After a change, or before a release:
+#   uv pip compile --universal --python-version 3.10 --generate-hashes parts.in -o all.txt
+# then move proxy-tools from there to source.txt and the rest to wheels.txt.
+pywebview>=5.0,<7
+cryptography>=51 ; sys_platform != 'darwin' or platform_machine != 'x86_64'
+# The last version with a ready-made build for Intel Macs. Its known problems are in parts the app doesn't use:
+# checking certificate chains (x509.verification) and decrypting PKCS7.
+cryptography==48.0.1 ; sys_platform == 'darwin' and platform_machine == 'x86_64'
+py7zr>=0.21
+segno>=1.6
+setuptools>=77

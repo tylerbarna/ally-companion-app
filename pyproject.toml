@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ally-companion-app"
+dynamic = ["version"]
+description = "Safe handheld management console for ASUS ROG Ally and Windows gaming handhelds"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["cryptography>=42.0", "py7zr>=0.21", "segno>=1.6"]
+
+[project.optional-dependencies]
+desktop = ["pywebview>=5.0"]
+mobile = ["cryptography>=42.0", "segno>=1.6"]
+
+[project.scripts]
+ally-companion = "ally_companion.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "ally_companion.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ally_companion = ["mac_parts/*.txt"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = ["mobile"]

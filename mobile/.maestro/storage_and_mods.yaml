@@ -1,0 +1,54 @@
+appId: io.allycompanion.mobile
+name: Storage Parity Move, Safe microSD NTFS Formatter & FOMOD Mod Wizard
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-preview-mode-button"
+- assertVisible:
+    id: "overview-screen"
+- tapOn:
+    id: "tab-storage"
+- assertVisible:
+    id: "storage-screen"
+- tapOn:
+    id: "move-game-button-413150"
+- assertVisible:
+    id: "preview-confirm-sheet"
+- tapOn:
+    id: "preview-confirm-button"
+- tapOn:
+    id: "storage-subtab-maintenance"
+- assertVisible:
+    id: "sd-ntfs-migrator-card"
+- tapOn:
+    id: "preview-sd-ntfs-button"
+- assertVisible:
+    id: "preview-confirm-sheet"
+- tapOn:
+    id: "preview-cancel-button"
+- tapOn:
+    id: "preview-shader-cleaner-button"
+- assertVisible:
+    id: "preview-confirm-sheet"
+- tapOn:
+    id: "preview-confirm-button"
+- tapOn:
+    id: "tab-mods"
+- assertVisible:
+    id: "mods-screen"
+- tapOn:
+    id: "toggle-protected-drawer-button"
+- assertVisible:
+    id: "protected-hidden-drawer"
+- assertVisible: "Locked"
+- tapOn:
+    id: "open-fomod-installer-button"
+- assertVisible:
+    id: "fomod-wizard-modal"
+- tapOn:
+    id: "fomod-next-or-finish"
+- assertVisible:
+    id: "preview-confirm-sheet"
+- tapOn:
+    id: "preview-confirm-button"

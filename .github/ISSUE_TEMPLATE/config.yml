@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/tylerbarna/ally-companion-app/blob/main/docs/TROUBLESHOOTING.md
+    about: Common problems, and how to undo anything.
+  - name: Report a security problem privately
+    url: https://github.com/tylerbarna/ally-companion-app/security/advisories/new
+    about: For a way to harm someone through the app. Please don't write about it in public first.

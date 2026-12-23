@@ -1,0 +1,69 @@
+"""The pages a newcomer reads: every link leads somewhere, and every download they name exists."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+from ally_companion import updates
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PAGES = (
+    *(REPO_ROOT / name for name in ("README.md", "SECURITY.md", "CHANGELOG.md", "THIRD_PARTY_NOTICES.md")),
+    *sorted((REPO_ROOT / "docs").glob("*.md")),
+)
+DOWNLOAD = "https://github.com/tylerbarna/ally-companion-app/releases/latest/download/"
+
+
+def _anchor(heading: str) -> str:
+    """Return the name GitHub gives a heading."""
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+class PublicPagesTests(unittest.TestCase):
+    def test_every_link_between_the_pages_works(self) -> None:
+        checked = 0
+        for page in PAGES:
+            for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8")):
+                if target.startswith(("http://", "https://")):
+                    continue
+                with self.subTest(page=page.name, link=target):
+                    name, _, anchor = target.partition("#")
+                    place = (page.parent / name).resolve() if name else page
+                    self.assertTrue(place.is_file())
+                    if anchor:
+                        headings = re.findall(r"(?m)^#+ (.+)$", place.read_text(encoding="utf-8"))
+                        self.assertIn(anchor, [_anchor(h) for h in headings])
+                    checked += 1
+        self.assertGreater(checked, 20)
+
+    def test_every_download_the_pages_name_is_part_of_a_release(self) -> None:
+        workflow = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        named = {n for page in PAGES for n in re.findall(r"\bAlly-Companion-[\w.-]*\.(?:exe|zip)\b", page.read_text("utf-8"))}
+        self.assertEqual(named, {updates.INSTALLER_ASSET, updates.MAC_ASSET, updates.PORTABLE_ASSET})
+        for name in named:
+            self.assertIn(f"dist/release/{name}", workflow)
+        guide = (REPO_ROOT / "docs" / "GETTING_STARTED.md").read_text(encoding="utf-8")
+        for name in named:
+            self.assertIn(DOWNLOAD + name, guide)
+
+    def test_the_readme_leads_to_the_guide_the_warnings_and_the_place_to_report(self) -> None:
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        for needed in (
+            "docs/GETTING_STARTED.md", "#why-windows-and-macos-warn-you", "/issues/new/choose", "SECURITY.md", "CHANGELOG.md"
+        ):
+            self.assertIn(needed, readme)
+
+    def test_every_library_in_the_windows_downloads_is_named_in_the_notices(self) -> None:
+        pinned = (REPO_ROOT / "packaging" / "requirements" / "windows-build.txt").read_text(encoding="utf-8")
+        notices = (REPO_ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8").lower().replace(".", "-")
+        only_for_building = {"altgraph", "pefile", "pywin32-ctypes", "pyinstaller-hooks-contrib"}
+        only_elsewhere = {"brotlicffi", "macholib"}
+        for name in re.findall(r"(?m)^([a-z0-9._-]+)==", pinned):
+            if name not in only_for_building | only_elsewhere:
+                self.assertIn(name.replace(".", "-"), notices, name)
+
+
+if __name__ == "__main__":
+    unittest.main()

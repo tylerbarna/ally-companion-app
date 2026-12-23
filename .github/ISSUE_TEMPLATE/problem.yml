@@ -1,0 +1,44 @@
+name: Something doesn't work
+description: The app does something wrong, or you're stuck.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone can read this. Please leave out names, passwords, keys and your home address, also in pictures.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you choose, what did you expect, and what did the app say? Copy the message if there was one.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version of Ally Companion?
+      description: It's under Health & Settings, in Get Updates.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where do you use the app?
+      multiple: true
+      options:
+        - Windows PC
+        - Mac
+        - The handheld itself
+        - Phone
+    validations:
+      required: true
+  - type: input
+    id: handheld
+    attributes:
+      label: Which handheld?
+      placeholder: ROG Ally X
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: A picture, or what you already tried.

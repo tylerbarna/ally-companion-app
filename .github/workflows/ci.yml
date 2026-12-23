@@ -1,0 +1,309 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Releases call this workflow, so nothing can be published unless these checks pass. They leave out the phone builds,
+  # which take longest: release.yml asks for a finished run of this workflow for the same commit instead.
+  workflow_call:
+    inputs:
+      for-release:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# A newer push makes the checks of the older one pointless. A release never shares its place with anything.
+concurrency:
+  group: checks-${{ inputs.for-release && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS minutes cost far more than the others in a private repository. In a public one they are free.
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+    env:
+      PYTHONPATH: src
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install optional mobile TLS crypto dependency and linter
+        run: python -m pip install --require-hashes -r packaging/requirements/ci.txt
+
+      - name: Run Ruff lint checks
+        run: python -m ruff check .
+
+      - name: Parse-check PowerShell scripts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $scripts = @(Get-ChildItem -Path setup/*.ps1, launchers/*.ps1 -File)
+          if ($scripts.Count -eq 0) {
+            throw "No PowerShell scripts found under setup/ or launchers/"
+          }
+          $hasErrors = $false
+          foreach ($file in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              $file.FullName,
+              [ref]$tokens,
+              [ref]$errors
+            )
+            if ($errors -and $errors.Count -gt 0) {
+              $hasErrors = $true
+              foreach ($err in $errors) {
+                Write-Error ("{0}:{1}:{2}: {3}" -f $file.FullName, $err.Extent.StartLineNumber, $err.Extent.StartColumnNumber, $err.Message)
+              }
+            } else {
+              Write-Host ("PowerShell AST OK: {0}" -f $file.Name)
+            }
+          }
+          if ($hasErrors) {
+            exit 1
+          }
+
+      # The default TEMP is a shortened path (RUNNER~1), which never matches the resolved paths under test.
+      # It has to stay on C:, because the tests move games from C: to D:.
+      - name: Create a full-length temp folder (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: New-Item -ItemType Directory -Path C:\ally-ci-temp | Out-Null
+
+      - name: Run unit tests
+        env:
+          TEMP: ${{ runner.os == 'Windows' && 'C:\ally-ci-temp' || runner.temp }}
+          TMP: ${{ runner.os == 'Windows' && 'C:\ally-ci-temp' || runner.temp }}
+        run: python packaging/run_tests.py
+
+  mobile:
+    name: Mobile (TypeScript & Jest)
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Python TLS dependency for live mobile contract suite
+        run: python -m pip install --require-hashes -r packaging/requirements/ci.txt
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Typecheck mobile app
+        working-directory: mobile
+        run: npx tsc --noEmit
+
+      # Finds missing packages and phone-incompatible imports without waiting for a native build.
+      - name: Bundle the app for both platforms
+        working-directory: mobile
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/bundle"
+
+      - name: Run mobile Jest suite
+        working-directory: mobile
+        run: npm test -- --runInBand
+
+  # The phone builds take a quarter of an hour. When the same phone app was built before, they are skipped.
+  mobile-native-needed:
+    name: Is a new phone build needed?
+    if: ${{ !inputs.for-release }}
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.source.outputs.key }}
+      android: ${{ steps.android.outputs.cache-hit != 'true' }}
+      ios: ${{ steps.ios.outputs.cache-hit != 'true' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Everything a phone build is made from: its own files, which name the version too, and these steps.
+      - name: Identify the phone app
+        id: source
+        env:
+          SOURCE: ${{ hashFiles('mobile/**', '.github/workflows/ci.yml') }}
+        run: |
+          test -n "$SOURCE"
+          echo "key=$SOURCE" >> "$GITHUB_OUTPUT"
+
+      - name: Look for a finished Android build
+        id: android
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: phone-build-passed
+          key: phone-android-${{ steps.source.outputs.key }}
+          lookup-only: true
+
+      - name: Look for a finished iOS build
+        id: ios
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: phone-build-passed
+          key: phone-ios-${{ steps.source.outputs.key }}
+          lookup-only: true
+
+  mobile-native-android:
+    name: Mobile native build (Android)
+    needs: mobile-native-needed
+    if: ${{ needs.mobile-native-needed.outputs.android == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Generate the Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+
+      # The generated project signs release builds with the public Android debug key, which is enough to
+      # install the app on your own phone but not to publish it.
+      - name: Compile the Android app
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+
+      - name: Upload the installable app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ally-companion-android
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Allow the emulator to use hardware acceleration
+        run: sudo chmod 666 /dev/kvm
+
+      # The app is built and uploaded by now. The emulator needs several GB, and this machine is thrown away afterwards.
+      - name: Make room for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup "$ANDROID_HOME/ndk"
+          rm -rf mobile/android/app/build/intermediates mobile/android/app/.cxx
+          df -h /
+
+      - name: Open the app on an emulator
+        run: bash mobile/smoke-test-android.sh mobile/android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload the emulator screenshot and log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-smoke-test
+          path: |
+            emulator.log
+            android-smoke.png
+            android-smoke.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Only reached when everything above worked.
+      - name: Remember that this phone app builds
+        run: date -u > "$GITHUB_WORKSPACE/phone-build-passed"
+
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: phone-build-passed
+          key: phone-android-${{ needs.mobile-native-needed.outputs.key }}
+
+  mobile-native-ios:
+    name: Mobile native build (iOS)
+    needs: mobile-native-needed
+    if: ${{ needs.mobile-native-needed.outputs.ios == 'true' && !github.event.repository.private }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Generate the iOS project
+        working-directory: mobile
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods dependencies
+        working-directory: mobile/ios
+        run: pod install
+
+      - name: Compile the iOS app for the simulator
+        working-directory: mobile/ios
+        run: |
+          set -euo pipefail
+          workspace="$(ls -d *.xcworkspace)"
+          xcodebuild build \
+            -workspace "$workspace" \
+            -scheme "${workspace%.xcworkspace}" \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      # Only reached when everything above worked.
+      - name: Remember that this phone app builds
+        run: date -u > "$GITHUB_WORKSPACE/phone-build-passed"
+
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: phone-build-passed
+          key: phone-ios-${{ needs.mobile-native-needed.outputs.key }}

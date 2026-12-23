@@ -1,0 +1,4 @@
+# The same bytes on every computer, so that a handheld recognises the app's files whichever computer they came from.
+* text=auto eol=lf
+# With bare line feeds, Windows can lose a "goto" label in these, also in the zip GitHub offers.
+*.cmd text eol=crlf

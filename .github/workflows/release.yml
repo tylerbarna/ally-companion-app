@@ -1,0 +1,373 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Version number
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check that every part has the same version, and that the tag names it
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            python3 packaging/app_version.py check "$GITHUB_REF_NAME"
+            python3 packaging/changes.py "$GITHUB_REF_NAME"
+          else
+            python3 packaging/app_version.py check
+          fi
+
+  test:
+    name: Tests
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  build-windows:
+    name: Build Windows Standalone & Installer
+    needs: version
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      # SignPath reads the run and artifact details to confirm where a file was built.
+      actions: read
+    outputs:
+      signed: ${{ steps.signature-status.outputs.signed }}
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Windows packaging dependencies
+        run: python -m pip install --require-hashes -r packaging/requirements/windows-build.txt
+
+      - name: Build Windows standalone bundle with PyInstaller
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean packaging/ally_companion.spec
+          if (-not (Test-Path "dist/AllyCompanion/AllyCompanion.exe")) {
+            throw "PyInstaller output dist/AllyCompanion/AllyCompanion.exe was not generated."
+          }
+
+      # An app that cannot start shows a message box nobody sees here, so ask it for an answer and do not wait forever.
+      - name: Check that the packaged app runs
+        run: python packaging/check_packaged_app.py dist/AllyCompanion/AllyCompanion.exe
+
+      # The app itself is signed before packaging, so the installed and portable copies are both signed.
+      - name: Upload unsigned Windows app for SignPath
+        if: vars.ENABLE_SIGNPATH == 'true'
+        id: upload-unsigned-app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned-windows-app
+          path: dist/AllyCompanion/AllyCompanion.exe
+          if-no-files-found: error
+
+      - name: Sign Windows app via SignPath Foundation
+        if: vars.ENABLE_SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'ally-companion-app' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/AllyCompanion
+
+      - name: Build Inno Setup installer and portable archive
+        shell: pwsh
+        run: |
+          $isccCandidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --version=6.7.1 --no-progress -y
+            $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            throw "Inno Setup compiler (ISCC.exe) could not be located."
+          }
+          $version = python packaging/app_version.py
+          & $iscc "/DMyAppVersion=$version" "packaging/windows_installer.iss"
+          if (-not (Test-Path "dist/installer/Ally-Companion-Setup.exe")) {
+            throw "Inno Setup output dist/installer/Ally-Companion-Setup.exe was not generated."
+          }
+          New-Item -ItemType Directory -Force -Path "dist/release" | Out-Null
+          Copy-Item "dist/installer/Ally-Companion-Setup.exe" "dist/release/Ally-Companion-Setup.exe" -Force
+          Compress-Archive -Path "dist/AllyCompanion/*" -DestinationPath "dist/release/Ally-Companion-Windows-Portable-x64.zip" -Force
+
+      - name: Upload unsigned Windows installer for SignPath
+        if: vars.ENABLE_SIGNPATH == 'true'
+        id: upload-unsigned-windows
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned-windows-installer
+          path: dist/release/Ally-Companion-Setup.exe
+          if-no-files-found: error
+
+      - name: Sign Windows installer via SignPath Foundation
+        if: vars.ENABLE_SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'ally-companion-app' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned-windows.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/release
+
+      - name: Check signatures
+        id: signature-status
+        shell: pwsh
+        env:
+          SIGNING_ENABLED: ${{ vars.ENABLE_SIGNPATH }}
+        run: |
+          $files = "dist/AllyCompanion/AllyCompanion.exe", "dist/release/Ally-Companion-Setup.exe"
+          $signed = $true
+          foreach ($file in $files) {
+            $status = (Get-AuthenticodeSignature $file).Status
+            Write-Host "${file}: $status"
+            if ($status -ne "Valid") { $signed = $false }
+          }
+          if ($env:SIGNING_ENABLED -eq "true" -and -not $signed) {
+            throw "Signing is enabled but a Windows file has no valid signature."
+          }
+          "signed=$($signed.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-release-artifacts
+          path: |
+            dist/release/Ally-Companion-Setup.exe
+            dist/release/Ally-Companion-Windows-Portable-x64.zip
+          if-no-files-found: error
+
+      # An installed app that cannot update itself could never be repaired, so nothing is published until this passes.
+      - name: Install, update and remove the app for real
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          python packaging/try_windows_installer.py $iscc dist/release/Ally-Companion-Setup.exe
+
+  # Pairing changes Windows as administrator, which no other test can do.
+  try-pairing:
+    name: Pair, connect and undo it for real
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install optional mobile TLS crypto dependency
+        run: python -m pip install --require-hashes -r packaging/requirements/ci.txt
+
+      - name: Pair, connect and undo it for real
+        run: python packaging/try_pairing.py
+
+  build-macos:
+    name: Build macOS App Bundle
+    needs: version
+    runs-on: macos-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Build Ally Companion.app bundle
+        run: |
+          python packaging/build_macos_app.py --output-dir dist/macos
+          plutil -lint "dist/macos/Ally Companion.app/Contents/Info.plist"
+          test -x "dist/macos/Ally Companion.app/Contents/MacOS/AllyCompanionLauncher"
+          mkdir -p dist/release
+          ditto -c -k --sequesterRsrc --keepParent "dist/macos/Ally Companion.app" "dist/release/Ally-Companion-macOS.app.zip"
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: macos-release-artifacts
+          path: dist/release/Ally-Companion-macOS.app.zip
+          if-no-files-found: error
+
+  build-source:
+    name: Build Source & Python Package Artifacts
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Build source distribution, wheel, and git archives
+        run: |
+          python -m pip install --require-hashes -r packaging/requirements/source-build.txt
+          mkdir -p dist/release
+          python -m build --no-isolation --outdir dist/release
+          git archive --format=tar.gz --prefix=ally-companion-app/ -o dist/release/ally-companion-app-source.tar.gz HEAD
+          git archive --format=zip --prefix=ally-companion-app/ -o dist/release/ally-companion-app-source.zip HEAD
+
+      - name: Upload source release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: source-release-artifacts
+          path: dist/release/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Checksum & Publish Release
+    # Everything above runs side by side. This is the only job that can publish, so it waits for all of it.
+    needs: [version, test, build-windows, try-pairing, build-macos, build-source]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: source
+
+      # The phone builds are only part of the checks on main, so those have to be finished for exactly this commit.
+      - name: Refuse to publish before the checks on main have passed
+        if: startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "${passed:-0}" -lt 1 ]; then
+            echo "::error::The checks on main have not passed for this commit. When they have, run the failed jobs of this release again."
+            exit 1
+          fi
+
+      - name: Download built release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: release-assets
+          pattern: "*-release-artifacts"
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload combined release bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ally-companion-release-bundle
+          path: release-assets/*
+          if-no-files-found: error
+
+      # Running this again for a published version would swap its files one by one, under the same name.
+      - name: Refuse to change a published release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          draft=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$draft" = "false" ]; then
+            echo "::error::$GITHUB_REF_NAME is already published. Publish a fix as a new version."
+            exit 1
+          fi
+
+      # GitHub offers attestations for public repositories only on personal accounts.
+      - name: Attest build provenance
+        if: startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-assets/*
+
+      # Get Updates in the app reads this file, so a release without it cannot be installed from there.
+      - name: Add the build proof to the release
+        if: startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          test -s "$BUNDLE"
+          cp "$BUNDLE" release-assets/BUILD-PROOF.jsonl
+
+      - name: Write release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        id: notes
+        env:
+          WINDOWS_SIGNED: ${{ needs.build-windows.outputs.signed }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -e
+          {
+            python3 source/packaging/changes.py "$GITHUB_REF_NAME"
+            echo
+            if [ "$WINDOWS_SIGNED" = "true" ]; then
+              echo "**Windows:** the app and installer are code-signed."
+              echo "title=${GITHUB_REF_NAME} (macOS app unsigned)" >> "$GITHUB_OUTPUT"
+            else
+              echo "> [!WARNING]"
+              echo "> **This is an unsigned build.** Windows SmartScreen will warn that the publisher is unknown."
+              echo "title=${GITHUB_REF_NAME} (unsigned build)" >> "$GITHUB_OUTPUT"
+            fi
+            echo
+            echo "**macOS:** the app is not signed or notarized by Apple, so macOS will ask you to approve it."
+            echo
+            if [ "$IS_PRIVATE" != "true" ]; then
+              echo "To check that a file was built here from this source, run:"
+              echo
+              echo '```'
+              echo "gh attestation verify <file> --repo ${GITHUB_REPOSITORY}"
+              echo '```'
+            fi
+          } > release-notes.md
+
+      - name: Publish GitHub Release on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          name: ${{ steps.notes.outputs.title }}
+          body_path: release-notes.md
+          files: release-assets/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true

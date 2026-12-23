@@ -1,0 +1,8 @@
+{
+  "name": "ally-tls",
+  "version": "1.0.0",
+  "description": "SPKI-pinned HTTPS transport for Ally Companion",
+  "main": "index.ts",
+  "license": "MIT",
+  "private": true
+}

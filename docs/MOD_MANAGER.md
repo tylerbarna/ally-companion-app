@@ -1,0 +1,98 @@
+# Mod Manager Guide
+
+The **Mods** page lists the PC games on your handheld. You can find mods, add them, switch them on and off, and undo changes. Nothing is copied before you have seen what will change.
+
+The first time, the page may show **Turn On Mods**. Choose it once. If you never use mods, choose **Hide this tab**.
+
+## What you need
+
+- **No account and no key.** Mods come as `.zip` or `.7z` files, and most sites let you download them for free.
+- **A mod loader, for most games.** This is a small program that makes the game read mods, such as SMAPI for Stardew Valley. If it's missing, the page says so.
+- **A backup of your saves.** On the **Saves** page, choose **Find My Saves**, tick the game and back it up.
+
+## The Mods page
+
+- **Installed:** your mods, each with a switch. Changes take effect the next time you start the game.
+- **Find Mods:** searches Nexus Mods and Thunderstore for the chosen game. **Install** adds a mod with everything it needs. Where there's no such button, open the mod's page, download the file, then choose **Add Mod**.
+- **Add Mod:** picks a file you downloaded. You can also drag it onto the page. Don't unzip it first. Some mods ask a few questions before they are added.
+- **Profiles & Undo:** a profile remembers which mods are on, so you can switch between setups. **Undo** puts back the files a change replaced or removed.
+- **Setup Guide:** the steps for the chosen game.
+
+Games are in two groups. The app knows the mod tools of those under **Known mod tools**. For **Other games** it can only copy files into a Mods folder, which many games ignore. Follow the instructions on the mod's own page instead.
+
+## Mods from Nexus Mods
+
+You don't have to set anything up: choose **Manual Download** on the site, then **Add Mod** in the app.
+
+To skip that step, open **Find Mods**, then **Nexus Mods**:
+
+1. Choose **Turn On** next to **Mod Manager Download links**.
+2. Save your free personal key. The page links to where you find it. The key stays on this computer and is left out when you export your settings.
+
+After that, choose **Mod Manager Download** on the site. The mod appears under **Sent from Nexus Mods** at the top of the **Mods** page, where you choose **Install**. A free account is enough.
+
+## What the app protects
+
+- **Online games with anti-cheat are locked,** because mods can get your account banned. Examples are Fortnite, Valorant, Apex Legends, Call of Duty and Destiny 2.
+- **Mod files are checked first.** A file that tries to write outside the game's mod folder, or that unpacks to more than 2 GB, is refused.
+- **Files are backed up** before a mod replaces them.
+- **Hide a game:** open the **⋯** menu and choose **Hide This Game**. To get it back, open **Locked or hidden** below the list and choose **Restore**.
+
+## Example 1: Stardew Valley (easy)
+
+1. On the **Saves** page, choose **Find My Saves**, tick the game and back it up.
+2. On the **Mods** page, choose Stardew Valley, then **Find Mods** and **Search**. Choose **Install** next to **SMAPI**. It loads the mods.
+3. The **Installed** page now shows a line that ends in `%command%`, with a **Copy** button. On the handheld, right-click the game in Steam, choose **Properties** and paste the line into **Launch Options**. Without it, Steam starts the game without mods.
+4. Download a mod's `.zip` file, such as [UI Info Suite 2](https://github.com/Annosz/UIInfoSuite2/releases). Don't unzip it. On the **Mods** page, choose the game, then **Add Mod**.
+5. Start the game. A window with text opens first and lists your mods. To undo something, switch the mod off or open **Profiles & Undo**.
+
+## Example 2: Balatro (easy)
+
+1. Back up your saves, as above.
+2. On the **Mods** page, choose Balatro, then **Find Mods** and **Search**. Choose **Install** next to **Steamodded**. It brings Lovely Injector with it, which loads the mods.
+3. Start the game. The title screen now has a **Mods** button.
+4. Choose **Install** next to any other mod you like.
+
+## Example 3: a bigger Stardew Valley mod (medium)
+
+Stardew Valley Expanded adds new people, places and events. It needs two helper mods.
+
+1. Follow example 1 up to SMAPI and the line for Steam. Back up your saves again.
+2. Download [Content Patcher](https://www.nexusmods.com/stardewvalley/mods/1915?tab=files), [Farm Type Manager](https://www.nexusmods.com/stardewvalley/mods/3231?tab=files) and [Stardew Valley Expanded](https://www.nexusmods.com/stardewvalley/mods/3753?tab=files). Nexus Mods needs a free account. Choose **Manual Download**, and don't unzip the files.
+3. Choose **Add Mod** for each one.
+4. Start the game. If a helper mod is missing, the window with text says so in red.
+5. Keep the mod for as long as you play that farm. A farm that used it may not work properly without it.
+
+Other big mods work the same way. The **Requirements** on a mod's page list the helpers it needs.
+
+## Example 4: Cyberpunk 2077 (advanced)
+
+1. Back up your saves, as above.
+2. A game update breaks most mods until they are updated too. On the **Mods** page, open the **⋯** menu and choose **Steam Update Settings**, then **Update Only When Launched**. Steam then no longer updates it in the background.
+3. Many mods need some of these tools. A mod's page lists which ones. Download the newest main file of each and choose **Add Mod**. It goes into the right folder by itself.
+   - [RED4ext](https://www.nexusmods.com/cyberpunk2077/mods/2380?tab=files) and [redscript](https://www.nexusmods.com/cyberpunk2077/mods/1511?tab=files): get these two first, because the others need them.
+   - [Cyber Engine Tweaks](https://www.nexusmods.com/cyberpunk2077/mods/107?tab=files): runs small scripts and adds a mod menu. It asks you to choose a key for the menu, so have a keyboard ready.
+   - [ArchiveXL](https://www.nexusmods.com/cyberpunk2077/mods/4198?tab=files) and [TweakXL](https://www.nexusmods.com/cyberpunk2077/mods/4197?tab=files): for new clothes, items and cars.
+   - [Codeware](https://www.nexusmods.com/cyberpunk2077/mods/7780?tab=files): a helper for other mods.
+4. Start the game once and check that it reaches the menu.
+5. Add mods a few at a time with **Add Mod**, and start the game after each few.
+6. After a game update, update the tools first, then the mods. If an error about scripts appears when the game starts, turn off the mods you added last.
+
+## If you also use Vortex or another mod manager
+
+You can keep it. Use only one mod manager for each game, so that they don't undo each other's changes.
+
+- **Vortex** puts its mods into the game's folder, so you may see them here too. Change those in Vortex. If you switch one off here, Vortex still has its own copy, but it will report a change made outside Vortex and may put the mod back.
+- **Moving a game from Vortex to Ally Companion:** choose **Purge Mods** for that game in Vortex. This takes its mods out of the game's folder. Then add them here with **Add Mod**.
+- **Mod Organizer 2, r2modman and the Thunderstore app** keep mods outside the game's folder. Ally Companion doesn't show those mods, and they only work when you start the game from that program.
+- **The Mod Manager Download button on Nexus Mods** can open only one app. **Turn On** here takes it over from Vortex, and **Turn Off** gives it back.
+
+## When a game needs a different start button
+
+If the game runs but no mod shows up, it was probably started the wrong way.
+
+- **Stardew Valley:** on Steam, paste the line from example 1, and then use Play as usual. With the GOG or Xbox version there is no such line. [SMAPI's own guide](https://stardewvalleywiki.com/Modding:Installing_SMAPI_on_Windows) shows the steps for both. The Xbox app undoes them with each game update, so repeat them then.
+- **Cyberpunk 2077:** most mods work with the normal Play button. Mods made for **REDmod**, mainly new sounds, also need the free REDmod add-on from your store. In the game's own launcher, open the settings next to Play and switch on **Enable mods**.
+- **Skyrim and Fallout 4:** many mods need a script extender, SKSE or F4SE. Start the game with that program (`skse64_loader.exe` or `f4se_loader.exe`), or from your mod manager, not with Play in Steam.
+
+To start such a program with the controller, open Steam on the handheld, choose **Games**, then **Add a Non-Steam Game to My Library**, and pick it.

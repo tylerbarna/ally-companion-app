@@ -1,0 +1,9 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["AllyTlsModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.allytls.AllyTlsModule"]
+  }
+}

@@ -1,0 +1,38 @@
+appId: io.allycompanion.mobile
+name: Onboarding, Preview Mode, Overview & Hardware Details
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Ally Companion"
+- tapOn:
+    id: "onboarding-path-bridge"
+- tapOn:
+    id: "onboarding-path-handheld"
+- tapOn:
+    id: "onboarding-preview-mode-button"
+- assertVisible:
+    id: "overview-screen"
+- assertVisible:
+    id: "connection-pill"
+- assertVisible: "ASUS ROG Ally X (RC72LA)"
+- tapOn:
+    id: "tab-controls"
+- assertVisible:
+    id: "controls-screen"
+- scrollUntilVisible:
+    element:
+      id: "doctor-diagnostics-card"
+    direction: DOWN
+- assertVisible: "Hardware and Windows"
+- tapOn:
+    id: "export-sanitized-diagnostics-button"
+- tapOn:
+    id: "header-settings-button"
+- assertVisible:
+    id: "settings-screen"
+- tapOn:
+    id: "restore-windows-defaults-button"
+- assertVisible:
+    id: "preview-confirm-sheet"
+- tapOn:
+    id: "preview-cancel-button"

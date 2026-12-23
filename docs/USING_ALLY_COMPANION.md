@@ -1,0 +1,75 @@
+# Using Ally Companion
+
+For setup, see [Getting Started](GETTING_STARTED.md). If something goes wrong, see [Troubleshooting](TROUBLESHOOTING.md).
+
+## Every day
+
+1. Wake the handheld. While it's asleep, the app shows what it last saw.
+2. Open Ally Companion on your computer: from the Start menu on Windows, or from Applications on a Mac.
+3. Check that the top of the page says **Connected**.
+
+At the top you can also switch between handhelds, choose **Sync Now**, pair a phone, or turn on **Gamepad Nav** to move around with a controller. **Sync Now** makes the app's settings the same on this computer and the handheld. Tick **Include saves** first to copy save backups both ways too.
+
+## Tabs
+
+**Saves**, **Mods**, **Emulation** and **Streaming** are optional. If the programs they need are already on the handheld, they open straight away. If not, they show what's missing and offer to install it. Hide or show them under **Health & Settings -> Tabs & Features**.
+
+### Overview
+
+- Battery, storage, and basic facts about your handheld.
+- **Travel & Flight Check** looks at the battery, sleep settings, free space, Steam offline login, latest save backup, and background activity.
+- **Unstick Frozen Game** closes a game that has stopped responding. Windows itself can't be closed from here.
+
+### Storage & Captures
+
+- **Installed Games:** move Steam games between drives. **Cold Archive** stores a game on the other drive and hides it from Steam until you restore it. Xbox games stay on an NTFS drive.
+- **Game info:** choose a game's name for a picture, a short description and the release date from Steam's store or Wikipedia. It's off until you turn it on, and sends only that game's name or Steam number. Retro games on the Emulation page have it too.
+- **Screenshots & Gameplay Clips:** open a screenshot to zoom and pan. Download one, a selection, or everything new.
+- **Send or Get Files:** copy files up to 4 GB to or from a few chosen folders.
+- **Free Up Space:** remove leftover graphics files from uninstalled Steam games.
+- **Convert a Memory Card to NTFS:** backs up the card, checks the backup, erases and reformats the card, then restores and checks every file. Your main drive can't be chosen.
+
+### Saves
+
+Back up your PC game and emulator saves, and restore an earlier backup. The list shows which games Steam or Xbox keep online, when each game was last backed up, and whether its saves changed since. Your current saves are copied first, so you can go back. **Cloud Save Check** tells you whether Steam and Xbox have finished uploading.
+
+### Mods
+
+Choose a game, then add `.zip` or `.7z` files by dragging them in or choosing **Add Mod**. Turn mods on and off, save sets of them as profiles, and undo changes. Games with anti-cheat are locked. For games under **Other games** the app does not know how mods work: it can only copy files into a Mods folder, which many games ignore, so follow the instructions on the mod's own page. See [Mod Manager](MOD_MANAGER.md).
+
+### Emulation
+
+See your retro games by console, with search. Choose **Add Games** or drag files onto the page to copy them to the right console folder. Files already on the handheld are never replaced. **System Files** shows which BIOS files are missing, and **Setup Guide** walks you through installing EmuDeck. The **⋯** menu opens ES-DE or EmuDeck on the handheld, backs up emulator saves, checks for problems, and changes the emulation folder.
+
+### Streaming
+
+Open the Xbox app, Moonlight or chiaki-ng on the handheld, and check that it can reach your gaming PC. You can also back up controller layouts and test a controller. See [PC Streaming](PC_STREAMING.md).
+
+### Health & Settings
+
+- **Battery & Sleep:** how well the battery is holding up, what last woke the handheld, and **Stop It Waking in a Bag**.
+- **Startup Apps:** choose which apps open with Windows. **Restore Original Startup Apps** puts everything back.
+- **Power Settings:** optional changes. **Restore Saved Power Settings** undoes them.
+- **Your Handhelds**, **Use It Away From Home**, and **Settings Backup & Nexus Mods**.
+
+## What works where
+
+- **Windows PC or Mac:** everything.
+- **The handheld by itself:** everything except the parts that need a second device.
+- **Phone:** battery and storage, moving games, save backups, adding mods, screenshots, travel check, closing a frozen game, and hibernating.
+
+## Get a new version
+
+1. Choose **Update Ready** at the top of the page. It shows up when there is a newer version. Or open **Health & Settings**, find **Get Updates** and choose **Check for a New Version**.
+2. Read what is new and choose **Update Now**. The app waits for running tasks, closes, updates itself and opens again. Until it closes, you can choose **Stop**.
+3. Connect to the handheld. If **Overview** says a newer version is ready there, choose **Update on Handheld**. If you use the app on the handheld by itself, it can also update there, the same way.
+
+Your settings, paired devices and save backups stay. If the connection is lost, or the new version does not start, you keep the version you had.
+
+Once a day the app looks whether there is a newer version. You can turn that off under **Get Updates**.
+
+**If it says this copy cannot update itself,** choose **Open the Download Page**, close the app, and install the new version over the old one, the same way as the first time.
+
+## When you're done
+
+Close the window. Nothing keeps running in the background unless you turned on phone pairing.

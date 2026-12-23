@@ -1,0 +1,3812 @@
+{
+  "schema_version": "2.0.0",
+  "device_family": "ASUS ROG Ally X (RC72LA) / Windows 11 Home 25H2",
+  "pii_policy": "zero_pii_structural_only",
+  "probe_telemetry": {
+    "combined_probe_ssh_wall_ms": 15775.0,
+    "remote_total_ms": 14482.0,
+    "python_native_ctypes_winreg_vdf_ms": 79.1,
+    "python_plus_clis_ms": 555.3,
+    "powershell_phase_timings_ms": {
+      "phase1_direct_cim_all_ms": 2835,
+      "phase2_cdxml_storage_ms": 4235,
+      "phase2_cdxml_defender_ms": 951,
+      "phase2_cdxml_netconnection_ms": 368,
+      "phase2_cdxml_netsecurity_ms": 4516,
+      "total_ps_ms": 13102
+    },
+    "multimethod_crosscheck_ssh_wall_ms": 5658.1,
+    "multimethod_remote_elapsed_ms": 4913.9,
+    "multimethod_zero_cdxml_ps_ms": 4363
+  },
+  "powershell_runtime_and_quirks": {
+    "ps_version": "5.1.26100.9818",
+    "ps_edition": "Desktop",
+    "empty_array_piped_json": null,
+    "empty_array_inputobject_json": "[]",
+    "single_item_array_piped_json": "{\"k\":1}",
+    "single_item_array_inputobject_json": "[{\"k\":1}]",
+    "two_item_array_piped_json": "[{\"k\":1},{\"k\":2}]",
+    "datetime_json": "{\"value\":\"\\/Date(1785628800000)\\/\",\"DateTime\":\"Sunday, August 2, 2026 12:00:00 AM\"}",
+    "dotnet_enum_json": "",
+    "byte_array_prop_json": "{\"flag\":[2,0,0,0,0,0,0,0,0,0,0,0]}"
+  },
+  "ssh_session0_environment": {
+    "is_elevated_admin": true,
+    "python_resolution": {
+      "command_count": 2,
+      "first_on_path_is_windowsapps": false,
+      "program_files_python311": true,
+      "program_files_python312": false
+    },
+    "cli_which_on_default_ssh_path": {
+      "winget_on_path": true,
+      "py_on_path": true,
+      "python_on_path": true,
+      "ludusavi_on_path": true,
+      "robocopy_on_path": true
+    }
+  },
+  "powershell_surfaces": {
+    "Win32_ComputerSystem": {
+      "observed_item_count": 1,
+      "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+      "observed_top_level_json_kind": "object",
+      "keys": [
+        "Manufacturer",
+        "Model",
+        "SystemFamily",
+        "TotalPhysicalMemory"
+      ],
+      "fields": {
+        "Manufacturer": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "ASUSTeK COMPUTER INC."
+          ]
+        },
+        "Model": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "ROG Ally X RC72LA_RC72LA"
+          ]
+        },
+        "SystemFamily": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "ROG Ally X"
+          ]
+        },
+        "TotalPhysicalMemory": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt64"
+        }
+      }
+    },
+    "Win32_OperatingSystem": {
+      "observed_item_count": 1,
+      "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+      "observed_top_level_json_kind": "object",
+      "keys": [
+        "Caption",
+        "BuildNumber",
+        "Version",
+        "OSArchitecture"
+      ],
+      "fields": {
+        "Caption": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Microsoft Windows 11 Home"
+          ]
+        },
+        "BuildNumber": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^\\d+$",
+          "observed_non_pii_values": [
+            "26200"
+          ]
+        },
+        "Version": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^\\d+\\.\\d+\\.\\d+$",
+          "observed_non_pii_values": [
+            "10.0.26200"
+          ]
+        },
+        "OSArchitecture": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "64-bit"
+          ]
+        }
+      }
+    },
+    "Win32_BIOS": {
+      "observed_item_count": 1,
+      "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+      "observed_top_level_json_kind": "object",
+      "keys": [
+        "SMBIOSBIOSVersion",
+        "Manufacturer",
+        "Version",
+        "ReleaseDate"
+      ],
+      "fields": {
+        "SMBIOSBIOSVersion": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "RC72LA.313"
+          ]
+        },
+        "Manufacturer": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "American Megatrends International, LLC."
+          ]
+        },
+        "Version": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "ALASKA - 1072009"
+          ]
+        },
+        "ReleaseDate": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.DateTime",
+          "sample_format_regex": "^/Date\\(\\d+\\)/$",
+          "observed_non_pii_values": [
+            "/Date(1785715200000)/"
+          ]
+        }
+      }
+    },
+    "Win32_Battery": {
+      "observed_item_count": 1,
+      "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+      "observed_top_level_json_kind": "object",
+      "keys": [
+        "EstimatedChargeRemaining",
+        "BatteryStatus",
+        "DesignCapacity",
+        "FullChargeCapacity"
+      ],
+      "fields": {
+        "EstimatedChargeRemaining": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt16"
+        },
+        "BatteryStatus": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt16",
+          "observed_non_pii_values": [
+            2
+          ]
+        },
+        "DesignCapacity": {
+          "json_types": [
+            "null"
+          ],
+          "nullable": true,
+          "dotnet_type": "null"
+        },
+        "FullChargeCapacity": {
+          "json_types": [
+            "null"
+          ],
+          "nullable": true,
+          "dotnet_type": "null"
+        }
+      }
+    },
+    "Win32_VideoController": {
+      "observed_item_count": 1,
+      "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+      "observed_top_level_json_kind": "object",
+      "keys": [
+        "Name",
+        "DriverVersion",
+        "DriverDate",
+        "AdapterCompatibility",
+        "Status"
+      ],
+      "fields": {
+        "Name": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$"
+        },
+        "DriverVersion": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^\\d+\\.\\d+\\.\\d+\\.\\d+$",
+          "observed_non_pii_values": [
+            "32.0.32015.14001"
+          ]
+        },
+        "DriverDate": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.DateTime",
+          "sample_format_regex": "^/Date\\(\\d+\\)/$",
+          "observed_non_pii_values": [
+            "/Date(1793145600000)/"
+          ]
+        },
+        "AdapterCompatibility": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Advanced Micro Devices, Inc."
+          ]
+        },
+        "Status": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "OK"
+          ]
+        }
+      }
+    },
+    "Win32_PnPSignedDriver": {
+      "wmi_latency_warning": "Win32_PnPSignedDriver instance enumeration scans every DriverStore INF (>12s on Windows 11 25H2); use Win32_VideoController (<40ms) or HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{GUID} (<2ms).",
+      "keys": [
+        "DeviceName",
+        "DriverVersion",
+        "DriverProviderName",
+        "DriverDate",
+        "DeviceClass"
+      ],
+      "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+      "fields": {
+        "DeviceName": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "cim_type": "String",
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$"
+        },
+        "DriverVersion": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "cim_type": "String",
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^\\d+\\.\\d+\\.\\d+\\.\\d+$"
+        },
+        "DriverProviderName": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "cim_type": "String",
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Advanced Micro Devices, Inc.",
+            "MediaTek, Inc."
+          ]
+        },
+        "DriverDate": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "cim_type": "DateTime",
+          "dotnet_type": "System.DateTime",
+          "sample_format_regex": "^/Date\\(\\d+\\)/$"
+        },
+        "DeviceClass": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "cim_type": "String",
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "DISPLAY",
+            "NET"
+          ]
+        }
+      }
+    },
+    "Get-PhysicalDisk": {
+      "observed_item_count": 2,
+      "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+      "observed_top_level_json_kind": "array",
+      "keys": [
+        "DeviceId",
+        "FriendlyName",
+        "MediaType",
+        "BusType",
+        "HealthStatus",
+        "OperationalStatus",
+        "Size"
+      ],
+      "fields": {
+        "DeviceId": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^\\d+$",
+          "observed_non_pii_values": [
+            "1",
+            "0"
+          ]
+        },
+        "FriendlyName": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$"
+        },
+        "MediaType": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Unspecified",
+            "SSD"
+          ]
+        },
+        "BusType": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "SCSI",
+            "NVMe"
+          ]
+        },
+        "HealthStatus": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Healthy"
+          ]
+        },
+        "OperationalStatus": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "OK"
+          ]
+        },
+        "Size": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt64"
+        }
+      }
+    },
+    "Get-Volume": {
+      "observed_item_count": 2,
+      "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+      "observed_top_level_json_kind": "array",
+      "keys": [
+        "DriveLetter",
+        "FileSystem",
+        "FileSystemLabel",
+        "DriveType",
+        "HealthStatus",
+        "OperationalStatus",
+        "SizeRemaining",
+        "Size"
+      ],
+      "fields": {
+        "DriveLetter": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Char",
+          "sample_format_regex": "^[A-Z]$",
+          "observed_non_pii_values": [
+            "D",
+            "C"
+          ]
+        },
+        "FileSystem": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "exFAT",
+            "NTFS"
+          ]
+        },
+        "FileSystemLabel": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.*$"
+        },
+        "DriveType": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Removable",
+            "Fixed"
+          ]
+        },
+        "HealthStatus": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Healthy"
+          ]
+        },
+        "OperationalStatus": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "OK"
+          ]
+        },
+        "SizeRemaining": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt64"
+        },
+        "Size": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt64"
+        }
+      }
+    },
+    "Get-Partition": {
+      "observed_item_count": 2,
+      "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+      "observed_top_level_json_kind": "array",
+      "keys": [
+        "DiskNumber",
+        "PartitionNumber",
+        "DriveLetter",
+        "Size",
+        "Type",
+        "GptType",
+        "IsBoot",
+        "IsSystem",
+        "IsOffline",
+        "IsReadOnly"
+      ],
+      "fields": {
+        "DiskNumber": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt32",
+          "observed_non_pii_values": [
+            1,
+            0
+          ]
+        },
+        "PartitionNumber": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt32",
+          "observed_non_pii_values": [
+            1,
+            3
+          ]
+        },
+        "DriveLetter": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Char",
+          "sample_format_regex": "^[A-Z]$",
+          "observed_non_pii_values": [
+            "D",
+            "C"
+          ]
+        },
+        "Size": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt64"
+        },
+        "Type": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "IFS",
+            "Basic"
+          ]
+        },
+        "GptType": {
+          "json_types": [
+            "null",
+            "str"
+          ],
+          "nullable": true,
+          "dotnet_type": "null",
+          "sample_format_regex": "^\\{[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\}$",
+          "observed_non_pii_values": [
+            "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}"
+          ]
+        },
+        "IsBoot": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            false,
+            true
+          ]
+        },
+        "IsSystem": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            false
+          ]
+        },
+        "IsOffline": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            false
+          ]
+        },
+        "IsReadOnly": {
+          "json_types": [
+            "bool",
+            "null"
+          ],
+          "nullable": true,
+          "dotnet_type": "null",
+          "observed_non_pii_values": [
+            false
+          ]
+        }
+      },
+      "total_partitions_including_hidden_efi_msr_recovery": 6,
+      "unlettered_partition_driveletter_char_code": 0,
+      "unlettered_partition_sample_json": "{\"DriveLetter\":null,\"Type\":\"System\",\"IsBoot\":false,\"IsSystem\":true}",
+      "per_drive_disk_partition_correlation": {
+        "D": {
+          "partition_is_boot": false,
+          "partition_is_system": false,
+          "partition_type": "IFS",
+          "partition_gpt_type": null,
+          "disk_bus_type": "SCSI",
+          "disk_partition_style": "MBR",
+          "disk_is_boot": false,
+          "disk_is_system": false
+        },
+        "C": {
+          "partition_is_boot": true,
+          "partition_is_system": false,
+          "partition_type": "Basic",
+          "partition_gpt_type": "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}",
+          "disk_bus_type": "NVMe",
+          "disk_partition_style": "GPT",
+          "disk_is_boot": true,
+          "disk_is_system": true
+        }
+      }
+    },
+    "Get-Disk": {
+      "observed_item_count": 2,
+      "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+      "observed_top_level_json_kind": "array",
+      "keys": [
+        "Number",
+        "FriendlyName",
+        "BusType",
+        "PartitionStyle",
+        "HealthStatus",
+        "OperationalStatus",
+        "Size",
+        "IsBoot",
+        "IsSystem",
+        "IsReadOnly"
+      ],
+      "fields": {
+        "Number": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt32",
+          "observed_non_pii_values": [
+            1,
+            0
+          ]
+        },
+        "FriendlyName": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$"
+        },
+        "BusType": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "SCSI",
+            "NVMe"
+          ]
+        },
+        "PartitionStyle": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "MBR",
+            "GPT"
+          ]
+        },
+        "HealthStatus": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Healthy"
+          ]
+        },
+        "OperationalStatus": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Online"
+          ]
+        },
+        "Size": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.UInt64"
+        },
+        "IsBoot": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            false,
+            true
+          ]
+        },
+        "IsSystem": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            false,
+            true
+          ]
+        },
+        "IsReadOnly": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            false
+          ]
+        }
+      }
+    },
+    "Get-MpComputerStatus": {
+      "observed_item_count": 1,
+      "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+      "observed_top_level_json_kind": "object",
+      "keys": [
+        "AntivirusEnabled",
+        "AMServiceEnabled",
+        "AntispywareEnabled",
+        "BehaviorMonitorEnabled",
+        "RealTimeProtectionEnabled"
+      ],
+      "fields": {
+        "AntivirusEnabled": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            true
+          ]
+        },
+        "AMServiceEnabled": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            true
+          ]
+        },
+        "AntispywareEnabled": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            true
+          ]
+        },
+        "BehaviorMonitorEnabled": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            true
+          ]
+        },
+        "RealTimeProtectionEnabled": {
+          "json_types": [
+            "bool"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.Boolean",
+          "observed_non_pii_values": [
+            true
+          ]
+        }
+      }
+    },
+    "HKLM_Power_HiberbootEnabled": {
+      "dotnet_type": "System.Int32",
+      "json_type": "int",
+      "allowed_values": [
+        0,
+        1
+      ],
+      "get_itemproperty_attached_metadata_keys": [
+        "PSPath",
+        "PSParentPath",
+        "PSChildName",
+        "PSDrive",
+        "PSProvider"
+      ],
+      "select_object_json_format_regex": "^\\{\"HiberbootEnabled\":[01]\\}$"
+    },
+    "HKLM_CI_Policy_VerifiedAndReputablePolicyState": {
+      "present": true,
+      "dotnet_type": "System.Int32",
+      "json_type": "int",
+      "allowed_values": [
+        0,
+        1,
+        2,
+        null
+      ]
+    },
+    "Get-Service_sshd": {
+      "observed_item_count": 1,
+      "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+      "observed_top_level_json_kind": "object",
+      "keys": [
+        "Name",
+        "DisplayName",
+        "Status",
+        "StartType"
+      ],
+      "fields": {
+        "Name": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$"
+        },
+        "DisplayName": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "OpenSSH SSH Server"
+          ]
+        },
+        "Status": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.ServiceProcess.ServiceControllerStatus",
+          "observed_non_pii_values": [
+            4
+          ]
+        },
+        "StartType": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.ServiceProcess.ServiceStartMode",
+          "observed_non_pii_values": [
+            2
+          ]
+        }
+      },
+      "tostring_values": {
+        "StatusString": "Running",
+        "StartTypeString": "Automatic"
+      }
+    },
+    "Get-NetFirewallRule_OpenSSH": {
+      "observed_item_count": 1,
+      "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+      "observed_top_level_json_kind": "object",
+      "keys": [
+        "Name",
+        "DisplayName",
+        "Enabled",
+        "Direction",
+        "Action",
+        "Profile"
+      ],
+      "fields": {
+        "Name": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$"
+        },
+        "DisplayName": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "OpenSSH SSH Server (sshd)"
+          ]
+        },
+        "Enabled": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Enabled",
+          "observed_non_pii_values": [
+            1
+          ]
+        },
+        "Direction": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Direction",
+          "observed_non_pii_values": [
+            1
+          ]
+        },
+        "Action": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Action",
+          "observed_non_pii_values": [
+            2
+          ]
+        },
+        "Profile": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Profile",
+          "observed_non_pii_values": [
+            2
+          ]
+        }
+      },
+      "matches_displayname_openssh_wildcard": true
+    },
+    "Get-NetConnectionProfile": {
+      "observed_item_count": 2,
+      "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+      "observed_top_level_json_kind": "array",
+      "keys": [
+        "InterfaceAlias",
+        "NetworkCategory",
+        "IPv4Connectivity",
+        "IPv6Connectivity"
+      ],
+      "fields": {
+        "InterfaceAlias": {
+          "json_types": [
+            "str"
+          ],
+          "nullable": false,
+          "dotnet_type": "System.String",
+          "sample_format_regex": "^.+$",
+          "observed_non_pii_values": [
+            "Tailscale",
+            "Wi-Fi 2"
+          ]
+        },
+        "NetworkCategory": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetConnectionProfile.NetworkCategory",
+          "observed_non_pii_values": [
+            1
+          ]
+        },
+        "IPv4Connectivity": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetConnectionProfile.IPv4Connectivity",
+          "observed_non_pii_values": [
+            3,
+            4
+          ]
+        },
+        "IPv6Connectivity": {
+          "json_types": [
+            "int"
+          ],
+          "nullable": false,
+          "dotnet_type": "Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetConnectionProfile.IPv6Connectivity",
+          "observed_non_pii_values": [
+            1,
+            4
+          ]
+        }
+      },
+      "has_redacted_Name_ssid_property": true,
+      "Name_dotnet_type": "System.String"
+    },
+    "direct_cim_namespace_equivalents": {
+      "MSFT_PhysicalDisk": {
+        "observed_item_count": 2,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "DeviceId",
+          "FriendlyName",
+          "MediaType",
+          "BusType",
+          "HealthStatus",
+          "OperationalStatus",
+          "Size"
+        ],
+        "fields": {
+          "DeviceId": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "sample_format_regex": "^\\d+$",
+            "observed_non_pii_values": [
+              "1",
+              "0"
+            ]
+          },
+          "FriendlyName": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "sample_format_regex": "^.+$"
+          },
+          "MediaType": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              0,
+              4
+            ]
+          },
+          "BusType": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              1,
+              17
+            ]
+          },
+          "HealthStatus": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              0
+            ]
+          },
+          "OperationalStatus": {
+            "json_types": [
+              "list"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16[]",
+            "list_element_types": [
+              "int"
+            ]
+          },
+          "Size": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          }
+        }
+      },
+      "MSFT_Volume": {
+        "observed_item_count": 2,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "DriveLetter",
+          "FileSystem",
+          "FileSystemLabel",
+          "DriveType",
+          "HealthStatus",
+          "OperationalStatus",
+          "SizeRemaining",
+          "Size"
+        ],
+        "fields": {
+          "DriveLetter": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Char",
+            "sample_format_regex": "^[A-Z]$",
+            "observed_non_pii_values": [
+              "D",
+              "C"
+            ]
+          },
+          "FileSystem": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "sample_format_regex": "^.+$",
+            "observed_non_pii_values": [
+              "exFAT",
+              "NTFS"
+            ]
+          },
+          "FileSystemLabel": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "sample_format_regex": "^.*$"
+          },
+          "DriveType": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              2,
+              3
+            ]
+          },
+          "HealthStatus": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              0
+            ]
+          },
+          "OperationalStatus": {
+            "json_types": [
+              "list"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16[]",
+            "list_element_types": [
+              "int"
+            ]
+          },
+          "SizeRemaining": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          },
+          "Size": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          }
+        }
+      },
+      "MSFT_Partition": {
+        "observed_item_count": 2,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "DiskNumber",
+          "PartitionNumber",
+          "DriveLetter",
+          "Size",
+          "Type",
+          "GptType",
+          "IsBoot",
+          "IsSystem",
+          "IsOffline",
+          "IsReadOnly"
+        ],
+        "fields": {
+          "DiskNumber": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1,
+              0
+            ]
+          },
+          "PartitionNumber": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1,
+              3
+            ]
+          },
+          "DriveLetter": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Char",
+            "sample_format_regex": "^[A-Z]$",
+            "observed_non_pii_values": [
+              "D",
+              "C"
+            ]
+          },
+          "Size": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          },
+          "Type": {
+            "json_types": [
+              "null"
+            ],
+            "nullable": true,
+            "dotnet_type": "null"
+          },
+          "GptType": {
+            "json_types": [
+              "null",
+              "str"
+            ],
+            "nullable": true,
+            "dotnet_type": "null",
+            "sample_format_regex": "^\\{[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\}$",
+            "observed_non_pii_values": [
+              "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}"
+            ]
+          },
+          "IsBoot": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false,
+              true
+            ]
+          },
+          "IsSystem": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false
+            ]
+          },
+          "IsOffline": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false
+            ]
+          },
+          "IsReadOnly": {
+            "json_types": [
+              "bool",
+              "null"
+            ],
+            "nullable": true,
+            "dotnet_type": "null",
+            "observed_non_pii_values": [
+              false
+            ]
+          }
+        }
+      },
+      "MSFT_Disk": {
+        "observed_item_count": 2,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "Number",
+          "FriendlyName",
+          "BusType",
+          "PartitionStyle",
+          "HealthStatus",
+          "OperationalStatus",
+          "Size",
+          "IsBoot",
+          "IsSystem",
+          "IsReadOnly"
+        ],
+        "fields": {
+          "Number": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1,
+              0
+            ]
+          },
+          "FriendlyName": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "sample_format_regex": "^.+$"
+          },
+          "BusType": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              1,
+              17
+            ]
+          },
+          "PartitionStyle": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              1,
+              2
+            ]
+          },
+          "HealthStatus": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              0
+            ]
+          },
+          "OperationalStatus": {
+            "json_types": [
+              "list"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16[]",
+            "list_element_types": [
+              "int"
+            ]
+          },
+          "Size": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          },
+          "IsBoot": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false,
+              true
+            ]
+          },
+          "IsSystem": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false,
+              true
+            ]
+          },
+          "IsReadOnly": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false
+            ]
+          }
+        }
+      },
+      "MSFT_MpComputerStatus": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+        "observed_top_level_json_kind": "object",
+        "keys": [
+          "AntivirusEnabled",
+          "AMServiceEnabled",
+          "AntispywareEnabled",
+          "BehaviorMonitorEnabled",
+          "RealTimeProtectionEnabled"
+        ],
+        "fields": {
+          "AntivirusEnabled": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          },
+          "AMServiceEnabled": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          },
+          "AntispywareEnabled": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          },
+          "BehaviorMonitorEnabled": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          },
+          "RealTimeProtectionEnabled": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          }
+        }
+      },
+      "MSFT_NetFirewallRule": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "empty_string",
+        "observed_top_level_json_kind": "empty_string",
+        "keys": [],
+        "fields": {}
+      },
+      "MSFT_NetConnectionProfile": {
+        "observed_item_count": 2,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "InterfaceAlias",
+          "NetworkCategory",
+          "IPv4Connectivity",
+          "IPv6Connectivity"
+        ],
+        "fields": {
+          "InterfaceAlias": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "sample_format_regex": "^.+$",
+            "observed_non_pii_values": [
+              "Tailscale",
+              "Wi-Fi 2"
+            ]
+          },
+          "NetworkCategory": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1
+            ]
+          },
+          "IPv4Connectivity": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              3,
+              4
+            ]
+          },
+          "IPv6Connectivity": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1,
+              4
+            ]
+          }
+        }
+      }
+    },
+    "powercfg": {
+      "list": {
+        "exit_code": 0,
+        "line_count": 6,
+        "header_lines": [
+          "Existing Power Schemes (* Active)",
+          "-----------------------------------"
+        ],
+        "line_patterns": [
+          "^Existing\\ Power\\ Schemes\\ \\(\\*\\ Active\\)$",
+          "^-+$",
+          "^Power Scheme GUID:\\s+[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\s+\\([^)]+\\)(?:\\s+\\*)?$",
+          "^Power Scheme GUID:\\s+[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\s+\\([^)]+\\)(?:\\s+\\*)?$",
+          "^Power Scheme GUID:\\s+[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\s+\\([^)]+\\)(?:\\s+\\*)?$",
+          "^Power Scheme GUID:\\s+[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\s+\\([^)]+\\)\\s+\\*$"
+        ],
+        "scheme_line_regex": "^Power Scheme GUID:\\s+[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\s+\\([^)]+\\)(?:\\s+\\*)?$"
+      },
+      "query_pbuttonaction": {
+        "exit_code": 0,
+        "modern_standby_hidden_setting_quirk": "On Modern Standby (S0 Low Power Idle) Windows 11 handhelds (ROG Ally X), PBUTTONACTION has ATTRIB_HIDE set: `powercfg /query <guid> SUB_BUTTONS PBUTTONACTION` exits 0 but outputs ONLY the 1-line Power Scheme GUID header without Current AC/DC Power Setting Index lines. `powercfg /qh <guid> SUB_BUTTONS PBUTTONACTION` (query-hidden) is required to emit Current AC/DC Power Setting Index: 0x00000002 lines.",
+        "query_non_hidden_line_count": 1,
+        "line_patterns": [
+          "^Power Scheme GUID:\\s+[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\s+\\([^)]+\\)(?:\\s+\\*)?$"
+        ],
+        "qh_ac_index_line_regex": "^\\s+Current AC Power Setting Index:\\s+0x[0-9a-fA-F]{8}$",
+        "qh_dc_index_line_regex": "^\\s+Current DC Power Setting Index:\\s+0x[0-9a-fA-F]{8}$",
+        "ac_index_line_regex": "^\\s+Current AC Power Setting Index:\\s+0x[0-9a-fA-F]{8}$",
+        "dc_index_line_regex": "^\\s+Current DC Power Setting Index:\\s+0x[0-9a-fA-F]{8}$"
+      }
+    },
+    "anticipated_features": {
+      "BatteryStaticData_root_wmi": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "empty_string",
+        "observed_top_level_json_kind": "empty_string",
+        "keys": [],
+        "fields": {}
+      },
+      "BatteryFullChargedCapacity_root_wmi": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+        "observed_top_level_json_kind": "object",
+        "keys": [
+          "FullChargedCapacity",
+          "Tag"
+        ],
+        "fields": {
+          "FullChargedCapacity": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              69920
+            ]
+          },
+          "Tag": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              4
+            ]
+          }
+        }
+      },
+      "Windows_Startup_Registry": {
+        "hkcu_run_exists": true,
+        "hkcu_run_entry_count": 6,
+        "hkcu_run_value_types": [
+          "System.String"
+        ],
+        "startup_approved_explorer_path_exists": true,
+        "startup_approved_direct_path_exists": false,
+        "startup_approved_entry_count": 6,
+        "startup_approved_value_types": [
+          "System.Byte[]"
+        ],
+        "startup_approved_byte_lengths": [
+          12
+        ],
+        "startup_approved_first_byte_flags": [
+          3
+        ]
+      }
+    }
+  },
+  "cli_surfaces": {
+    "winget_version": {
+      "exit_code": 0,
+      "stdout_line_regex": "^v\\d+\\.\\d+\\.\\d+[\\w.-]*$",
+      "stderr_nonempty": false
+    },
+    "py_3_version": {
+      "exit_code": 0,
+      "stdout_line_regex": "^Python 3\\.\\d+\\.\\d+$",
+      "stderr_nonempty": false
+    },
+    "bare_python_version": {
+      "exit_code": 0,
+      "stdout_line_regex": "^Python 3\\.\\d+\\.\\d+$",
+      "stderr_nonempty": false
+    },
+    "ludusavi_version": {
+      "exit_code": 0,
+      "stdout_line_regex": "^ludusavi \\d+\\.\\d+\\.\\d+$",
+      "stderr_nonempty": false
+    },
+    "robocopy_empty_dryrun_L": {
+      "exit_code": 0,
+      "stdout_line_regex": "^.+$",
+      "stderr_nonempty": false
+    },
+    "robocopy_onefile_dryrun_L": {
+      "exit_code": 1,
+      "stdout_line_regex": "^.+$",
+      "stderr_nonempty": false
+    }
+  },
+  "python_surfaces": {
+    "runtime": {
+      "version_info": {
+        "major": 3,
+        "minor": 11,
+        "micro": 9,
+        "releaselevel": "final",
+        "serial": 0
+      },
+      "os_name": "nt",
+      "sys_platform": "win32",
+      "is_64bit": true,
+      "stdout_encoding": "utf-8",
+      "filesystem_encoding": "utf-8"
+    },
+    "ctypes_windll_kernel32": {
+      "logical_drives_mask_py_type": "int",
+      "logical_drives_letters": [
+        "C",
+        "D"
+      ],
+      "drives": {
+        "C": {
+          "drive_type_int": 3,
+          "drive_type_py_type": "int",
+          "space_ok_return": 1,
+          "space_tuple_py_types": [
+            "int",
+            "int",
+            "int"
+          ],
+          "total_bytes_gt_zero": true,
+          "free_avail_le_total": true,
+          "free_avail_eq_total_free": true,
+          "volume_info": {
+            "ok_return_nonzero": true,
+            "ok_return_int": 1,
+            "fs_name": "NTFS",
+            "label_py_type": "str",
+            "label_nonempty": true,
+            "serial_py_type": "int",
+            "serial_nonzero": true,
+            "max_component_length": 255,
+            "fs_flags_int": 65482495,
+            "fs_flags_hex": "0x03E72EFF",
+            "fs_flags_decoded": [
+              "FILE_CASE_SENSITIVE_SEARCH",
+              "FILE_CASE_PRESERVED_NAMES",
+              "FILE_UNICODE_ON_DISK",
+              "FILE_PERSISTENT_ACLS",
+              "FILE_FILE_COMPRESSION",
+              "FILE_VOLUME_QUOTAS",
+              "FILE_SUPPORTS_SPARSE_FILES",
+              "FILE_SUPPORTS_REPARSE_POINTS",
+              "FILE_SUPPORTS_OBJECT_IDS",
+              "FILE_SUPPORTS_ENCRYPTION",
+              "FILE_NAMED_STREAMS",
+              "FILE_SUPPORTS_TRANSACTIONS",
+              "FILE_SUPPORTS_HARD_LINKS",
+              "FILE_SUPPORTS_EXTENDED_ATTRIBUTES",
+              "FILE_SUPPORTS_OPEN_BY_FILE_ID",
+              "FILE_SUPPORTS_USN_JOURNAL"
+            ]
+          }
+        },
+        "D": {
+          "drive_type_int": 2,
+          "drive_type_py_type": "int",
+          "space_ok_return": 1,
+          "space_tuple_py_types": [
+            "int",
+            "int",
+            "int"
+          ],
+          "total_bytes_gt_zero": true,
+          "free_avail_le_total": true,
+          "free_avail_eq_total_free": true,
+          "volume_info": {
+            "ok_return_nonzero": true,
+            "ok_return_int": 1,
+            "fs_name": "exFAT",
+            "label_py_type": "str",
+            "label_nonempty": false,
+            "serial_py_type": "int",
+            "serial_nonzero": true,
+            "max_component_length": 255,
+            "fs_flags_int": 131590,
+            "fs_flags_hex": "0x00020206",
+            "fs_flags_decoded": [
+              "FILE_CASE_PRESERVED_NAMES",
+              "FILE_UNICODE_ON_DISK",
+              "FILE_SUPPORTS_ENCRYPTION"
+            ]
+          }
+        },
+        "Z": {
+          "drive_type_int": 1,
+          "drive_type_py_type": "int",
+          "space_ok_return": 0,
+          "space_tuple_py_types": [
+            "int",
+            "int",
+            "int"
+          ],
+          "total_bytes_gt_zero": false,
+          "free_avail_le_total": true,
+          "free_avail_eq_total_free": true
+        }
+      },
+      "shell32_is_user_an_admin_int": 1
+    },
+    "winreg": {
+      "hkcu_valve_steam_steampath": {
+        "exists": true,
+        "regtype": 1,
+        "py_type": "str",
+        "uses_forward_slash": true,
+        "uses_backslash": false,
+        "drive_letter_case": "lower",
+        "sanitized_pattern": "c:/program files (x86)/steam",
+        "path_exists_on_disk": true
+      },
+      "hkcu_valve_steam_steamexe": {
+        "exists": true,
+        "regtype": 1,
+        "py_type": "str",
+        "uses_forward_slash": true,
+        "uses_backslash": false,
+        "drive_letter_case": "lower",
+        "sanitized_pattern": "c:/program files (x86)/steam/steam.exe",
+        "path_exists_on_disk": true
+      },
+      "hklm_wow6432_valve_steam_installpath": {
+        "exists": true,
+        "regtype": 1,
+        "py_type": "str",
+        "uses_forward_slash": false,
+        "uses_backslash": true,
+        "drive_letter_case": "upper",
+        "sanitized_pattern": "C:\\Program Files (x86)\\Steam",
+        "path_exists_on_disk": true
+      },
+      "hklm_wow6432_valve_steam_steampath": {
+        "exists": false,
+        "error_class": "FileNotFoundError",
+        "errno": 2,
+        "winerror": 2
+      },
+      "hklm_wow6432_gog_games": {
+        "exists": false,
+        "error_class": "FileNotFoundError",
+        "errno": 2,
+        "winerror": 2
+      },
+      "hklm_hardware_bios": {
+        "SystemManufacturer": {
+          "exists": true,
+          "regtype": 1,
+          "py_type": "str",
+          "element_count": null,
+          "sample_value": "ASUSTeK COMPUTER INC."
+        },
+        "SystemProductName": {
+          "exists": true,
+          "regtype": 1,
+          "py_type": "str",
+          "element_count": null,
+          "sample_value": "ROG Ally X RC72LA_RC72LA"
+        },
+        "SystemFamily": {
+          "exists": true,
+          "regtype": 1,
+          "py_type": "str",
+          "element_count": null,
+          "sample_value": "ROG Ally X"
+        },
+        "BIOSVersion": {
+          "exists": true,
+          "regtype": 1,
+          "py_type": "str",
+          "element_count": null,
+          "sample_value": "RC72LA.313"
+        },
+        "BIOSReleaseDate": {
+          "exists": true,
+          "regtype": 1,
+          "py_type": "str",
+          "element_count": null,
+          "sample_value": "08/03/2026"
+        }
+      },
+      "hklm_windows_nt_currentversion": {
+        "ProductName": {
+          "exists": true,
+          "regtype": 1,
+          "py_type": "str",
+          "value": "Windows 10 Home"
+        },
+        "DisplayVersion": {
+          "exists": true,
+          "regtype": 1,
+          "py_type": "str",
+          "value": "25H2"
+        },
+        "CurrentBuildNumber": {
+          "exists": true,
+          "regtype": 1,
+          "py_type": "str",
+          "value": "26200"
+        },
+        "UBR": {
+          "exists": true,
+          "regtype": 4,
+          "py_type": "int",
+          "value": 9974
+        }
+      }
+    },
+    "steam_vdf_and_acf": {
+      "libraryfolders_vdf": {
+        "present": true,
+        "root_key": "libraryfolders",
+        "all_entry_keys_numeric": true,
+        "entry_count": 2,
+        "entry_scalar_keys": [
+          "path",
+          "label",
+          "contentid",
+          "totalsize",
+          "update_clean_bytes_tally",
+          "time_last_update_verified"
+        ],
+        "entry_subdict_keys": [
+          "apps"
+        ],
+        "path_uses_escaped_double_backslash": true,
+        "uses_tab_kv_separator": true,
+        "apps_map_keys_and_values_all_digits": true
+      },
+      "sample_appmanifest_acf": {
+        "present": true,
+        "root_key": "AppState",
+        "uses_tab_kv_separator": true,
+        "scalar_keys_schema": {
+          "appid": "numeric_str",
+          "Universe": "bool_digit_str",
+          "LauncherPath": "windows_path_str",
+          "name": "nonempty_str",
+          "StateFlags": "numeric_str",
+          "installdir": "nonempty_str",
+          "lastupdated": "numeric_str",
+          "LastPlayed": "numeric_str",
+          "SizeOnDisk": "numeric_str",
+          "StagingSize": "bool_digit_str",
+          "buildid": "numeric_str",
+          "LastOwner": "steamid64_17digits",
+          "UpdateResult": "bool_digit_str",
+          "BytesToDownload": "numeric_str",
+          "BytesDownloaded": "numeric_str",
+          "BytesToStage": "numeric_str",
+          "BytesStaged": "numeric_str",
+          "TargetBuildID": "numeric_str",
+          "AutoUpdateBehavior": "bool_digit_str",
+          "AllowOtherDownloadsWhileRunning": "bool_digit_str",
+          "ScheduledAutoUpdate": "bool_digit_str"
+        },
+        "subsection_keys_schema": {
+          "InstalledDepots": {
+            "entry_count_gt_zero": true,
+            "child_value_kinds": [
+              "dict"
+            ]
+          },
+          "SharedDepots": {
+            "entry_count_gt_zero": true,
+            "child_value_kinds": [
+              "numeric_str"
+            ]
+          },
+          "UserConfig": {
+            "entry_count_gt_zero": true,
+            "child_value_kinds": [
+              "nonempty_str"
+            ]
+          },
+          "MountedConfig": {
+            "entry_count_gt_zero": true,
+            "child_value_kinds": [
+              "nonempty_str"
+            ]
+          }
+        }
+      }
+    },
+    "handheld_configs": {
+      "emudeck_settings_ps1": {
+        "present": true,
+        "location_template": "%APPDATA%\\EmuDeck\\settings.ps1",
+        "has_utf8_bom": true,
+        "uses_crlf": false,
+        "line_count": 131,
+        "path_variables_schema": {
+          "emulationPath": {
+            "quote_char": "\"",
+            "has_drive_prefix": true,
+            "slash_style": "backslash",
+            "double_backslash": false
+          },
+          "romsPath": {
+            "quote_char": "\"",
+            "has_drive_prefix": true,
+            "slash_style": "backslash",
+            "double_backslash": false
+          },
+          "toolsPath": {
+            "quote_char": "\"",
+            "has_drive_prefix": true,
+            "slash_style": "backslash",
+            "double_backslash": false
+          },
+          "biosPath": {
+            "quote_char": "\"",
+            "has_drive_prefix": true,
+            "slash_style": "backslash",
+            "double_backslash": false
+          },
+          "savesPath": {
+            "quote_char": "\"",
+            "has_drive_prefix": true,
+            "slash_style": "backslash",
+            "double_backslash": false
+          },
+          "storagePath": {
+            "quote_char": "\"",
+            "has_drive_prefix": true,
+            "slash_style": "backslash",
+            "double_backslash": false
+          },
+          "androidStoragePath": {
+            "quote_char": "\"",
+            "has_drive_prefix": false,
+            "slash_style": "none",
+            "double_backslash": false
+          }
+        }
+      },
+      "es_de_settings_xml": {
+        "present": true,
+        "location_template": "%APPDATA%\\EmuDeck\\EmulationStation-DE\\ES-DE\\settings\\es_settings.xml",
+        "has_xml_declaration": true,
+        "xml_declaration_line": "<?xml version=\"1.0\"?>",
+        "et_fromstring_directly_succeeds": false,
+        "et_fromstring_error_kind": "junk after document element",
+        "has_single_root_element": false,
+        "root_tag": null,
+        "element_tag_names": [
+          "bool",
+          "int",
+          "string"
+        ],
+        "self_closing_space_slash_style": true,
+        "rom_directory": {
+          "present": true,
+          "attrib_keys": [
+            "name",
+            "value"
+          ],
+          "has_drive_prefix": true,
+          "slash_style": "backslash",
+          "ends_with_roms": true
+        }
+      },
+      "armoury_crate_se": {
+        "localappdata_asus_acse_exists": false,
+        "localappdata_asus_acse_subdirs": [],
+        "programfiles_asus_acse_exists": false,
+        "uwp_package_present": true,
+        "uwp_localstate_subdirs": [
+          "AC_FDS",
+          "Campaign",
+          "ConsoleGameProfile",
+          "EBWebView",
+          "Featured",
+          "GameLibrary",
+          "GamePadCustomize",
+          "GameVisual",
+          "LocalData",
+          "MediaGallery",
+          "SlashKit",
+          "Storage",
+          "SystemFeature",
+          "Temp",
+          "ThirdPartyApp",
+          "UserContent",
+          "log"
+        ]
+      }
+    }
+  },
+  "multimethod_crosschecks": {
+    "domain1_storage_partitions_filesystems": {
+      "direct_cim_MSFT_StorageReliabilityCounter": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "empty_string",
+        "observed_top_level_json_kind": "empty_string",
+        "keys": [],
+        "fields": {}
+      },
+      "win32_wmi_Win32_LogicalDisk": {
+        "observed_item_count": 2,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "DeviceID",
+          "DriveType",
+          "FileSystem",
+          "FreeSpace",
+          "Size",
+          "MediaType"
+        ],
+        "fields": {
+          "DeviceID": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "C:",
+              "D:"
+            ]
+          },
+          "DriveType": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              3,
+              2
+            ]
+          },
+          "FileSystem": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "NTFS",
+              "exFAT"
+            ]
+          },
+          "FreeSpace": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          },
+          "Size": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          },
+          "MediaType": {
+            "json_types": [
+              "int",
+              "null"
+            ],
+            "nullable": true,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              12
+            ]
+          }
+        }
+      },
+      "win32_wmi_Win32_DiskDrive": {
+        "observed_item_count": 2,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "Index",
+          "DeviceID",
+          "Model",
+          "InterfaceType",
+          "MediaType",
+          "Partitions",
+          "Size",
+          "Status"
+        ],
+        "fields": {
+          "Index": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1,
+              0
+            ]
+          },
+          "DeviceID": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "\\\\.\\PHYSICALDRIVE1",
+              "\\\\.\\PHYSICALDRIVE0"
+            ]
+          },
+          "Model": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String"
+          },
+          "InterfaceType": {
+            "json_types": [
+              "null",
+              "str"
+            ],
+            "nullable": true,
+            "dotnet_type": "null",
+            "observed_non_pii_values": [
+              "SCSI"
+            ]
+          },
+          "MediaType": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "Removable Media",
+              "Fixed hard disk media"
+            ]
+          },
+          "Partitions": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1,
+              4
+            ]
+          },
+          "Size": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          },
+          "Status": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "OK"
+            ]
+          }
+        }
+      },
+      "win32_wmi_Win32_DiskPartition": {
+        "observed_item_count": 5,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "DiskIndex",
+          "Index",
+          "DeviceID",
+          "Bootable",
+          "BootPartition",
+          "PrimaryPartition",
+          "Size",
+          "StartingOffset",
+          "Type"
+        ],
+        "fields": {
+          "DiskIndex": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1,
+              0
+            ]
+          },
+          "Index": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          "DeviceID": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "Disk #1, Partition #0",
+              "Disk #0, Partition #0",
+              "Disk #0, Partition #1",
+              "Disk #0, Partition #2",
+              "Disk #0, Partition #3"
+            ]
+          },
+          "Bootable": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false,
+              true
+            ]
+          },
+          "BootPartition": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false,
+              true
+            ]
+          },
+          "PrimaryPartition": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true,
+              false
+            ]
+          },
+          "Size": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          },
+          "StartingOffset": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          },
+          "Type": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "Installable File System",
+              "GPT: System",
+              "GPT: Basic Data",
+              "GPT: Unknown"
+            ]
+          }
+        }
+      },
+      "python_windows11_filesystem_semantics": {
+        "stat_has_st_file_attributes": true,
+        "stat_has_st_reparse_tag": true,
+        "os_path_has_isjunction": false,
+        "case_insensitivity": {
+          "lowercase_system_exe_exists": true,
+          "normcase_upper_forward_slash": "c:\\windows\\system32",
+          "samefile_mixed_case_and_slashes": true
+        },
+        "drive_root_d_colon_vs_d_backslash": {
+          "cwd_on_c_abspath_D_colon": "D:\\",
+          "cwd_on_c_abspath_D_backslash": "D:\\",
+          "isdir_D_colon": true,
+          "isdir_D_backslash": true,
+          "stat_D_colon_ok": true,
+          "stat_D_backslash_ok": true
+        },
+        "ntfs_c_to_c_junction_semantics": {
+          "tested_path_template": "C:\\Users\\Default User",
+          "lexists": true,
+          "lstat_st_file_attributes_hex": "0x00002416",
+          "has_FILE_ATTRIBUTE_REPARSE_POINT_0x400": true,
+          "has_FILE_ATTRIBUTE_DIRECTORY_0x10": true,
+          "lstat_st_reparse_tag_hex": "0xA0000003",
+          "is_IO_REPARSE_TAG_MOUNT_POINT_0xA0000003": true,
+          "is_IO_REPARSE_TAG_SYMLINK_0xA000000C": false,
+          "os_path_islink": false,
+          "os_readlink_ok": true,
+          "os_readlink_has_extended_prefix": true,
+          "os_readlink_target_drive": "C:",
+          "elevated_follow_and_listdir_ok": true
+        },
+        "ntfs_c_to_exfat_d_junction_elevated_semantics": {
+          "found": true,
+          "tested_path_template": "%APPDATA%\\EmuDeck\\Emulators\\Supermodel\\saves",
+          "lexists": true,
+          "lstat_st_file_attributes_hex": "0x00000410",
+          "has_FILE_ATTRIBUTE_REPARSE_POINT_0x400": true,
+          "has_FILE_ATTRIBUTE_DIRECTORY_0x10": true,
+          "lstat_st_reparse_tag_hex": "0xA0000003",
+          "is_IO_REPARSE_TAG_MOUNT_POINT_0xA0000003": true,
+          "is_IO_REPARSE_TAG_SYMLINK_0xA000000C": false,
+          "os_path_islink": false,
+          "os_readlink_ok": true,
+          "os_readlink_has_extended_prefix": true,
+          "os_readlink_target_drive": "D:",
+          "elevated_follow_and_listdir_ok": false,
+          "elevated_follow_error_class": "OSError",
+          "elevated_follow_errno": 22,
+          "elevated_follow_winerror": 448
+        }
+      }
+    },
+    "domain2_hardware_bios_battery_drivers": {
+      "win32_wmi_Win32_NetworkAdapter_physical": {
+        "observed_item_count": 2,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "DeviceID",
+          "Name",
+          "NetConnectionID",
+          "Manufacturer",
+          "AdapterType",
+          "PhysicalAdapter",
+          "NetEnabled",
+          "Speed"
+        ],
+        "fields": {
+          "DeviceID": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "1",
+              "13"
+            ]
+          },
+          "Name": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String"
+          },
+          "NetConnectionID": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "Tailscale",
+              "Wi-Fi 2"
+            ]
+          },
+          "Manufacturer": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "WireGuard LLC",
+              "MediaTek, Inc."
+            ]
+          },
+          "AdapterType": {
+            "json_types": [
+              "null",
+              "str"
+            ],
+            "nullable": true,
+            "dotnet_type": "null",
+            "observed_non_pii_values": [
+              "Ethernet 802.3"
+            ]
+          },
+          "PhysicalAdapter": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          },
+          "NetEnabled": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          },
+          "Speed": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt64"
+          }
+        }
+      },
+      "root_wmi_BatteryStaticData_via_GetWmiObject_DCOM": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+        "observed_top_level_json_kind": "object",
+        "keys": [
+          "DesignedCapacity",
+          "Tag",
+          "Chemistry",
+          "CriticalBias"
+        ],
+        "fields": {
+          "DesignedCapacity": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              80000
+            ]
+          },
+          "Tag": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              4
+            ]
+          },
+          "Chemistry": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              1852787020
+            ]
+          },
+          "CriticalBias": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              0
+            ]
+          }
+        }
+      },
+      "root_wmi_BatteryStatus": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+        "observed_top_level_json_kind": "object",
+        "keys": [
+          "Active",
+          "Charging",
+          "Critical",
+          "Discharging",
+          "PowerOnline",
+          "RemainingCapacity",
+          "Tag",
+          "Voltage",
+          "ChargeRate",
+          "DischargeRate"
+        ],
+        "fields": {
+          "Active": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          },
+          "Charging": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false
+            ]
+          },
+          "Critical": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false
+            ]
+          },
+          "Discharging": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false
+            ]
+          },
+          "PowerOnline": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          },
+          "RemainingCapacity": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32"
+          },
+          "Tag": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              4
+            ]
+          },
+          "Voltage": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32"
+          },
+          "ChargeRate": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Int32"
+          },
+          "DischargeRate": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Int32"
+          }
+        }
+      },
+      "winreg_gpu_and_wifi_driver_class_keys": {
+        "gpu_display_class_0000": {
+          "exists": true,
+          "subkey_count": 12,
+          "values_schema": {
+            "DriverDesc": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "ProviderName": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "DriverDateData": {
+              "regtype": 3,
+              "py_type": "bytes",
+              "byte_len": 8
+            },
+            "DriverDate": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "DriverVersion": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "InfSection": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "MatchingDeviceId": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "HardwareInformation.qwMemorySize": {
+              "regtype": 11,
+              "py_type": "int"
+            }
+          }
+        },
+        "wifi_net_class_mt7922": {
+          "exists": true,
+          "values_schema": {
+            "DriverDesc": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "ProviderName": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "DriverDateData": {
+              "regtype": 3,
+              "py_type": "bytes",
+              "byte_len": 8
+            },
+            "DriverDate": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "DriverVersion": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "LowPowerEnable": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "RoamIndicateTh": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "PreferredBand": {
+              "regtype": 1,
+              "py_type": "str"
+            },
+            "NetCfgInstanceId": {
+              "regtype": 1,
+              "py_type": "str"
+            }
+          }
+        }
+      }
+    },
+    "domain3_power_sleep_services_firewall_security": {
+      "powercfg_getactivescheme": {
+        "exit_code": 0,
+        "line": "Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)"
+      },
+      "powercfg_qh_pbuttonaction": {
+        "exit_code": 0,
+        "line_count": 17,
+        "lines": [
+          "Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)",
+          "  Subgroup GUID: 4f971e89-eebd-4455-a8de-9e59040e7347  (Power buttons and lid)",
+          "    GUID Alias: SUB_BUTTONS",
+          "    Power Setting GUID: 7648efa3-dd9c-4e3e-b566-50f929386280  (Power button action)",
+          "      GUID Alias: PBUTTONACTION",
+          "      Possible Setting Index: 000",
+          "      Possible Setting Friendly Name: Do nothing",
+          "      Possible Setting Index: 001",
+          "      Possible Setting Friendly Name: Sleep",
+          "      Possible Setting Index: 002",
+          "      Possible Setting Friendly Name: Hibernate",
+          "      Possible Setting Index: 003",
+          "      Possible Setting Friendly Name: Shut down",
+          "      Possible Setting Index: 004",
+          "      Possible Setting Friendly Name: Turn off the display",
+          "    Current AC Power Setting Index: 0x00000002",
+          "    Current DC Power Setting Index: 0x00000002"
+        ]
+      },
+      "powercfg_availablesleepstates_a": {
+        "exit_code": 0,
+        "lines": [
+          "The following sleep states are available on this system:",
+          "    Standby (S0 Low Power Idle) Network Disconnected",
+          "    Hibernate",
+          "The following sleep states are not available on this system:",
+          "    Standby (S1)",
+          "\tThe system firmware does not support this standby state.",
+          "\tThis standby state is disabled when S0 low power idle is supported.",
+          "    Standby (S2)",
+          "\tThe system firmware does not support this standby state.",
+          "\tThis standby state is disabled when S0 low power idle is supported.",
+          "    Standby (S3)",
+          "\tThe system firmware does not support this standby state.",
+          "\tThis standby state is disabled when S0 low power idle is supported.",
+          "    Hybrid Sleep",
+          "\tStandby (S3) is not available.",
+          "\tThe hypervisor does not support this standby state.",
+          "    Fast Startup",
+          "\tThis action is disabled in the current system policy.",
+          "    Standby (S0 Low Power Idle) Network Connected",
+          "\tConnectivity in standby is not supported."
+        ]
+      },
+      "sc_exe_query_sshd": {
+        "exit_code": 0,
+        "lines": [
+          "SERVICE_NAME: sshd ",
+          "        TYPE               : 10  WIN32_OWN_PROCESS  ",
+          "        STATE              : 4  RUNNING ",
+          "                                (STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)",
+          "        WIN32_EXIT_CODE    : 0  (0x0)",
+          "        SERVICE_EXIT_CODE  : 0  (0x0)",
+          "        CHECKPOINT         : 0x0",
+          "        WAIT_HINT          : 0x0"
+        ]
+      },
+      "sc_exe_query_missing_service": {
+        "exit_code": 1060,
+        "first_line": "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:"
+      },
+      "win32_wmi_Win32_Service_sshd": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+        "observed_top_level_json_kind": "object",
+        "keys": [
+          "Name",
+          "DisplayName",
+          "State",
+          "StartMode",
+          "Status",
+          "StartName",
+          "ProcessId",
+          "Started"
+        ],
+        "fields": {
+          "Name": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String"
+          },
+          "DisplayName": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "OpenSSH SSH Server"
+            ]
+          },
+          "State": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "Running"
+            ]
+          },
+          "StartMode": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "Auto"
+            ]
+          },
+          "Status": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "OK"
+            ]
+          },
+          "StartName": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "LocalSystem"
+            ]
+          },
+          "ProcessId": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32"
+          },
+          "Started": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true
+            ]
+          }
+        }
+      },
+      "netsh_advfirewall_openssh_verbose": {
+        "exit_code": 1,
+        "lines": [
+          "No rules match the specified criteria."
+        ]
+      },
+      "netsh_advfirewall_missing_rule": {
+        "exit_code": 1,
+        "first_line": "No rules match the specified criteria."
+      },
+      "direct_cim_MSFT_NetFirewallRule_by_InstanceID": {
+        "observed_item_count": 1,
+        "powershell_single_vs_array_behavior": "single_item_serializes_as_json_object",
+        "observed_top_level_json_kind": "object",
+        "keys": [
+          "InstanceID",
+          "Name",
+          "DisplayName",
+          "Enabled",
+          "Direction",
+          "Action",
+          "Profiles"
+        ],
+        "fields": {
+          "InstanceID": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "OpenSSH-Server-In-TCP"
+            ]
+          },
+          "Name": {
+            "json_types": [
+              "null"
+            ],
+            "nullable": true,
+            "dotnet_type": "null"
+          },
+          "DisplayName": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "OpenSSH SSH Server (sshd)"
+            ]
+          },
+          "Enabled": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              1
+            ]
+          },
+          "Direction": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              1
+            ]
+          },
+          "Action": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              2
+            ]
+          },
+          "Profiles": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt16",
+            "observed_non_pii_values": [
+              2
+            ]
+          }
+        }
+      },
+      "direct_cim_MSFT_NetAddressFilter_openssh": {
+        "found": true,
+        "remote_address_dotnet_type": "System.String[]",
+        "remote_address_count": 3
+      },
+      "winreg_defender_realtime_protection": {
+        "exists": true,
+        "subkey_count": 1,
+        "subkeys_sample": [
+          "ManagedAgentHooks"
+        ],
+        "values_schema": {
+          "DpaDisabled": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          }
+        }
+      }
+    },
+    "domain4_processes_sessions_and_anticipated_features": {
+      "tasklist_csv_nh": {
+        "sshd_session0": {
+          "exit_code": 0,
+          "rows": [
+            "\"sshd.exe\",\"<PID>\",\"Services\",\"0\",\"<MEM_K>\"",
+            "\"sshd.exe\",\"<PID>\",\"Services\",\"0\",\"<MEM_K>\"",
+            "\"sshd.exe\",\"<PID>\",\"Services\",\"0\",\"<MEM_K>\""
+          ]
+        },
+        "explorer_session1": {
+          "exit_code": 0,
+          "rows": [
+            "\"explorer.exe\",\"<PID>\",\"Console\",\"1\",\"<MEM_K>\""
+          ]
+        },
+        "missing_process": {
+          "exit_code": 0,
+          "stdout_line": "INFO: No tasks are running which match the specified criteria."
+        }
+      },
+      "get_process_session_isolation": {
+        "observed_item_count": 5,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "ProcessName",
+          "Id",
+          "SI",
+          "SessionId",
+          "HasPath",
+          "PathType"
+        ],
+        "fields": {
+          "ProcessName": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "explorer",
+              "sshd",
+              "System"
+            ]
+          },
+          "Id": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Int32"
+          },
+          "SI": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Int32",
+            "observed_non_pii_values": [
+              1,
+              0
+            ]
+          },
+          "SessionId": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Int32",
+            "observed_non_pii_values": [
+              1,
+              0
+            ]
+          },
+          "HasPath": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              true,
+              false
+            ]
+          },
+          "PathType": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "System.String",
+              "null"
+            ]
+          }
+        }
+      },
+      "win32_process_session_isolation": {
+        "observed_item_count": 5,
+        "powershell_single_vs_array_behavior": "multi_item_serializes_as_json_array",
+        "observed_top_level_json_kind": "array",
+        "keys": [
+          "Name",
+          "ProcessId",
+          "SessionId",
+          "HasExecutablePath",
+          "ExecutablePathType"
+        ],
+        "fields": {
+          "Name": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String"
+          },
+          "ProcessId": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32"
+          },
+          "SessionId": {
+            "json_types": [
+              "int"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.UInt32",
+            "observed_non_pii_values": [
+              0,
+              1
+            ]
+          },
+          "HasExecutablePath": {
+            "json_types": [
+              "bool"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.Boolean",
+            "observed_non_pii_values": [
+              false,
+              true
+            ]
+          },
+          "ExecutablePathType": {
+            "json_types": [
+              "str"
+            ],
+            "nullable": false,
+            "dotnet_type": "System.String",
+            "observed_non_pii_values": [
+              "null",
+              "System.String"
+            ]
+          }
+        }
+      },
+      "where_exe_python": {
+        "exit_code": 0,
+        "paths_templates": [
+          "%ProgramFiles%\\Python311\\python.exe",
+          "%LOCALAPPDATA%\\Microsoft\\WindowsApps\\python.exe"
+        ]
+      },
+      "where_exe_missing": {
+        "exit_code": 1,
+        "stderr_first_line": "INFO: Could not find files for the given pattern(s)."
+      },
+      "asus_and_xbox_services_catalog": [
+        {
+          "Name": "ArmouryCrateControlInterface",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "ArmouryCrateSEService",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "asus",
+          "State": "Stopped",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "AsusAppService",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "asusm",
+          "State": "Stopped",
+          "StartMode": "Manual"
+        },
+        {
+          "Name": "ASUSOptimization",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "AsusROGLSLService",
+          "State": "Stopped",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "ASUSSoftwareManager",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "ASUSSwitch",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "ASUSSystemAnalysis",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "ASUSSystemDiagnosis",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "GamingServices",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "GamingServicesNet",
+          "State": "Running",
+          "StartMode": "Auto"
+        },
+        {
+          "Name": "XboxGipSvc",
+          "State": "Stopped",
+          "StartMode": "Manual"
+        },
+        {
+          "Name": "XboxNetApiSvc",
+          "State": "Stopped",
+          "StartMode": "Manual"
+        },
+        {
+          "Name": "XboxService",
+          "State": "Running",
+          "StartMode": "Auto"
+        }
+      ],
+      "asus_armoury_crate_folder_skeleton": {
+        "localappdata_asus": {
+          "exists": true,
+          "subdirs": [
+            "ARMOURY CRATE Diagnosis",
+            "ASUS System Control Interface",
+            "Armoury Crate Service",
+            "GPUSwitch",
+            "GamePadCustomize",
+            "GameVisual",
+            "ROGScreenSaver"
+          ]
+        },
+        "appdata_roaming_asus": {
+          "exists": false,
+          "subdirs": []
+        },
+        "programdata_asus": {
+          "exists": true,
+          "subdirs": [
+            "ACStore",
+            "ACUTLog",
+            "ALL",
+            "ARMOURY CRATE BI",
+            "ARMOURY CRATE Config",
+            "ARMOURY CRATE Diagnosis",
+            "ARMOURY CRATE Download Service",
+            "ARMOURY CRATE One Package",
+            "ARMOURY CRATE Service",
+            "ASUS System Control Interface",
+            "AsusInstaller",
+            "AsusSurvey",
+            "BIOSInfo",
+            "DataCollection",
+            "DenoiseAIPlugin",
+            "EC_Logs",
+            "GameVisual",
+            "GamingCenterLib",
+            "GlideX",
+            "HWPlugin",
+            "MyASUS",
+            "ROG Live Service",
+            "ROGKBFWUpdateToolLog",
+            "ROGMCUFWUpdateToolLog",
+            "RogAura30"
+          ]
+        },
+        "uwp_acse_localstate_profile_skeleton": {
+          "ConsoleGameProfile": {
+            "child_subdirs": [
+              "Config",
+              "UserProfile"
+            ],
+            "file_extensions": [],
+            "entry_count": 2
+          },
+          "GamePadCustomize": {
+            "child_subdirs": [
+              "CombKeys",
+              "DefaultTemplates",
+              "Presets",
+              "Profiles",
+              "SystemTemplates",
+              "Templates"
+            ],
+            "file_extensions": [],
+            "entry_count": 6
+          },
+          "GameLibrary": {
+            "child_subdirs": [
+              "DefaultIcon",
+              "ExternalCover",
+              "LocalData"
+            ],
+            "file_extensions": [
+              ".sqlite3"
+            ],
+            "entry_count": 4
+          },
+          "AC_FDS": {
+            "child_subdirs": [
+              "Icon",
+              "UWPInfo"
+            ],
+            "file_extensions": [],
+            "entry_count": 2
+          },
+          "UserContent": {
+            "child_subdirs": [],
+            "file_extensions": [],
+            "entry_count": 0
+          }
+        }
+      },
+      "xbox_and_gamebar_registries": {
+        "hkcu_microsoft_gamebar": {
+          "exists": true,
+          "subkey_count": 0,
+          "subkeys_sample": [],
+          "values_schema": {
+            "GamepadDoublePressIntervalMs": {
+              "regtype": 4,
+              "py_type": "int",
+              "sample_int": 1
+            }
+          }
+        },
+        "hkcu_system_gameconfigstore": {
+          "exists": true,
+          "subkey_count": 2,
+          "subkeys_sample": [],
+          "values_schema": {
+            "GameDVR_Enabled": {
+              "regtype": 4,
+              "py_type": "int"
+            },
+            "GameDVR_FSEBehaviorMode": {
+              "regtype": 4,
+              "py_type": "int"
+            },
+            "GameDVR_HonorUserFSEBehaviorMode": {
+              "regtype": 4,
+              "py_type": "int"
+            }
+          }
+        },
+        "hklm_service_gamingservices": {
+          "exists": true,
+          "subkey_count": 2,
+          "subkeys_sample": [],
+          "values_schema": {
+            "Type": {
+              "regtype": 4,
+              "py_type": "int",
+              "sample_int": 528
+            },
+            "Start": {
+              "regtype": 4,
+              "py_type": "int",
+              "sample_int": 2
+            },
+            "ErrorControl": {
+              "regtype": 4,
+              "py_type": "int",
+              "sample_int": 0
+            }
+          }
+        }
+      },
+      "moonlight_qsettings_registry": {
+        "exists": true,
+        "subkey_count": 2,
+        "subkeys_sample": [
+          "gcmapping"
+        ],
+        "values_schema": {
+          "latestsupportedversion-v1": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "width": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 1920
+          },
+          "height": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 1080
+          },
+          "fps": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 120
+          },
+          "bitrate": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 40000
+          },
+          "vsync": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "gameopts": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "hostaudio": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "multicontroller": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "mdns": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "quitAppAfter": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "mouseacceleration": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "abstouchmode": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "framepacing": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "connwarnings": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "richpresence": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "gamepadmouse": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "packetsize": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          },
+          "detectnetblocking": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "audiocfg": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          },
+          "hdr": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "videocfg": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          },
+          "videodec": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          },
+          "windowmode": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          },
+          "uidisplaymode": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          },
+          "language": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          },
+          "defaultver": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 2
+          },
+          "swapmousebuttons": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "muteonfocusloss": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "backgroundgamepad": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "reversescroll": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "swapfacebuttons": {
+            "regtype": 1,
+            "py_type": "str"
+          },
+          "capturesyskeys": {
+            "regtype": 4,
+            "py_type": "int",
+            "sample_int": 0
+          },
+          "keepawake": {
+            "regtype": 1,
+            "py_type": "str"
+          }
+        }
+      },
+      "startup_approved_run_winreg_binary": {
+        "exists": true,
+        "entry_count": 6,
+        "distinct_regtypes": [
+          3
+        ],
+        "distinct_py_types": [
+          "bytes"
+        ],
+        "distinct_byte_lengths": [
+          12
+        ]
+      },
+      "steam_userdata_vdf_schemas": {
+        "localconfig_vdf": {
+          "present": true,
+          "root_key": "UserLocalConfigStore",
+          "top_section_keys": [
+            "AppInfoChangeNumber",
+            "Broadcast",
+            "CloudKey",
+            "CloudKeyCRC",
+            "CloudManager",
+            "ControllerTypesUsed",
+            "Controller_CheckGuideButton",
+            "FavoriteServersLastUpdateTime",
+            "Offline",
+            "ParentalSettings",
+            "PeerContent",
+            "RecentLocalPlayedGameIDs",
+            "SharedAuth",
+            "ShowSteamDeckInfoInLibrary",
+            "Software",
+            "SteamController_GenericGamepadSupport",
+            "SteamController_XBoxSupport",
+            "SteamInput",
+            "UserAppConfig",
+            "WebStorage",
+            "apps",
+            "apptickets",
+            "cache",
+            "controller_registration",
+            "depots",
+            "friends",
+            "nettickets",
+            "streaming_v2",
+            "system"
+          ],
+          "apps_hierarchy_exact_casing": [
+            "UserLocalConfigStore",
+            "Software",
+            "valve",
+            "Steam",
+            "apps"
+          ],
+          "sample_app_scalar_keys": [
+            "BadgeData",
+            "LastPlayed",
+            "LaunchOptions",
+            "Playtime",
+            "Playtime2wks"
+          ]
+        },
+        "remotecache_vdf": {
+          "present": true,
+          "root_key_is_numeric_appid": true,
+          "top_scalar_keys_schema": {
+            "ChangeNumber": "numeric_str",
+            "ostype": "bool_digit_str"
+          },
+          "per_file_entry_keys_schema": {
+            "root": "numeric_str",
+            "size": "numeric_str",
+            "localtime": "numeric_str",
+            "time": "numeric_str",
+            "remotetime": "numeric_str",
+            "sha": "sha1_40hex",
+            "syncstate": "bool_digit_str",
+            "persiststate": "bool_digit_str",
+            "platformstosync2": "bool_digit_str"
+          }
+        }
+      }
+    }
+  }
+}
