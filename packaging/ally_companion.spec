@@ -77,6 +77,32 @@ a = Analysis(
 
 pyz = PYZ(a.pure)
 
+# What Windows shows under Properties, Details. Signing refuses a file that does not name the product and the version.
+sys.path.insert(0, str(REPO_ROOT / "packaging"))
+from app_version import app_version, file_version
+from PyInstaller.utils.win32 import versioninfo
+
+VERSION = app_version(REPO_ROOT)
+details = {
+    "CompanyName": "Ally Companion Open Source",
+    "FileDescription": "Ally Companion",
+    "FileVersion": VERSION,
+    "InternalName": "AllyCompanion",
+    "LegalCopyright": "MIT License",
+    "OriginalFilename": "AllyCompanion.exe",
+    "ProductName": "Ally Companion",
+    "ProductVersion": VERSION,
+}
+about = versioninfo.VSVersionInfo(
+    ffi=versioninfo.FixedFileInfo(filevers=file_version(VERSION), prodvers=file_version(VERSION)),
+    kids=[
+        versioninfo.StringFileInfo(
+            [versioninfo.StringTable("040904B0", [versioninfo.StringStruct(k, v) for k, v in details.items()])]
+        ),
+        versioninfo.VarFileInfo([versioninfo.VarStruct("Translation", [0x0409, 1200])]),
+    ],
+)
+
 exe = EXE(
     pyz,
     a.scripts,
@@ -88,6 +114,7 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
+    version=about,
 )
 
 coll = COLLECT(

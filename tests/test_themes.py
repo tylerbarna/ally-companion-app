@@ -19,7 +19,7 @@ from ally_companion import themes
 from ally_companion.config import CompanionConfig, load_config, save_config
 from ally_companion.pairing_wizard import export_sanitized_config, import_config_json
 from ally_companion.sync import NEVER_SYNCED_CONFIG_FIELDS
-from ally_companion.web import ui
+from ally_companion.web import native_window, ui
 from ally_companion.web.server import ConsoleState, create_server
 
 OWN = {"id": "own-1", "name": "Mine", "bg": "#102030", "accent": "#ffcc00"}
@@ -120,6 +120,24 @@ class ChoiceTests(unittest.TestCase):
         self.assertNotIn("--drawing: l", ui.render_console_html("t", appearance={"theme": "synthwave", "decorations": False}))
         self.assertNotIn("__THEME_CSS__", ui.render_console_html("t"))
 
+    def test_the_first_moment_has_the_color_of_the_page(self) -> None:
+        clean = themes.clean_appearance
+        light, dark = themes.backgrounds(clean(None))
+        self.assertNotEqual(light, dark)
+        self.assertEqual(themes.backgrounds(clean({"brightness": "dark"})), (dark, dark))
+        self.assertEqual(themes.backgrounds(clean({"brightness": "light"})), (light, light))
+        for theme in themes.THEMES:
+            for brightness in themes.BRIGHTNESS:
+                choice = clean({"theme": theme.id, "brightness": brightness})
+                for color in themes.backgrounds(choice):
+                    self.assertRegex(color, r"^#[0-9a-f]{6}$")  # the only form that the window accepts
+                    self.assertIn(f"--bg: {color};", themes.css(choice))
+        server = mock.Mock()
+        server.companion_state.config_snapshot.return_value = CompanionConfig(appearance=clean({"theme": "standard"}))
+        for is_dark, color in ((False, light), (True, dark)):
+            with mock.patch.object(native_window, "_computer_is_dark", return_value=is_dark):
+                self.assertEqual(native_window._first_color(server), color)
+
     def test_the_choice_is_kept_and_travels_only_in_a_settings_file(self) -> None:
         look = themes.clean_appearance({"theme": "own-1", "own_themes": [OWN], "start_tab": "mods"})
         with tempfile.TemporaryDirectory() as folder:
@@ -178,6 +196,14 @@ class ServerTests(unittest.TestCase):
         self._post(state, {"appearance": {"theme": "synthwave"}, "save": True})
         self.assertEqual(load_config().appearance["theme"], "synthwave")
         self.assertEqual(self._post(state, {"appearance": None})["appearance"]["theme"], "synthwave")
+
+    def test_the_page_before_the_app_has_the_chosen_color(self) -> None:
+        state = self._serve(demo=False)
+        self._post(state, {"appearance": {"theme": "synthwave"}, "save": True})
+        with urllib.request.urlopen(state.mint_launch_url(), timeout=10) as answer:
+            page = answer.read().decode()
+        self.assertIn("html { background: #1a0b2e; }", page)
+        self.assertIn('content="0;url=/"', page)
 
     def test_preview_mode_does_not_change_the_real_look(self) -> None:
         state = self._serve(demo=True)

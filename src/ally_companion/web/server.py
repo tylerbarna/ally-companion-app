@@ -18,7 +18,8 @@ import threading
 import time
 import urllib.parse
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field, fields
+from concurrent.futures import Future
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -166,7 +167,7 @@ from ..sync import (
     sync_bidirectional_state,
     sync_save_snapshots,
 )
-from ..themes import clean_appearance, describe_appearance
+from ..themes import backgrounds, clean_appearance, describe_appearance
 from ..transport import HandheldTransport, LocalWindowsTransport, SshTransport
 from ..update_helper import (
     confirm_started,
@@ -209,10 +210,14 @@ POWER_OFFLINE_WAIT_SECONDS = 30.0
 POWER_POLL_INTERVAL_SECONDS = 2.0
 POWER_FAILURE_SETTLE_SECONDS = 6.0
 STILL_AWAKE_MESSAGE = "The handheld is still awake. Do not put it in a bag or case."
+# Shown for a moment before the app's page. It has the same background, and the link appears only if it stays.
 _LAUNCH_PAGE = (
     '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-    '<meta http-equiv="refresh" content="0;url=/"><title>Ally Companion</title></head>'
-    '<body><p><a href="/">Open Ally Companion</a></p></body></html>'
+    '<meta name="color-scheme" content="light dark">'
+    '<meta http-equiv="refresh" content="0;url=/"><title>Ally Companion</title><style>'
+    "html {{ background: {light}; }} @media (prefers-color-scheme: dark) {{ html {{ background: {dark}; }} }}"
+    " a {{ color: #808080; font: 16px system-ui, sans-serif; animation: late 0s 2s both; }} @keyframes late {{ from {{ opacity: 0; }} }}"
+    '</style></head><body><p><a href="/">Open Ally Companion</a></p></body></html>'
 )
 _LOCKED_PAGE = (
     '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Ally Companion</title></head>'
@@ -222,6 +227,20 @@ _LOCKED_PAGE = (
 DEFAULT_MAX_UPLOAD_BYTES = 4 * 1024 * 1024 * 1024  # 4 GiB streamed transfer ceiling
 DEFAULT_MOD_ARCHIVE_MAX_BYTES = 2 * 1024 * 1024 * 1024  # 2 GiB mod archive ceiling
 DEFAULT_STREAM_CHUNK_BYTES = 262_144  # 256 KiB streaming buffer
+
+
+def _in_background(work: Callable[[], Any]) -> Callable[[], Any]:
+    """Start the work now. Calling the answer waits for it, and raises what the work raised."""
+    done: Future[Any] = Future()
+
+    def run() -> None:
+        try:
+            done.set_result(work())
+        except BaseException as exc:  # noqa: BLE001 - whoever waits gets it
+            done.set_exception(exc)
+
+    threading.Thread(target=run, name="ally-read-ahead", daemon=True).start()
+    return done.result
 
 
 def run_sd_resume(
@@ -1453,10 +1472,23 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             return cached
 
         transport = self.state.make_transport()
+        cfg_at_start = self.state.config_snapshot()
+
+        def read(cfg: CompanionConfig) -> dict[str, Any]:
+            return collect_overview_snapshot(
+                transport,
+                preferred_data_root=cfg.data_root,
+                user_excluded=list(cfg.excluded_games or []),
+                mode_hint=cfg.resolved_mode(),
+                config=cfg,
+            )
+
+        # Every question to a handheld needs a connection of its own, which takes about a second. So the long one starts
+        # right away, beside the check and the sync. It only reads, and what it says is not used when the check fails.
+        early = _in_background(lambda: read(cfg_at_start)) if cfg_at_start.resolved_mode() == "remote_ssh" else None
         probe = transport.probe()
         with self.state._config_lock:
             resolved_mode = self.state.config.resolved_mode()
-            data_root = self.state.config.data_root
             excluded_games = list(self.state.config.excluded_games or [])
             custom_targets = list(self.state.config.custom_mod_targets or [])
 
@@ -1469,7 +1501,6 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             with contextlib.suppress(SafetyViolationError, OSError, ValueError, RuntimeError):
                 s_out = self.state.sync_preferences(transport) or {}
                 with self.state._config_lock:
-                    data_root = self.state.config.data_root
                     excluded_games = list(self.state.config.excluded_games or [])
                     custom_targets = list(self.state.config.custom_mod_targets or [])
                 if s_out.get("ok"):
@@ -1480,13 +1511,14 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     }
 
         cfg_for_snap = self.state.config_snapshot()
-        snap = collect_overview_snapshot(
-            transport,
-            preferred_data_root=data_root,
-            user_excluded=excluded_games,
-            mode_hint=resolved_mode,
-            config=cfg_for_snap,
-        )
+        # The sync can bring other settings, such as another folder for backups. Then what was read no longer fits.
+        snap: dict[str, Any] = {}
+        if early is not None and asdict(cfg_for_snap) == asdict(cfg_at_start):
+            with contextlib.suppress(Exception):
+                snap = early()
+        # The early question may have come a moment before the handheld was awake. By now it has answered twice.
+        if not snap or (snap.get("system") or {}).get("raw_error"):
+            snap = read(cfg_for_snap)
         if (snap.get("system") or {}).get("raw_error"):
             # The handheld answered, then went away. An empty result here would look like an empty handheld.
             lost = {
@@ -1597,7 +1629,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 f"{self.state.session_cookie_name}={self.state._session_cookie}; "
                 "Path=/; HttpOnly; SameSite=Strict"
             )
-            self._send_html(HTTPStatus.OK, _LAUNCH_PAGE, extra_headers={"Set-Cookie": cookie})
+            light, dark = backgrounds(clean_appearance(self.state.config_snapshot().appearance))
+            self._send_html(HTTPStatus.OK, _LAUNCH_PAGE.format(light=light, dark=dark), extra_headers={"Set-Cookie": cookie})
             return
 
         if path in ("/", "/index.html"):

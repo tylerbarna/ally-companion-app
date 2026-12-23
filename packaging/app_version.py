@@ -53,6 +53,12 @@ def phone_version(version: str) -> str:
     return f"{match[1]}-dev.{match[2]}" if match[2] else match[1]
 
 
+def file_version(version: str) -> tuple[int, int, int, int]:
+    """Return the four plain numbers that Windows wants in a file's details."""
+    major, minor, patch = (int(part) for part in phone_version(version).split("-")[0].split("."))
+    return major, minor, patch, 0
+
+
 def set_version(version: str, root: Path = ROOT) -> None:
     phone = phone_version(version)
     changes = {APP_FILE: ((_APP,), version), **{name: (found, phone) for name, found in _COPIES.items()}}

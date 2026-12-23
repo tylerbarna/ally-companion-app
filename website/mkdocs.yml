@@ -51,3 +51,5 @@ nav:
       - From a PlayStation: PLAYSTATION_REMOTE_PLAY.md
   - Something doesn't work: TROUBLESHOOTING.md
   - Safety: SAFETY_AND_SECURITY.md
+  - Privacy: PRIVACY.md
+  - Code signing: CODE_SIGNING.md

@@ -436,6 +436,7 @@ console.log(JSON.stringify([[...savePick].sort(), [...savePartPick].map(([n, ids
 
     def test_choosing_another_handheld_drops_the_first_ones_saves(self) -> None:
         said = self._run("function openSavesPage", "function forgetSaves", "function loadSaveList", js="""
+const waiting = (text) => text;
 const els = {}; const document = {getElementById: (id) => els[id] ||= {hidden: false}};
 const SAVE_INTRO = "start"; const savePick = new Set(["Hades"]); const savePartPick = new Map();
 let savesOf = 0, saveScan = null, lastBackups = {Hades: {}}, saveListLoading = null, asked = 0;

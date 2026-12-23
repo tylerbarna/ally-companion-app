@@ -6,7 +6,7 @@ from .xbox import XBOX_ADDON_REMOTE_SNIPPET
 # Needs the folders found by DISCOVER_ENVIRONMENT_REMOTE_SNIPPET. ``measure=False`` leaves out the slow folder sizes.
 INSTALLED_GAMES_REMOTE_SNIPPET = (
     XBOX_ADDON_REMOTE_SNIPPET
-    + "\nimport glob\n"
+    + "\nimport glob, stat\nfrom concurrent.futures import ThreadPoolExecutor\n"
     + ANTI_CHEAT_SCAN_REMOTE_PY
     + r"""
 def scan_installed_games(steam_libs_list, xbox_roots_list, vols_list=None, measure=True):
@@ -25,24 +25,23 @@ def scan_installed_games(steam_libs_list, xbox_roots_list, vols_list=None, measu
 
     def dir_size_safe(root_dir):
         total = 0
-        stack = [root_dir] if measure else []
+        stack = [root_dir]
         while stack:
             cur = stack.pop()
             try:
                 with os.scandir(cur) as it:
                     for entry in it:
                         try:
-                            if entry.is_symlink():
-                                continue
+                            # One question for each file instead of four: a game can have a hundred thousand of them.
                             st = entry.stat(follow_symlinks=False)
-                            if getattr(st, "st_file_attributes", 0) & 0x400:
-                                continue
-                            if entry.is_dir(follow_symlinks=False):
-                                stack.append(entry.path)
-                            elif entry.is_file(follow_symlinks=False):
-                                total += int(st.st_size)
                         except OSError:
                             continue
+                        if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:
+                            continue
+                        if stat.S_ISDIR(st.st_mode):
+                            stack.append(entry.path)
+                        elif stat.S_ISREG(st.st_mode):
+                            total += int(st.st_size)
             except OSError:
                 continue
         return total
@@ -116,7 +115,7 @@ def scan_installed_games(steam_libs_list, xbox_roots_list, vols_list=None, measu
             except (TypeError, ValueError):
                 size_b = 0
             if size_b <= 0 and os.path.isdir(inst_full):
-                size_b = dir_size_safe(inst_full)
+                size_b = None  # added up below
             found_games.append({
                 "store": "steam_archived",
                 "id": appid,
@@ -151,7 +150,7 @@ def scan_installed_games(steam_libs_list, xbox_roots_list, vols_list=None, measu
                     "drive": drive,
                     "library": xr,
                     "install_dir": full,
-                    "size_bytes": dir_size_safe(full),
+                    "size_bytes": None,
                 })
 
     epic_dir = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), r"Epic\EpicGamesLauncher\Data\Manifests")
@@ -185,7 +184,7 @@ def scan_installed_games(steam_libs_list, xbox_roots_list, vols_list=None, measu
             except (TypeError, ValueError):
                 esize = 0
             if esize <= 0:
-                esize = dir_size_safe(iloc)
+                esize = None
             edrive = iloc[0].upper() if len(iloc) >= 2 and iloc[1] == ":" else ""
             found_games.append({
                 "store": "epic",
@@ -236,13 +235,19 @@ def scan_installed_games(steam_libs_list, xbox_roots_list, vols_list=None, measu
                             "drive": gdrive,
                             "library": os.path.dirname(gpath),
                             "install_dir": gpath,
-                            "size_bytes": dir_size_safe(gpath),
+                            "size_bytes": None,
                         })
             except OSError:
                 continue
 
-    for _fg in found_games:
-        _fg["has_anticheat_binaries"] = anti_cheat_in(_fg.get("install_dir", ""))
+    def look_into(game):
+        if game["size_bytes"] is None:
+            game["size_bytes"] = dir_size_safe(game["install_dir"]) if measure else 0
+        game["has_anticheat_binaries"] = anti_cheat_in(game.get("install_dir", ""))
+
+    # Most of this is waiting for the drive, so several games are read at the same time.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(look_into, found_games))
 
     return found_games
 """

@@ -346,6 +346,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     mac_app_p.add_argument("--plain-text", action="store_true", help="Print short messages instead of JSON")
     sub.add_parser("prepare-mac-app", help="Offer the parts a downloaded Mac app needs (the app runs this itself)")
 
+    update_p = sub.add_parser("update-check", help="Turn the daily look for a new version on or off")
+    update_p.add_argument("state", choices=("on", "off"))
+
     register_mobile_cli_subparsers(sub)
 
     return parser
@@ -422,6 +425,12 @@ def _main(argv: list[str] | None = None) -> int:
         return run_pair_mobile_cli(args, cfg=cfg)
     if args.cmd == "devices":
         return run_devices_cli(args)
+    if args.cmd == "update-check":  # the Windows installer runs this when its box is not ticked
+        cfg = load_config()
+        cfg.update_check_enabled = args.state == "on"
+        save_config(cfg)
+        print(f"The daily look for a new version is {args.state}.")
+        return 0
     if args.cmd == "prepare-mac-app":
         from .macos_app import prepare_first_start
 

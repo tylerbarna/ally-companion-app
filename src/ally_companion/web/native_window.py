@@ -22,6 +22,7 @@ from typing import Any
 from ..app_command import own_command
 from ..config import config_dir
 from ..macos_app import generate_icon_png, open_installed_app
+from ..themes import backgrounds, clean_appearance
 
 
 def has_pywebview() -> bool:
@@ -303,6 +304,38 @@ def _bring_back_on_dock_click(show: Callable[[], None]) -> None:
         objc.classAddMethods(cocoa.BrowserView.AppDelegate, [method])
 
 
+def _computer_is_dark() -> bool:
+    """Return True when this computer is set to dark. When it cannot be read, light, as a page would do."""
+    if sys.platform == "win32":
+        import winreg
+
+        with contextlib.suppress(OSError), winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+        ) as key:
+            return winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0
+    if sys.platform == "darwin":
+        with contextlib.suppress(ImportError, AttributeError):
+            from Foundation import NSUserDefaults  # type: ignore[import-not-found]
+
+            return NSUserDefaults.standardUserDefaults().stringForKey_("AppleInterfaceStyle") == "Dark"
+    return False
+
+
+def _first_color(server: ThreadingHTTPServer) -> str:
+    """Return the background of the chosen theme, so that the empty window does not flash white."""
+    state = getattr(server, "companion_state", None)
+    light, dark = backgrounds(clean_appearance(state.config_snapshot().appearance if state else None))
+    return dark if _computer_is_dark() else light
+
+
+def _show_window_color_on_macos(window: Any) -> None:
+    """Let the window's color show through while the web view has no page. It would draw its own gray or white."""
+    with contextlib.suppress(Exception):  # only looks: a changed library must never keep the window from opening
+        from webview.platforms import cocoa  # type: ignore[import-not-found]
+
+        cocoa.BrowserView.instances[window.uid].webview.setValue_forKey_(False, "drawsBackground")
+
+
 def _run_native_window(url: str, *, server: ThreadingHTTPServer, title: str, width: int, height: int) -> int:
     """Show the console in the operating system's own web view until the window is closed."""
     import webview  # type: ignore[import-not-found]
@@ -322,10 +355,13 @@ def _run_native_window(url: str, *, server: ThreadingHTTPServer, title: str, wid
             height=max(620, int(height)),
             min_size=(900, 620),
             text_select=True,
+            background_color=_first_color(server),
         )
         keeper = _WindowKeeper(window, lambda: _has_running_job(server))
         _on_quit(server, window.destroy)
         window.events.closing += keeper.on_closing
+        if sys.platform == "darwin":
+            window.events.before_show += lambda: _show_window_color_on_macos(window)
         listener = _listen_for_show(keeper.show)
         if sys.platform == "darwin":
             _bring_back_on_dock_click(keeper.show)

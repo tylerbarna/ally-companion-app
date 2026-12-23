@@ -256,10 +256,10 @@ class MessageTests(unittest.TestCase):
             return html[at:html.index("\n}\n", at) + 3]
         js = """
 const els = {};
-const document = {getElementById: (id) => els[id] ||= {classList: {toggle() {}}, hidden: true, innerHTML: "", textContent: ""}};
+const document = {getElementById: (id) => els[id] ||= {classList: {toggle() {}, add() {}, remove() {}}, setAttribute() {}, removeAttribute() {}, hidden: true, innerHTML: "", textContent: ""}};
 const esc = (v) => String(v); const renderState = () => {}; const refreshHandheldAppStatus = async () => {};
 const isConnected = false; const showInDialog = () => {}; let selectedModGameId = ""; let stateCache = null; let answer; const api = async () => { if (answer instanceof Error) throw answer; return answer; };
-""" + cut("let refreshProblemShown") + cut("function nothingReadYet") + cut("function hasHandheld") + cut("async function refreshAll") + """
+""" + cut("let refreshProblemShown") + cut("function nothingReadYet") + cut("function hasHandheld") + cut("const turning = new Map") + cut("async function refreshAll") + cut("async function readEverything") + """
 (async () => {
   const seen = [];
   const box = () => (els.statusBanner.hidden ? "" : els.statusBanner.innerHTML.match(/<span>(.*?)<.span>/)[1]);

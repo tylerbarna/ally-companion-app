@@ -13,6 +13,8 @@ jobs:
   version:
     name: Version number
     runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.number.outputs.number }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -26,6 +28,10 @@ jobs:
           else
             python3 packaging/app_version.py check
           fi
+
+      - name: Pass the number on
+        id: number
+        run: echo "number=$(python3 packaging/app_version.py)" >> "$GITHUB_OUTPUT"
 
   test:
     name: Tests
@@ -87,6 +93,9 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'ally-companion-app' }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
           github-artifact-id: ${{ steps.upload-unsigned-app.outputs.artifact-id }}
+          artifact-configuration-slug: app
+          parameters: |
+            version: "${{ needs.version.outputs.number }}"
           wait-for-completion: true
           output-artifact-directory: dist/AllyCompanion
 
@@ -132,6 +141,9 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'ally-companion-app' }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
           github-artifact-id: ${{ steps.upload-unsigned-windows.outputs.artifact-id }}
+          artifact-configuration-slug: installer
+          parameters: |
+            version: "${{ needs.version.outputs.number }}"
           wait-for-completion: true
           output-artifact-directory: dist/release
 
@@ -350,7 +362,7 @@ jobs:
             python3 source/packaging/changes.py "$GITHUB_REF_NAME"
             echo
             if [ "$WINDOWS_SIGNED" = "true" ]; then
-              echo "**Windows:** the app and installer are code-signed."
+              echo "**Windows:** the app and installer are code-signed. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)."
               echo "title=${GITHUB_REF_NAME} (macOS app unsigned)" >> "$GITHUB_OUTPUT"
             else
               echo "> [!WARNING]"
@@ -359,6 +371,8 @@ jobs:
             fi
             echo
             echo "**macOS:** the app is not signed or notarized by Apple, so macOS will ask you to approve it."
+            echo
+            echo "[Code signing policy](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/CODE_SIGNING.md) and [privacy policy](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/PRIVACY.md)"
             echo
             if [ "$IS_PRIVATE" != "true" ]; then
               echo "To check that a file was built here from this source, run:"

@@ -379,11 +379,24 @@ def _variables(colors: dict[str, str]) -> str:
     return " ".join([f"color-scheme: {colors['scheme']};", *(f"--{k}: {v};" for k, v in colors.items() if k != "scheme")])
 
 
+def _light_and_dark(theme: Theme) -> tuple[dict[str, Any], dict[str, Any]]:
+    light, dark = theme.light or theme.dark, theme.dark or theme.light
+    assert light is not None and dark is not None
+    return light, dark
+
+
+def backgrounds(choice: dict[str, Any]) -> tuple[str, str]:
+    """Return the page's background on a light and on a dark computer, for what is shown before the page is there."""
+    light, dark = _light_and_dark(find_theme(choice))
+    if choice["brightness"] != "auto":
+        light = dark = dark if choice["brightness"] == "dark" else light
+    return build(light, accent=choice["accent"])["bg"], build(dark, accent=choice["accent"])["bg"]
+
+
 def css(choice: dict[str, Any]) -> str:
     """Return the style rules for a cleaned choice. Every value in them comes from this file or was checked by it."""
     theme, accent = find_theme(choice), choice["accent"]
-    light, dark = theme.light or theme.dark, theme.dark or theme.light
-    assert light is not None and dark is not None
+    light, dark = _light_and_dark(theme)
     first = dark if choice["brightness"] == "dark" else light
     rules = [f":root {{ {_variables(build(first, accent=accent))} }}"]
     if choice["brightness"] == "auto" and light is not dark:

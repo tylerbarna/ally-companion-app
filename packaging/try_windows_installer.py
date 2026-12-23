@@ -48,6 +48,18 @@ def check(what: str, ok: bool, details: object = "") -> None:
     print(f"ok: {what}", flush=True)
 
 
+def file_details(file: Path) -> list[str]:
+    """Read what Windows shows under Properties, Details: the product and its version."""
+    ask = "$v = (Get-Item -LiteralPath $env:FILE_TO_READ).VersionInfo; $v.ProductName; $v.ProductVersion"
+    done = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-Command", ask],
+        env={**{k: v for k, v in os.environ.items() if k != "PSModulePath"}, "FILE_TO_READ": str(file)},
+        capture_output=True, text=True, check=True, timeout=60,
+    )
+    print(f"{file.name}: {done.stdout.splitlines()}", flush=True)  # Inno fills these up with spaces
+    return [line.strip() for line in done.stdout.splitlines()]
+
+
 def build_newer_app(folder: Path, version: str) -> Path:
     """Build the app once more under a higher version number.
 
@@ -103,13 +115,22 @@ def main() -> int:
         except OSError:
             return ""
 
-    subprocess.run([str(setup), *QUIET, "/CURRENTUSER", f"/LOG={base / 'setup.log'}"], check=True, timeout=300)
+    no_check = "/MERGETASKS=!updatecheck"  # the same as taking away the tick beside the daily look for a new version
+    subprocess.run([str(setup), *QUIET, "/CURRENTUSER", no_check, f"/LOG={base / 'setup.log'}"], check=True, timeout=300)
     app = Path(listed("InstallLocation"))
     exe = app / "AllyCompanion.exe"
     check("the app is installed for this person only", exe.is_file() and Path.home() in app.parents, app)
     check("Windows lists the right version", listed("DisplayVersion") == old, listed("DisplayVersion"))
     shortcut = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Ally Companion.lnk"
     check("it is in the Start menu", shortcut.is_file())
+    for file in (exe, setup):
+        shown = file_details(file)
+        check(f"the details of {file.name} name the product and the version", shown == ["Ally Companion", old], shown)
+
+    def daily_look() -> Any:
+        return json.loads((settings / "config.json").read_text(encoding="utf-8")).get("update_check_enabled")
+
+    check("the daily look for a new version can be refused while installing", daily_look() is False, daily_look())
     subprocess.run([sys.executable, str(ROOT / "packaging" / "check_packaged_app.py"), str(exe)], check=True, timeout=120)
     (app / "my notes.txt").write_text("mine")
 
@@ -195,7 +216,9 @@ def main() -> int:
     result_file.unlink(missing_ok=True)
 
     github.publish(updates.INSTALLER_ASSET, good_setup)
-    done = update(open_page("second"))
+    call = open_page("second")
+    call("/api/updates/switch", {"on": True})
+    done = update(call)
     check("the good version is downloaded", done["status"] == "completed", done)
 
     def finished() -> bool:
@@ -206,6 +229,7 @@ def main() -> int:
 
     wait("the update to finish", finished, 300, show=state)
     check("Windows lists the new version", listed("DisplayVersion") == NEW, listed("DisplayVersion"))
+    check("an update leaves the choice in the app alone", daily_look() is True, daily_look())
     kept = json.loads((settings / "config.json").read_text(encoding="utf-8"))
     check("settings and the person's own file are kept", kept["pc_streaming_host"] == "keep-me" and (app / "my notes.txt").is_file())
 

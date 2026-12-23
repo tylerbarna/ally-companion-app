@@ -10,10 +10,11 @@
 
 ## What it contacts on the internet
 
-Only what a feature needs, when you use it:
+Only what a feature needs, when you use it. The [privacy policy](PRIVACY.md) has the whole list.
 
 - **Updates:** once a day the app asks GitHub which version is the newest. It sends nothing about you, your version or your games. You can turn this off under **Health & Settings**, **Get Updates**. A new version is downloaded only after you choose **Update Now**, only from this app's own releases on GitHub, and it is checked before it is used: against the published list of checksums, and against GitHub's signed record of where it was built. A copy without the free part `cryptography`, such as the one on a handheld, can only do the first check, and says so before you update.
 - **Mods:** searching, installing and checking for updates contacts Nexus Mods, Thunderstore, GitHub and smapi.io. They see the game, your search words, or the names of the mods being checked. Your Nexus key is sent only to Nexus Mods.
+- **Saves:** if the free program Ludusavi is installed on the handheld, looking for saves can make it load a newer list of games from GitHub. It says nothing about your games.
 - **Game info:** off until you turn it on. Then the name of the game you choose is sent to Steam's store or Wikipedia.
 - **Installing a helper:** Moonlight, chiaki-ng, RetroArch and Tailscale come through Windows' own installer. Ludusavi can also come from GitHub.
 - **Setting up:** the setup scripts may download Python from python.org if it is missing. On a Mac, the app asks once to get the parts for its own window, phone pairing and some mods from Python's package site, PyPI. Setting up the phone app on a handheld gets one part from there too, and pairing may add OpenSSH Server through Windows.

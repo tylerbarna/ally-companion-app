@@ -10,6 +10,7 @@ from ..guides import get_help_reference, get_mod_guides
 from ..guides.emudeck import render_emudeck_steps, render_emulator_table
 from ..themes import clean_appearance, css
 from ..updates import PAIR_PAGE
+from .icons import icon_css
 
 
 def _render_help_html() -> str:
@@ -47,6 +48,9 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Ally Companion</title>
+<style>
+__ICON_CSS__
+</style>
 <style id="themeStyle">__THEME_CSS__</style>
 <style>
   /* Every color comes from the theme in themeStyle, which themes.py writes. */
@@ -242,6 +246,9 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   .nav button[role="tab"] {
     position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     flex: none;
     scroll-snap-align: start;
     background: var(--surface);
@@ -490,6 +497,39 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
     animation: ally-spin 0.75s linear infinite;
   }
   @keyframes ally-spin { to { transform: rotate(360deg); } }
+  /* An icon turns only while the app is really working. */
+  .btn[aria-busy="true"]::before { --icon: var(--icon-busy); animation: ally-spin 0.9s linear infinite; }
+  .btn[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
+  .btn.done::before { --icon: var(--icon-done); }
+  .btn.problem::before { --icon: var(--icon-problem); }
+  .btn:has(.spinner)::before { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .btn[aria-busy="true"]::before { animation: ally-breathe 1.6s ease-in-out infinite; }
+  }
+  @keyframes ally-breathe { 50% { opacity: 0.25; } }
+
+  /* Grey lines where an answer will appear. */
+  .waiting { display: grid; gap: 12px; inline-size: 100%; }
+  .waiting i { display: block; block-size: 0.8em; border-radius: var(--radius-small); background: var(--surface-2); }
+  .waiting i:nth-of-type(3n + 2) { inline-size: 82%; }
+  @media (forced-colors: active) { .waiting i { background: GrayText; } }
+  .waiting i:nth-of-type(3n) { inline-size: 64%; }
+
+  /* Short, and only for people who have not turned motion off in their system. */
+  @media (prefers-reduced-motion: no-preference) {
+    main > section[role="tabpanel"], .banner { animation: ally-arrive 0.18s ease-out; }
+    dialog[open] { animation: ally-open 0.16s ease-out; }
+    dialog[open]::backdrop { animation: ally-fade 0.16s ease-out; }
+    .btn, .nav button[role="tab"] { transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, scale 0.08s ease; }
+    .btn:not(:disabled):active, .nav button[role="tab"]:active { scale: 0.97; }
+    .btn.done::before, .btn.problem::before { animation: ally-pop 0.22s ease-out; }
+    .waiting i { animation: ally-breathe 1.6s ease-in-out infinite; }
+    .waiting i:nth-of-type(2n) { animation-delay: 0.2s; }
+  }
+  @keyframes ally-arrive { from { opacity: 0; translate: 0 6px; } }
+  @keyframes ally-open { from { opacity: 0; scale: 0.98; } }
+  @keyframes ally-fade { from { opacity: 0; } }
+  @keyframes ally-pop { from { scale: 0.5; } }
 
   /* Choosing saves to back up */
   .save-stats { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; }
@@ -947,7 +987,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn compact" id="overviewWakeBtn" type="button" hidden>Wake Up</button>
           </div>
           <div id="profileBadgesRow" class="row" style="margin-bottom:10px;"></div>
-          <div id="deviceSummary" class="kv-list muted">Loading device details...</div>
+          <div id="deviceSummary" class="kv-list muted"><div class="waiting"><span>Loading device details...</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>
           <div id="profileAdvisoryBox" class="muted" style="margin-top:8px; font-size:0.86rem;" hidden></div>
           <div id="handheldAppStatusRow" class="row-between" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);" hidden>
             <div id="handheldAppStatusText" class="muted" style="font-size:0.86rem;">Checking the app on the handheld...</div>
@@ -957,14 +997,14 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         <article class="card">
           <h2>Storage Drives</h2>
-          <div id="driveBars" class="stack muted">Checking drives...</div>
+          <div id="driveBars" class="stack muted"><div class="waiting"><span>Checking drives...</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>
         </article>
 
         <article class="card">
           <div class="row-between" style="margin-bottom:8px;">
             <h2 style="margin:0;">Windows &amp; Hardware</h2>
           </div>
-          <div id="securitySummary" class="kv-list muted">Checking Windows Security, BIOS, and graphics driver versions...</div>
+          <div id="securitySummary" class="kv-list muted"><div class="waiting"><span>Checking Windows Security, BIOS, and graphics driver versions...</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>
           <p class="muted" style="margin:10px 0 0; font-size:0.84rem;">
             For information only. Ally Companion never changes drivers, BIOS or Windows security. Get those updates from Windows Update or your handheld's maker.
           </p>
@@ -979,9 +1019,9 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="row">
           <button class="btn" type="button" id="openTravelCheckBtn">Travel &amp; Flight Check</button>
           <button class="btn" type="button" id="openRescueBtn">Unstick Frozen Game</button>
-          <button class="btn" type="button" data-jump-tab="saves">Back Up Game Saves</button>
-          <button class="btn" type="button" data-jump-tab="storage">Move Games or Get Screenshots</button>
-          <button class="btn" type="button" data-jump-tab="safety">Battery &amp; Startup Apps</button>
+          <button class="btn" type="button" data-icon="save" data-jump-tab="saves">Back Up Game Saves</button>
+          <button class="btn" type="button" data-icon="hard-drive" data-jump-tab="storage">Move Games or Get Screenshots</button>
+          <button class="btn" type="button" data-icon="battery-charging" data-jump-tab="safety">Battery &amp; Startup Apps</button>
         </div>
       </article>
     </div>
@@ -3839,7 +3879,46 @@ async function showLastUpdate(info) {
   );
 }
 
+const waiting = (text, lines = 4) =>
+  `<div class="waiting" role="status"><span class="muted">${text}</span>${'<i aria-hidden="true"></i>'.repeat(lines)}</div>`;
+
+/* The icon of a button turns while its work runs, also when two of them run at once. */
+const turning = new Map();
+const outcomes = new Map();
+async function turn(id, work) {
+  const btn = document.getElementById(id);
+  turning.set(id, (turning.get(id) || 0) + 1);
+  clearTimeout(outcomes.get(id));
+  btn.classList.remove("done", "problem");
+  btn.setAttribute("aria-busy", "true");
+  const started = Date.now();
+  try {
+    return await work();
+  } finally {
+    // Shorter than this looks like a flicker. Nothing waits for it.
+    setTimeout(() => {
+      turning.set(id, turning.get(id) - 1);
+      if (!turning.get(id)) btn.removeAttribute("aria-busy");
+    }, Math.max(0, 500 - (Date.now() - started)));
+  }
+}
+
+function showOutcome(id, ok) {
+  const btn = document.getElementById(id);
+  clearTimeout(outcomes.get(id));
+  outcomes.set(id, setTimeout(() => {
+    if (turning.get(id)) return; // the later reading will say how it went
+    btn.classList.add(ok ? "done" : "problem");
+    outcomes.set(id, setTimeout(() => btn.classList.remove("done", "problem"), 1800));
+  }, 520));
+}
+
 async function refreshAll(force = false) {
+  const ok = await turn("refreshBtn", () => readEverything(force));
+  if (force) showOutcome("refreshBtn", ok);
+}
+
+async function readEverything(force) {
   const refreshBtn = document.getElementById("refreshBtn");
   refreshBtn.disabled = true;
   try {
@@ -3858,10 +3937,12 @@ async function refreshAll(force = false) {
     if (selectedModGameId && getCapState("mods") === "ready") {
       loadInstalledModsForSelected();
     }
+    return isConnected;
   } catch (err) {
     showBanner(err.message, true);
     refreshProblemShown = true;
     if (stateCache && stateCache.is_connecting) document.getElementById("modeBadge").textContent = "Not connected";
+    return false;
   } finally {
     refreshBtn.disabled = false;
   }
@@ -3924,7 +4005,7 @@ document.getElementById("openTravelCheckBtn").addEventListener("click", () => {
   travelDlg.showModal();
   loadTravelReadiness();
 });
-document.getElementById("refreshTravelBtn").addEventListener("click", loadTravelReadiness);
+document.getElementById("refreshTravelBtn").addEventListener("click", () => turn("refreshTravelBtn", loadTravelReadiness));
 
 async function triggerHibernateHandheldForBag() {
   try {
@@ -4028,7 +4109,7 @@ document.getElementById("openRescueBtn").addEventListener("click", () => {
 });
 document.getElementById("refreshRescueBtn").addEventListener("click", () => {
   showRescueFeedback("");
-  loadRescueProcesses();
+  turn("refreshRescueBtn", loadRescueProcesses);
 });
 
 function confirmForceClose(btn, pid, procName, reason = "") {
@@ -4559,7 +4640,7 @@ async function loadMediaGallery() {
   }
 }
 
-document.getElementById("refreshMediaBtn").addEventListener("click", loadMediaGallery);
+document.getElementById("refreshMediaBtn").addEventListener("click", () => turn("refreshMediaBtn", loadMediaGallery));
 
 document.getElementById("moreMediaBtn").addEventListener("click", () => {
   const firstNew = mediaShown;
@@ -4665,7 +4746,7 @@ async function loadBatteryHealth(silent = false) {
   }
 }
 
-document.getElementById("refreshBatteryBtn").addEventListener("click", () => loadBatteryHealth(false));
+document.getElementById("refreshBatteryBtn").addEventListener("click", () => turn("refreshBatteryBtn", () => loadBatteryHealth(false)));
 document.getElementById("applyBagSafeGuardBtn").addEventListener("click", () => previewPreset("bag_safe_wake_guard"));
 
 async function loadStartupApps(silent = false) {
@@ -4702,7 +4783,7 @@ async function loadStartupApps(silent = false) {
   }
 }
 
-document.getElementById("refreshStartupBtn").addEventListener("click", () => loadStartupApps(false));
+document.getElementById("refreshStartupBtn").addEventListener("click", () => turn("refreshStartupBtn", () => loadStartupApps(false)));
 
 document.getElementById("startupAppsBox").addEventListener("change", async (e) => {
   const inp = e.target.closest("input[data-startup-name]");
@@ -5731,7 +5812,7 @@ function forgetSaves() {
   savePick.clear();
   savePartPick.clear();
   document.getElementById("saveIntro").textContent = SAVE_INTRO;
-  document.getElementById("snapshotsBody").innerHTML = '<tr><td colspan="6" class="muted">Reading your backups...</td></tr>';
+  document.getElementById("snapshotsBody").innerHTML = `<tr><td colspan="6">${waiting("Reading your backups...")}</td></tr>`;
   document.getElementById("copyRow").hidden = true;
   updateSaveButtons();
   // After the page has taken in the new handheld.
@@ -5924,7 +6005,7 @@ async function backUpChosenSaves() {
   await loadSnapshots();
 }
 
-document.getElementById("findSavesBtn").addEventListener("click", findMySaves);
+document.getElementById("findSavesBtn").addEventListener("click", () => turn("findSavesBtn", findMySaves));
 document.getElementById("backupSavesBtn").addEventListener("click", async () => {
   if (saveJobId) return;
   if (saveScan) await backUpChosenSaves();
@@ -6045,11 +6126,11 @@ function nextSteps() {
   const steps = [];
   const lookedDaysAgo = saveScan ? (Date.now() / 1000 - saveScan.scanned_at) / 86400 : 0;
   if (getCapState("saves") === "ready" && savesNotRead) {
-    steps.push({ title: "Your saves could not be read", text: "Check that the handheld is awake, then try again.", button: "Try Again", act: readForNextSteps });
+    steps.push({ title: "Your saves could not be read", text: "Check that the handheld is awake, then try again.", button: "Try Again", icon: "refresh-cw", act: readForNextSteps });
   } else if (getCapState("saves") === "ready") {
     if (!saveListAsked || !lastBackups) return null;
     if (!saveScan) {
-      steps.push({ title: "Find out which saves are safe", text: "Some games keep their saves online. Others keep them only on the handheld.", button: "Find My Saves", act: chooseSavesToBackUp });
+      steps.push({ title: "Find out which saves are safe", text: "Some games keep their saves online. Others keep them only on the handheld.", button: "Find My Saves", icon: "save", act: chooseSavesToBackUp });
     } else {
       const open = saveScan.games.filter((g) => !g.settings_only && !lastBackupText(g, lastBackups[g.name]).startsWith("Backed up"));
       const offline = open.filter((g) => !["steam", "xbox"].includes(g.cloud.state));
@@ -6057,18 +6138,18 @@ function nextSteps() {
       if (open.length) steps.push({
         title: open.length === 1 ? "1 game has no up-to-date backup" : `${open.length} games have no up-to-date backup`,
         text: offline.length ? `Not safe online either: ${names}${offline.length > 3 ? ` and ${offline.length - 3} more` : ""}.` : `Steam or Xbox has them online: ${names}${open.length > 3 ? ` and ${open.length - 3} more` : ""}.`,
-        button: "Back Up Saves", act: chooseSavesToBackUp,
+        button: "Back Up Saves", icon: "save", act: chooseSavesToBackUp,
       });
-      else if (lookedDaysAgo >= 3) steps.push({ title: "Look for new saves", text: `The app last looked ${fmtAgo(saveScan.scanned_at)}. Saves that changed since then have no backup yet.`, button: "Check Again", act: () => { switchTab("saves"); findMySaves(); } });
+      else if (lookedDaysAgo >= 3) steps.push({ title: "Look for new saves", text: `The app last looked ${fmtAgo(saveScan.scanned_at)}. Saves that changed since then have no backup yet.`, button: "Check Again", icon: "refresh-cw", act: () => { switchTab("saves"); findMySaves(); } });
     }
     const copies = backupsInfo && backupsInfo.copies;
     if (copies && Object.values(copies.state).some((state) => state !== "yes")) {
-      steps.push({ title: "Keep a copy of your backups on this computer", text: "They are on the handheld itself. If it breaks or gets lost, you would lose them too.", button: "Copy to This Computer", act: () => copyBackups("to_computer"), busy: copyRunning });
+      steps.push({ title: "Keep a copy of your backups on this computer", text: "They are on the handheld itself. If it breaks or gets lost, you would lose them too.", button: "Copy to This Computer", icon: "monitor-down", act: () => copyBackups("to_computer"), busy: copyRunning });
     }
   }
   for (const v of ((stateCache && stateCache.environment) || {}).volumes || []) {
     if (v.total_bytes && v.free_bytes < v.total_bytes * 0.1 && v.free_bytes < 50 * 1024 ** 3) {
-      steps.push({ title: `${v.letter}: is almost full`, text: `${fmtGib(v.free_bytes)} free. Move or pack away games you aren't playing.`, button: "Make Room", act: () => switchTab("storage") });
+      steps.push({ title: `${v.letter}: is almost full`, text: `${fmtGib(v.free_bytes)} free. Move or pack away games you aren't playing.`, button: "Make Room", icon: "hard-drive", act: () => switchTab("storage") });
     }
   }
   return steps;
@@ -6083,8 +6164,8 @@ function renderNextSteps() {
   shownSteps = steps || [];
   const list = document.getElementById("nextStepsList");
   const hadFocus = document.activeElement?.closest?.("#nextStepsList");
-  document.getElementById("nextStepsList").innerHTML = !steps ? '<p class="muted" style="margin:0;">Looking at your saves...</p>'
-    : steps.map((step, i) => `<div class="next-step"><div><strong>${esc(step.title)}</strong><div class="muted">${esc(step.text)}</div></div><button class="btn${i ? "" : " primary"}" type="button" data-next-step="${i}"${step.busy ? " disabled" : ""}>${esc(step.button)}</button></div>`).join("")
+  document.getElementById("nextStepsList").innerHTML = !steps ? waiting("Looking at your saves...", 2)
+    : steps.map((step, i) => `<div class="next-step"><div><strong>${esc(step.title)}</strong><div class="muted">${esc(step.text)}</div></div><button class="btn${i ? "" : " primary"}" type="button" data-next-step="${i}" data-icon="${step.icon}"${step.busy ? ' disabled aria-busy="true"' : ""}>${esc(step.button)}</button></div>`).join("")
       || `<p style="margin:0;">✓ Nothing to do right now.${getCapState("saves") === "ready" && saveScan && saveScan.games.length ? ` Your saves were backed up when the app last looked, ${fmtAgo(saveScan.scanned_at)}.` : ""}</p>`;
   // The list was made anew, so the keyboard would start at the top of the page again.
   if (hadFocus) (list.querySelector("button:not(:disabled)") || document.getElementById("nextStepsTitle")).focus();
@@ -6183,7 +6264,7 @@ async function loadSnapshots(quiet = false) {
   }
 }
 
-document.getElementById("refreshSnapshotsBtn").addEventListener("click", () => loadSnapshots());
+document.getElementById("refreshSnapshotsBtn").addEventListener("click", () => turn("refreshSnapshotsBtn", loadSnapshots));
 
 /* Restoring: nothing is ticked at first, because a restore replaces newer saves. */
 const restoreDlg = document.getElementById("restoreDialog");
@@ -6393,7 +6474,7 @@ async function loadInstalledModsForSelected() {
     body.innerHTML = `<div class="mods-empty"><p class="muted">${stateCache.is_connecting ? "Connecting to the handheld..." : "Wake the handheld and choose Refresh to see its mods."}</p></div>`;
     return;
   }
-  if (!installedMods.length) body.innerHTML = '<div class="mods-empty"><p class="muted">Reading the installed mods...</p></div>';
+  if (!installedMods.length) body.innerHTML = waiting("Reading the installed mods...", 6);
   try {
     const qs = `game_id=${encodeURIComponent(g.id || "")}&install_dir=${encodeURIComponent(g.install_dir || "")}&adapter=${encodeURIComponent(g.adapter || "generic")}`;
     const res = await api(`/api/mods/installed?${qs}`);
@@ -6464,7 +6545,7 @@ document.getElementById("modGamesSidebar").addEventListener("click", (e) => {
   installedMods = [];
   document.getElementById("modFilterInput").value = "";
   document.getElementById("modCountLabel").textContent = "";
-  document.getElementById("installedModsBody").innerHTML = '<div class="muted" role="status">Loading mods...</div>';
+  document.getElementById("installedModsBody").innerHTML = waiting("Loading mods...", 6);
   document.getElementById("catalogQueryInput").value = "";
   renderModsSidebar();
   showModView(activeModView);
@@ -7390,7 +7471,7 @@ let emuPending = [];
 async function loadEmuLibrary() {
   const btn = document.getElementById("emuRefreshBtn");
   btn.disabled = true;
-  if (!emuLibrary) document.getElementById("emuGames").innerHTML = `<div class="mods-empty"><p class="muted">Reading the games on the handheld...</p></div>`;
+  if (!emuLibrary) document.getElementById("emuGames").innerHTML = waiting("Reading the games on the handheld...", 6);
   try {
     emuLibrary = await api("/api/emulation/library");
     if (emuSystem && !emuLibrary.systems.some((s) => s.id === emuSystem && s.count)) emuSystem = "";
@@ -7471,7 +7552,7 @@ document.getElementById("emuSystemList").addEventListener("click", (e) => {
 document.getElementById("emuFilterInput").addEventListener("input", () => { emuShown = EMU_ROWS_AT_ONCE; renderEmuGames(); });
 document.getElementById("emuRefreshBtn").addEventListener("click", () => {
   coversAsked.forEach((key) => { if (key.startsWith("rom:") && !covers.has(key)) coversAsked.delete(key); });
-  loadEmuLibrary();
+  turn("emuRefreshBtn", loadEmuLibrary);
 });
 document.getElementById("emuAddBtn").addEventListener("click", () => document.getElementById("emuFileInput").click());
 document.getElementById("emuGames").addEventListener("click", (e) => {
@@ -8013,8 +8094,11 @@ document.getElementById("syncNowBtn").addEventListener("click", async () => {
   const btn = document.getElementById("syncNowBtn");
   btn.disabled = true;
   try {
-    const res = await api("/api/sync/run", { method: "POST", body: { mirror_saves: false } });
-    await refreshAll(true);
+    const res = await turn("syncNowBtn", async () => {
+      const made = await api("/api/sync/run", { method: "POST", body: { mirror_saves: false } });
+      await refreshAll(true);
+      return made;
+    });
     showResult("Your settings now match on this computer and the handheld.", res.preferences);
   } catch (err) {
     showBanner(err.message, true);
@@ -8363,6 +8447,7 @@ def render_console_html(
         .replace("__EMU_GUIDE__", render_emudeck_steps("mods-guide"))
         .replace("__EMU_TABLE__", render_emulator_table())
         .replace("__PAIR_PAGE__", PAIR_PAGE)
+        .replace("__ICON_CSS__", icon_css())
         .replace("__THEME_CSS__", css(look))
         .replace("__APPEARANCE_JSON__", look_json)  # last, so that nothing in it is taken for a placeholder
     )

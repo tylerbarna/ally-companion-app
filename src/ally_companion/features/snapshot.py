@@ -52,6 +52,35 @@ def _reg_int(hive, subkey, name):
     except (OSError, TypeError, ValueError):
         return None
 
+# Windows' own names for these numbers. Get-PhysicalDisk would say them itself, but loading it takes a whole second.
+_DISK_KINDS = {3: "HDD", 4: "SSD", 5: "SCM"}
+_DISK_HEALTH = {0: "Healthy", 1: "Warning", 2: "Unhealthy"}
+
+def ask_for_disk_health():
+    ps_disk = (
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+        "$ProgressPreference = 'SilentlyContinue'; "
+        "Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_PhysicalDisk -ErrorAction SilentlyContinue "
+        "| Select-Object FriendlyName, MediaType, HealthStatus | ConvertTo-Json -Compress"
+    )
+    raw = subprocess.check_output(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_disk],
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=6,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    found = json.loads(raw) if raw and raw.strip() else []
+    return [
+        {
+            "name": str(d.get("FriendlyName") or "Disk").strip(),
+            "media_type": _DISK_KINDS.get(d.get("MediaType"), "Unspecified"),
+            "health_status": _DISK_HEALTH.get(d.get("HealthStatus"), "Unknown"),
+        }
+        for d in (found if isinstance(found, list) else [found])
+    ]
+
 def probe_hardware_and_diagnostics():
     mfg = _reg_str(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS", "SystemManufacturer") if winreg else ""
     model = _reg_str(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS", "SystemProductName") if winreg else ""
@@ -255,35 +284,6 @@ def probe_hardware_and_diagnostics():
         except OSError:
             pass
 
-    disk_health = []
-    try:
-        ps_disk = (
-            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
-            "$ProgressPreference = 'SilentlyContinue'; "
-            "Get-PhysicalDisk -ErrorAction SilentlyContinue "
-            "| Select-Object FriendlyName, MediaType, HealthStatus | ConvertTo-Json -Compress"
-        )
-        draw = subprocess.check_output(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_disk],
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=6,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        if draw and draw.strip():
-            dobj = json.loads(draw)
-            if isinstance(dobj, dict):
-                dobj = [dobj]
-            for d in dobj:
-                disk_health.append({
-                    "name": str(d.get("FriendlyName") or "Disk").strip(),
-                    "media_type": str(d.get("MediaType") or "").strip(),
-                    "health_status": str(d.get("HealthStatus") or "Unknown").strip(),
-                })
-    except Exception:
-        pass
-
     schemes = []
     all_hibernate = False
     all_rtcwake_off = False
@@ -380,7 +380,6 @@ def probe_hardware_and_diagnostics():
             "gpu_driver_provider": gpu_provider,
             **({"wifi_adapter": wifi_desc} if wifi_desc else {}),
             "smart_app_control": smart_app_control,
-            "disk_health": disk_health,
         },
         "presets_current": {
             "is_admin": is_admin,
@@ -395,11 +394,16 @@ def probe_hardware_and_diagnostics():
 
 # The hardware checks mostly wait on Windows tools, so the game folders are read at the same time.
 from concurrent.futures import ThreadPoolExecutor
-with ThreadPoolExecutor(max_workers=2) as _pool:
+with ThreadPoolExecutor(max_workers=3) as _pool:
+    _disk_job = _pool.submit(ask_for_disk_health)
     _diag_job = _pool.submit(probe_hardware_and_diagnostics)
     _games_job = _pool.submit(lambda: scan_installed_games(libs, xbox_roots, vols))
     _diag = _diag_job.result()
     _games = _games_job.result()
+    try:
+        _diag["system"]["disk_health"] = _disk_job.result()
+    except Exception:
+        _diag["system"]["disk_health"] = []
 print(json.dumps({
     "hardware": _diag["hardware"],
     "environment": {

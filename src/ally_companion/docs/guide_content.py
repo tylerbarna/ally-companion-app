@@ -411,7 +411,7 @@ Handhelds with Windows 11:
 - **Power settings and startup apps:** they change only when you choose it. The app remembers what they were, so you can put them back.
 - **Pairing turns on remote access.** The handheld then accepts connections from your computer through SSH, which is part of Windows. It works only on networks that Windows calls private, and only with the key that pairing made. Anyone who gets that key can control the handheld, so pair only a computer you trust. [How to turn it off again](docs/TROUBLESHOOTING.md#remove-remote-access-from-the-handheld).
 
-[Safety & Security](docs/SAFETY_AND_SECURITY.md) has the technical details.
+[Safety & Security](docs/SAFETY_AND_SECURITY.md) has the technical details. There is no account and no tracking: the [privacy policy](docs/PRIVACY.md) lists everything the app contacts.
 
 ## Only for games you have legally
 
@@ -424,6 +424,10 @@ The app contains no games and no system files, and it doesn't help you find any.
 - [Play games from your PC](docs/PC_STREAMING.md), [from an Xbox or the cloud](docs/XBOX_REMOTE_PLAY.md), or [from a PlayStation](docs/PLAYSTATION_REMOTE_PLAY.md)
 - [Report a problem or suggest something](https://github.com/tylerbarna/ally-companion-app/issues/new/choose), or [report a security problem privately](SECURITY.md)
 - [What is new](CHANGELOG.md)
+
+## Code signing policy
+
+The downloads are not signed yet. The [code signing policy](docs/CODE_SIGNING.md) says who may change and approve releases, how they are built, and how you can check a download today.
 
 ## For developers
 

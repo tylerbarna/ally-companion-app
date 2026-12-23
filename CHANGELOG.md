@@ -2,6 +2,17 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.1.2
+
+The app feels quicker, and shows that it is working.
+
+- **No more white flash on a Mac:** the window opens in the colors of your theme. On Windows, the first page does, but the browser window around it can still be white for a moment.
+- **The Overview is read about twice as fast,** because the app asks the handheld several things at the same time.
+- **Icons** on the pages and buttons. The one on **Refresh** turns while the app is reading, and shows a check mark or a warning when it is done.
+- **Short transitions,** and grey lines where an answer is still on its way. If you turned motion off on your computer, they stay still.
+- **Windows installer:** it now says before installing what the app changes and what it sends, and lets you turn off the daily look for a new version.
+- **A privacy policy and a code signing policy** that you can read before you download anything.
+
 ## 1.1.1
 
 - **Reporting a problem:** the app puts together the details that help to find the cause, without names, addresses or keys. Nothing is sent. See Guides & Help.
