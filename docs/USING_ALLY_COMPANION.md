@@ -61,6 +61,7 @@ See how long you play each game, on which days and at which times. It is off unt
 - The play time is kept on the handheld. Each computer that manages it keeps a copy, so you can look at the charts while the handheld is asleep. You can turn Playtime on or off from any of them.
 - If two games run at the same time, that time counts for each of them, but only once in the total.
 - A new game counts once you have opened Ally Companion after installing it. Retro games in emulators are not counted.
+- **Import From Playnite** adds sessions that Playnite's GameActivity add-on noted, from its CSV export or its JSON files. You see what is new before anything is added. **Undo** takes one import out again. Imports are kept on the computer you made them on.
 - **Turn Off** removes the helper. The play time stays unless you delete it too.
 
 ### Mods

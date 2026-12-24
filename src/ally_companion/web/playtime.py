@@ -209,7 +209,7 @@ class Playtime:
             return {
                 "ok": True, "known": True, "reachable": True, "problem": "", "working": self.working(), "job_id": self.job_id,
                 "on": made_up["on"], "running": made_up["on"], "outdated": False, "playing": [], "fetched_at": time.time(), "note": "",
-                **self._numbers(made_up["sessions"], made_up["tracked"], wanted),
+                **self._numbers(self.state.playnite.sessions(self.state.config, made_up["sessions"]), made_up["tracked"], wanted),
             }
         cfg, transport = self._handheld()
         if "fresh" in query and (cfg.host or cfg.resolved_mode() == "local_handheld") and not self.working():
@@ -226,7 +226,7 @@ class Playtime:
             "on": bool(tracker.get("on")), "running": reachable and bool(tracker.get("running")),
             "outdated": bool(tracker.get("outdated")), "playing": tracker.get("playing") or [] if reachable else [],
             "fetched_at": copy["fetched_at"], "note": " ".join(n for n in notes if n),
-            **self._numbers(copy["sessions"], copy["tracked"], wanted),
+            **self._numbers(self.state.playnite.sessions(cfg, copy["sessions"]), copy["tracked"], wanted),
         }
 
     @staticmethod
@@ -240,6 +240,9 @@ class Playtime:
             "games": sorted(games.values(), key=lambda g: (g["game"].lower(), g["key"])),
             "stores": sorted({s["store"] for s in sessions}),
             "stats": stats,
+            "imported": stats is not None and any(
+                s["source"] == "playnite" and s["end"] > stats["range"]["from"] and s["start"] < stats["range"]["to"] for s in sessions
+            ),
         }
 
     # Preview Mode: nothing leaves this program

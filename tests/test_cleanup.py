@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -242,6 +243,15 @@ class SaveStateTests(unittest.TestCase):
             self.assertEqual((row["last_played"], row["last_played_from"], row["save_state"], row["play_seconds"]), (None, "", "unknown", 60), tracked)
         row = _one(**known, tracked=[[end - DAY, NOW - 300]])
         self.assertEqual((row["last_played"], row["last_played_from"], row["save_state"]), (end, "tracker", "backed_up"))
+
+    def test_an_imported_day_is_the_last_one_only_if_counted_since(self) -> None:
+        day = datetime.fromtimestamp(NOW - 200 * DAY, timezone.utc).astimezone().replace(tzinfo=None).isoformat()  # local time
+        known = {"game": _game(store="epic", game_id="Min"), "backups": _backup(NOW - 150 * DAY),
+                 "totals": [{"game": "Hades", "store": "epic", "store_id": "Min", "seconds": 60, "last_activity": day}]}
+        row = _one(**known, tracked=[[NOW - 30 * DAY, NOW]])
+        self.assertEqual((row["last_played"], row["save_state"], row["play_seconds"]), (None, "unknown", 60))
+        row = _one(**known, tracked=[[NOW - 300 * DAY, NOW]])
+        self.assertEqual((row["last_played"], row["last_played_from"], row["save_state"]), (NOW - 200 * DAY, "playnite", "backed_up"))
 
     def test_a_game_played_later_than_steam_knows_may_have_been_played_since(self) -> None:
         steam = _steam({"1145360": [str(NOW - 200 * DAY), "60"]})

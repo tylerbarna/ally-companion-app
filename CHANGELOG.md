@@ -2,6 +2,15 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.3.1
+
+- **Import from Playnite:** if you used Playnite, you can add the sessions of its GameActivity add-on to **Playtime**. You choose the exported files, see what they hold, and answer what is not clear. Nothing is counted twice, and **Undo** takes a whole import out again.
+- A list of your whole library from Playnite brings the total time of each game to **Installed Games**.
+
+- **For Armoury Crate SE:** on the handheld, the Start menu entry of Ally Companion now has its own program file and icon. Armoury Crate lists only entries of that kind. Use **Update on Handheld** and open Ally Companion there once. Then look for it where you add a game or program in Armoury Crate.
+
+What you import stays on this computer.
+
 ## 1.3.0
 
 See how long you play, and find the games you no longer need.

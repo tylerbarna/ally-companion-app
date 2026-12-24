@@ -156,13 +156,21 @@ def _steam_facts(steam: dict[str, Any], app_id: str, now: float) -> dict[str, An
     }
 
 
-def _tracked(games: list[dict[str, Any]], sessions: Iterable[dict[str, Any]], now: float) -> list[dict[str, Any]]:
+def _local_day(text: Any) -> float | None:
+    """Playnite writes the last day in the time of the PC it ran on, without saying which."""
+    try:
+        return datetime.fromisoformat(str(text)).timestamp()
+    except (OSError, OverflowError, ValueError):
+        return None
+
+
+def _tracked(games: list[dict[str, Any]], sessions: Iterable[dict[str, Any]], now: float, *, add_up: bool = True) -> list[dict[str, Any]]:
     """Add up the recorded sessions of each game. A session that could belong to two games counts for neither."""
     by_id = {(_store(g.get("store")), str(g.get("id"))): i for i, g in enumerate(games)}
     by_name: dict[str, list[int]] = {}
     for i, game in enumerate(games):
         by_name.setdefault(clean_name(str(game.get("name") or "")), []).append(i)
-    out: list[dict[str, Any]] = [{"last_played": None, "play_seconds": None} for _ in games]
+    out: list[dict[str, Any]] = [{"last_played": None, "play_seconds": None, "last_from": "", "seconds_from": ""} for _ in games]
     for session in sessions:
         seconds = _duration(session.get("seconds"))
         store = _store(session["store"]) if session.get("store") else ""
@@ -178,17 +186,20 @@ def _tracked(games: list[dict[str, Any]], sessions: Iterable[dict[str, Any]], no
         if at is None or not seconds:
             continue
         facts = out[at]
-        facts["play_seconds"] = (facts["play_seconds"] or 0) + seconds
+        before = facts["play_seconds"] or 0
+        facts["play_seconds"] = before + seconds if add_up else max(before, seconds)
+        source = "playnite" if session.get("source") == "playnite" else "tracker"
+        facts["seconds_from"] = source if facts["seconds_from"] in ("", source) else "both"
         end = _moment(session.get("end"), now) or _moment(session.get("start"), now)
-        facts["last_played"] = max((d for d in (facts["last_played"], end) if d), default=None)
+        if end and end > (facts["last_played"] or 0):
+            facts["last_played"], facts["last_from"] = end, source
     return out
 
 
-def _best(steam: int | None, tracked: int | None) -> tuple[int | None, str]:
-    """The larger of the two and where it is from. Both may have counted the same evening, so they are never added."""
-    if steam is None and tracked is None:
-        return None, ""
-    return (tracked, "tracker") if steam is None or (tracked or 0) > steam else (steam, "steam")
+def _best(steam: int | None, tracked: int | None, imported: int | None) -> tuple[int | None, str]:
+    """The largest of them and where it is from. All may have counted the same evening, so they are never added."""
+    known = {"steam": steam, "tracker": tracked, "playnite": imported}
+    return max(((value, name) for name, value in known.items() if value is not None), key=lambda v: v[0], default=(None, ""))
 
 
 def _name_index(known: dict[str, Any]) -> Callable[[str], Any]:
@@ -268,6 +279,7 @@ def game_facts(
     scan: dict[str, Any] | None = None,
     backups: dict[str, Any] | None = None,
     sessions: Iterable[dict[str, Any]] = (),
+    totals: Iterable[dict[str, Any]] = (),
     tracked: Iterable[Iterable[float]] = (),
     now: float | None = None,
 ) -> dict[str, Any]:
@@ -275,6 +287,7 @@ def game_facts(
 
     ``games`` are those of the overview, ``steam`` comes from ``read_steam_times``, ``scan`` from the Saves page
     (``load_scan``), ``backups`` is ``last_backups`` from ``list_save_snapshots``, or None if they could not be read.
+    ``totals`` are those of an import: ``seconds`` a game was played in all, and ``last_activity``.
     ``tracked`` are the times in which Playtime was counting. Without them, the end of a session does not say when the game
     was last played, because it may have been played later without being counted.
     """
@@ -284,11 +297,14 @@ def game_facts(
     find_backup = _name_index(backups or {})
     scanned_at = int((scan or {}).get("scanned_at") or 0)
     rows, tracked = {}, [list(period) for period in tracked]
-    for game, counted in zip(installed, _tracked(installed, sessions, now), strict=True):
+    imported = _tracked(installed, ({**t, "end": _local_day(t.get("last_activity"))} for t in totals), now, add_up=False)
+    for game, counted, total in zip(installed, _tracked(installed, sessions, now), imported, strict=True):
         name, store_id = str(game.get("name") or ""), str(game.get("id") or "")
         facts = _steam_facts(steam, store_id, now) if _store(game.get("store")) == "steam" else {}
-        seconds, seconds_from = _best(facts.get("play_seconds"), counted["play_seconds"])
-        last, last_from = _best(facts.get("last_played"), counted["last_played"])
+        seconds, seconds_from = _best(facts.get("play_seconds"), counted["play_seconds"], total["play_seconds"])
+        last, last_from = _best(facts.get("last_played"), counted["last_played"], total["last_played"])
+        seconds_from = counted["seconds_from"] if seconds_from == "tracker" else seconds_from
+        last_from = counted["last_from"] if last_from == "tracker" else last_from
         # Steam knows the day of its own games. If one was played much later than Steam knows, nobody knows the last day.
         steam_day = facts.get("last_played")
         sure = _watched_since(last, tracked, now) or bool(steam_day and last and last - steam_day < 86400)

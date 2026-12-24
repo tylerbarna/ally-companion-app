@@ -36,7 +36,7 @@ If you turned on **Playtime**, turn it off first, on its page. Otherwise its sma
 
 - **Windows:** remove it under **Settings > Apps > Installed apps**. If you used the version without an installer, delete its folder instead. Then delete `.ally-companion` in your user folder.
 - **Mac:** delete **Ally Companion** from your Applications folder. If it isn't there, look in the Applications folder inside your home folder. Then delete `.ally-companion` and `.local/share/ally-companion` there. Press Command + Shift + . in Finder to see these folders.
-- **Handheld:** remove remote access first, as above. Then delete `%LOCALAPPDATA%\AllyCompanion` and the shortcut.
+- **Handheld:** remove remote access first, as above. Then delete `%LOCALAPPDATA%\AllyCompanion` and the shortcuts on the desktop and in the Start menu.
 
 Backups on the handheld stay in its `AllyCompanion` folder until you delete them.
 
@@ -80,6 +80,7 @@ It could not get the parts for its own window. Close it, check your internet con
 - **Python, on Windows:** you only need it if you run the app from the source code. Press **Y** when the black window offers to install it. If that doesn't work, get it from [python.org](https://www.python.org/downloads/) and tick **Add python.exe to PATH** on the first screen.
 - **Python, on a Mac:** install it from [python.org](https://www.python.org/downloads/), then open Ally Companion again. The version that comes with macOS is too old.
 - **Python, on the handheld:** run the pairing file again. It installs Python if it's missing.
+- **The Start menu entry on the handheld does nothing:** open Ally Companion from the icon on the desktop once. That repairs the entry.
 
 ### "Steam is currently running"
 

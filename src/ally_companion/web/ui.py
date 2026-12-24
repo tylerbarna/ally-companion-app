@@ -77,6 +77,8 @@ __ICON_CSS__
   #gamesBody input[type="checkbox"] { flex: none; }
   @media (max-width: 640px) { #gameFilters > .inline-select { flex: 1 1 140px; min-inline-size: 0; } #gameFilters > input { flex: 1 1 100%; max-inline-size: none !important; } }
   #gamesHead th { padding-block: 4px; }
+  #playniteBody fieldset { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-small); }
+  #playniteBody legend { padding-inline: 6px; font-weight: 700; }
   .sort-btn { background: none; border: 0; padding: 6px 0; margin: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
   .sort-btn:hover { color: var(--accent); }
   .sort-btn::after { content: "\2195"; opacity: 0.4; margin-inline-start: 5px; }
@@ -1406,7 +1408,7 @@ __ICON_CSS__
             <li>You can turn it off from any of these computers, and delete what was noted.</li>
           </ul>
         </div>
-        <div class="row"><button class="btn primary" id="playOnBtn" type="button" hidden>Turn On Playtime</button><button class="btn" id="playOffBtn" type="button" hidden>Turn Off</button><button class="btn danger" id="playDeleteBtn" type="button" hidden>Delete Play Time</button></div>
+        <div class="row"><button class="btn primary" id="playOnBtn" type="button" hidden>Turn On Playtime</button><button class="btn" id="playOffBtn" type="button" hidden>Turn Off</button><button class="btn danger" id="playDeleteBtn" type="button" hidden>Delete Play Time</button><button class="btn" id="playniteBtn" type="button">Import From Playnite</button></div>
       </article>
 
       <div id="playStats" class="panel-inner" hidden>
@@ -2219,6 +2221,20 @@ __ICON_CSS__
 </dialog>
 
 <!-- DIALOG: ADD CUSTOM MODDABLE GAME FOLDER -->
+<dialog id="playniteDialog" aria-labelledby="playniteTitle">
+  <div class="stack">
+    <h1 id="playniteTitle" style="margin:0; font-size:1.25rem;">Import from Playnite</h1>
+    <div class="muted">If you used Playnite, you can bring your play time along. In Playnite, export your sessions with the GameActivity add-on, or copy the files from its data folder. Then choose the CSV or JSON files here. Playnite itself is not opened or changed. What you import stays on this computer.</div>
+    <div id="playniteBody" class="stack" role="status"></div>
+    <div id="playniteImports" class="stack"></div>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn" id="playniteCloseBtn" type="button">Close</button>
+      <button class="btn" id="playniteFilesBtn" type="button">Choose Files</button>
+      <button class="btn primary" id="playniteAddBtn" type="button" hidden>Import</button>
+    </div>
+    <input id="playniteInput" type="file" multiple accept=".csv,.json,.txt" hidden>
+  </div>
+</dialog>
 <dialog id="customGameDialog" aria-labelledby="customGameTitle">
   <div class="stack">
     <h1 id="customGameTitle" style="margin:0; font-size:1.2rem;">Add a Game Folder</h1>
@@ -3550,7 +3566,7 @@ function renderGamesTable() {
   if (note.textContent !== notes) note.textContent = notes;
   note.hidden = !notes;
   const unknown = gameFacts || !(stateCache.connection && stateCache.connection.ok) ? '<span class="muted">Unknown</span>' : '<span class="muted">Reading...</span>';
-  const from = (source) => source === "steam" ? "Noted by Steam" : "Counted by Playtime";
+  const from = (source) => ({ steam: "Noted by Steam", playnite: "Imported from Playnite", both: "Counted by Playtime and imported from Playnite" })[source] || "Counted by Playtime";
 
   document.getElementById("gamesBody").innerHTML = filtered.map((g) => {
     const sz = g.size_bytes ? fmtGib(g.size_bytes) : '<span class="muted">Unknown</span>';
@@ -6781,6 +6797,141 @@ async function changeMods(path, opts) {
 document.getElementById("noBackupCancelBtn").addEventListener("click", () => noBackupDlg.close(""));
 document.getElementById("noBackupGoBtn").addEventListener("click", () => noBackupDlg.close("go"));
 
+/* --- Import from Playnite: files, then questions and a preview, then one click --- */
+let playniteFound = null;
+let playniteName = "";
+let playniteAnswers = {};
+let playniteChoices = {};
+const playniteDlg = document.getElementById("playniteDialog");
+const PLAYNITE_FIELDS = [["name", "Name of the game"], ["session", "Day and time it was played"], ["time", "How long"]];
+const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString()} ${n === 1 ? one : many}`;
+
+function showPlayniteImports(imports) {
+  document.getElementById("playniteImports").innerHTML = imports.length ? `<h2 style="margin:0; font-size:1rem;">Imported before</h2>` + imports.map((i) =>
+    `<div class="row-between"><span>${fmtDay(i.at)}: ${plural(i.sessions, "session")} of ${plural(i.games, "game")}, ${fmtPlay(i.seconds)}</span>
+     <button class="btn compact" type="button" data-playnite-undo="${esc(i.id)}">Undo</button></div>`).join("") : "";
+}
+
+function playniteQuestionHtml(q, n) {
+  if (q.kind === "columns") {
+    const options = (chosen) => `<option value="">Not in this file</option>` + q.columns.map((c, at) => `<option value="${at}"${chosen === at ? " selected" : ""}>${esc(c || `Column ${at + 1}`)}</option>`).join("");
+    return `<fieldset class="stack" data-playnite-question="${n}"><legend>${esc(q.file)}</legend><div>${esc(q.text)}</div>
+      ${PLAYNITE_FIELDS.map(([field, label]) => `<label class="field">${label} <select data-field="${field}">${options(q.guess[field])}</select></label>`).join("")}
+      ${q.sample.length ? `<div class="muted">The first line says: ${esc(q.sample[0].join(" | "))}</div>` : ""}</fieldset>`;
+  }
+  const choice = { here: "The same time zone as this computer", utc: "UTC", day_first: "The day", month_first: "The month" };
+  return `<fieldset class="stack" data-playnite-question="${n}"><legend>${esc(q.kind === "time_zone" ? "Time zone" : q.file)}</legend><div>${esc(q.text)}</div>
+    <div class="muted">For example: ${esc(q.example)}</div>
+    <select aria-label="${esc(q.text)}"><option value="">Choose</option>${q.options.map((o) => `<option value="${o}">${choice[o]}</option>`).join("")}</select></fieldset>`;
+}
+
+function renderPlaynite() {
+  const body = document.getElementById("playniteBody");
+  const add = document.getElementById("playniteAddBtn");
+  const found = playniteFound;
+  document.getElementById("playniteFilesBtn").textContent = found ? "Choose Other Files" : "Choose Files";
+  add.hidden = !found;
+  if (!found) { body.innerHTML = ""; return; }
+  const s = found.summary;
+  const asks = found.questions.length;
+  const unsure = found.games.filter((g) => g.match === "unsure" && (g.sessions || g.total_seconds));
+  const totals = found.games.filter((g) => !g.sessions && g.total_seconds).length;
+  const renamed = found.games.filter((g) => g.installed && g.installed.name !== g.name && (g.sessions || g.total_seconds));
+  add.textContent = asks ? "Continue" : "Import";
+  add.disabled = !asks && !s.sessions && !totals;
+  body.innerHTML = [
+    ...found.problems.map((p) => `<div class="banner error"><span>${esc(p.file)}: ${esc(p.text)}</span></div>`),
+    ...found.questions.map(playniteQuestionHtml),
+    asks ? "" : s.sessions ? `<div><strong>${plural(s.sessions, "new session")} of ${plural(found.games.filter((g) => g.sessions).length, "game")}</strong>, ${s.hours.toLocaleString()} hours, from ${esc(fmtDay(Date.parse(`${s.first_day}T12:00`) / 1000))} to ${esc(fmtDay(Date.parse(`${s.last_day}T12:00`) / 1000))}.</div>` : `<div><strong>No new sessions were found.</strong></div>`,
+    !asks && totals ? `<div class="muted">For ${plural(totals, "game")} there is only a total, not when it was played. It shows in Installed Games, but not in the charts.</div>` : "",
+    asks || !unsure.length ? "" : `<div>Which games are these?</div>` + unsure.map((g) => `<label class="field">${esc(g.name)} <select data-playnite-game="${esc(g.key)}"><option value="">Choose</option>
+      ${g.candidates.map((c) => `<option value="${esc(c.key)}"${playniteChoices[g.key] === c.key ? " selected" : ""}>${esc(c.name)} (${esc(STORE_NAMES[c.store] || c.store)})</option>`).join("")}
+      <option value="own"${playniteChoices[g.key] === "own" ? " selected" : ""}>Another game, not installed here</option><option value="skip"${playniteChoices[g.key] === "skip" ? " selected" : ""}>Leave it out</option></select></label>`).join(""),
+    asks || !renamed.length ? "" : `<details><summary>${plural(renamed.length, "game")} with another name on the handheld</summary><ul class="clean">${renamed.map((g) => `<li>${esc(g.name)} is added to <strong>${esc(g.installed.name)}</strong></li>`).join("")}</ul></details>`,
+    found.left_out.length ? `<details><summary>${plural(s.left_out, "session")} left out</summary><ul class="clean">${found.left_out.map((l) => `<li>${l.count.toLocaleString()}: ${esc(l.text)} <span class="muted">${esc(l.examples.slice(0, 3).map((e) => [e.game, e.when].filter(Boolean).join(", ")).filter(Boolean).join("; "))}</span></li>`).join("")}</ul></details>` : "",
+  ].join("");
+}
+
+async function withPlaynite(work) {
+  const buttons = ["playniteFilesBtn", "playniteAddBtn"].map((id) => document.getElementById(id));
+  buttons.forEach((b) => { b.disabled = true; });
+  showBanner("");
+  try { await work(); } catch (err) { showBanner(err.message, true); } finally {
+    buttons.forEach((b) => { b.disabled = false; });
+    if (playniteFound) document.getElementById("playniteAddBtn").disabled = !playniteFound.questions.length && !playniteFound.summary.sessions && !playniteFound.games.some((g) => g.total_seconds);
+  }
+}
+
+async function startPlaynite() {
+  const started = await api("/api/playnite/start", { method: "POST", body: {} });
+  playniteName = started.name;
+  return started;
+}
+
+async function lookAtPlaynite() {
+  document.getElementById("playniteBody").innerHTML = `<div class="row"><span class="spinner" aria-hidden="true"></span><span>Reading the files...</span></div>`;
+  try { playniteFound = await api("/api/playnite/look", { method: "POST", body: { name: playniteName, answers: playniteAnswers } }); } catch (err) { playniteFound = null; throw err; } finally { renderPlaynite(); }
+}
+
+document.getElementById("playniteBtn").addEventListener("click", () => withPlaynite(async () => {
+  showPlayniteImports((await startPlaynite()).imports);
+  playniteFound = null;
+  renderPlaynite();
+  playniteDlg.showModal();
+}));
+document.getElementById("playniteCloseBtn").addEventListener("click", () => playniteDlg.close());
+playniteDlg.addEventListener("close", () => { playniteFound = null; api("/api/playnite/leave", { method: "POST", body: { name: playniteName } }).catch(() => {}); });
+document.getElementById("playniteFilesBtn").addEventListener("click", () => document.getElementById("playniteInput").click());
+document.getElementById("playniteInput").addEventListener("change", (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (files.length) withPlaynite(async () => {
+    playniteAnswers = {};
+    playniteChoices = {};
+    await startPlaynite();
+    for (const [n, file] of files.entries()) {
+      document.getElementById("playniteBody").textContent = `Reading file ${n + 1} of ${files.length}...`;
+      await api("/api/playnite/file", { method: "POST", headers: { "X-Import-Name": playniteName, "X-File-Name": encodeURIComponent(file.name), "Content-Type": "application/octet-stream" }, body: file });
+    }
+    await lookAtPlaynite();
+  });
+});
+document.getElementById("playniteBody").addEventListener("change", (e) => {
+  if (e.target.dataset.playniteGame) playniteChoices[e.target.dataset.playniteGame] = e.target.value;
+});
+document.getElementById("playniteAddBtn").addEventListener("click", () => withPlaynite(async () => {
+  if (!playniteFound) return;
+  if (playniteFound.questions.length) {
+    for (const [n, q] of playniteFound.questions.entries()) {
+      const box = document.querySelector(`[data-playnite-question="${n}"]`);
+      const where = q.kind === "time_zone" ? q.where : q.file;
+      const value = q.kind === "columns"
+        ? Object.fromEntries([...box.querySelectorAll("select")].map((s) => [s.dataset.field, s.value === "" ? null : Number(s.value)]))
+        : box.querySelector("select").value;
+      if (!value) { box.querySelector("select").focus(); throw new Error("Answer each question first."); }
+      playniteAnswers[q.kind] = { ...playniteAnswers[q.kind], [where]: value };
+    }
+    await lookAtPlaynite();
+    return;
+  }
+  const out = await api("/api/playnite/add", { method: "POST", body: { name: playniteName, choices: Object.fromEntries(Object.entries(playniteChoices).filter(([, v]) => v)) } });
+  playniteFound = null;
+  renderPlaynite();
+  document.getElementById("playniteBody").innerHTML = `<div class="banner ok"><span>${out.added ? `${plural(out.added, "session")} added.` : "The totals were added."}</span></div>`;
+  showPlayniteImports(out.imports);
+  await loadPlaytime("");
+  gameFactsAt = 0;
+}));
+document.getElementById("playniteImports").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-playnite-undo]");
+  if (btn) withPlaynite(async () => {
+    showPlayniteImports((await api("/api/playnite/undo", { method: "POST", body: { id: btn.dataset.playniteUndo } })).imports);
+    document.getElementById("playniteBody").innerHTML = `<div class="banner ok"><span>The import was undone.</span></div>`;
+    await loadPlaytime("");
+    gameFactsAt = 0;
+  });
+});
+
 /* --- Playtime. The handheld counts, the app adds up, and this part only draws. --- */
 let play = null;
 let playAsked = 0;
@@ -6926,6 +7077,7 @@ function drawPlaytime(s) {
   document.getElementById("playStore").hidden = play.stores.length < 2;
   const notes = [];
   const c = s.coverage;
+  if (play.imported) notes.push("Some of this was imported from Playnite.");
   if (c && c.share < 0.98) {
     notes.push(c.since && c.since > s.range.from && c.since < s.range.until ? `Counting began on ${fmtDay(c.since)}.` : c.seconds ? `Play time was counted during ${Math.max(1, Math.floor(c.share * 100))}% of this time.` : "Play time was not counted during this time.");
   }
@@ -7229,7 +7381,7 @@ document.getElementById("playOffBtn").addEventListener("click", () => openConfir
 ));
 document.getElementById("playDeleteBtn").addEventListener("click", () => openConfirm(
   "Delete the play time?", "Delete",
-  "Everything counted so far is deleted on the handheld and on this computer. This can't be undone. Other computers that manage this handheld keep their copy until you delete it there too.",
+  "Everything counted so far is deleted on the handheld and on this computer. This can't be undone. Other computers that manage this handheld keep their copy until you delete it there too. What you imported from Playnite stays until you undo it under Import from Playnite.",
   () => switchPlaytime(false, true),
 ));
 

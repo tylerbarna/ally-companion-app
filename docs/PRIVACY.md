@@ -38,7 +38,7 @@ The [install guide](https://ally-companion.readthedocs.io) is a website that Rea
 
 ## What stays on your devices
 
-If you turn on **Playtime**, the handheld notes the names of the games you play and when you played them. It is off until you turn it on. The list stays on the handheld, with a copy on each computer that manages it. You can delete it on the **Playtime** page: on the handheld and on that computer. Other computers keep their copy until you delete it there too.
+If you turn on **Playtime**, the handheld notes the names of the games you play and when you played them. It is off until you turn it on. The list stays on the handheld, with a copy on each computer that manages it. You can delete it on the **Playtime** page: on the handheld and on that computer. Other computers keep their copy until you delete it there too. If you import play time from Playnite, the app reads only the files you choose. What you add stays on that computer until you choose **Undo** under **Import from Playnite**. Deleting the play time does not remove it.
 
 Settings, keys for pairing, backups and lists of games are kept on your own computer and handheld. To delete them, [remove the app](TROUBLESHOOTING.md#remove-ally-companion) and then the folder `.ally-companion` in your user folder. Backups are in the folder you chose for them.
 

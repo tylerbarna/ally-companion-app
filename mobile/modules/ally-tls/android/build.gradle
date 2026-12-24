@@ -1,7 +1,7 @@
 apply plugin: 'com.android.library'
 
 group = 'expo.modules.allytls'
-version = '1.3.0'
+version = '1.3.1'
 
 def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
 apply from: expoModulesCorePlugin
@@ -13,7 +13,7 @@ android {
   namespace "expo.modules.allytls"
   defaultConfig {
     versionCode 1
-    versionName "1.3.0"
+    versionName "1.3.1"
   }
 }
 

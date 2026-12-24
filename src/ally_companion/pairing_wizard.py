@@ -1605,6 +1605,7 @@ if (Test-Path -LiteralPath $LauncherRel) {{
         New-Item -ItemType Directory -Path $Dir -Force | Out-Null
         $Shortcut = $Shell.CreateShortcut((Join-Path $Dir 'Ally Companion.lnk'))
         $Shortcut.TargetPath = $LauncherRel
+        $Shortcut.Arguments = ''  # what a shortcut that was there before had
         $Shortcut.WorkingDirectory = $InstallDir
         $Shortcut.WindowStyle = 7
         $Shortcut.Description = 'Launch Ally Companion local web console'

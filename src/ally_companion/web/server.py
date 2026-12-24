@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
-from .. import __version__, updates
+from .. import __version__, own_program, updates
 from ..config import (
     CompanionConfig,
     config_dir,
@@ -88,6 +88,7 @@ from ..features.mods.nexus_links import download_link, remove_link, waiting_link
 from ..features.mods.search import search_mods, update_check_message
 from ..features.mods.sources import curated_loaders, fetch_nexus_mod_info, search_smapi_mods
 from ..features.mods.thunderstore import check_can_add, download_package, mods_to_add
+from ..features.playnite_import import MAX_FILE_BYTES
 from ..features.playtime_store import read_playtime
 from ..features.presets import PRESET_DEFINITIONS, apply_preset
 from ..features.rescue import (
@@ -209,6 +210,7 @@ from .demo_data import (
     new_demo_roms,
 )
 from .native_window import end_program_soon, launch_native_or_app_window, show_running_app
+from .playnite import PlayniteImport
 from .playtime import Playtime
 from .ui import render_console_html
 
@@ -537,6 +539,7 @@ class ConsoleState:
         self.job_manager = JobManager(lock_manager=self.lock_manager)
         self.auto_backups = AutoBackups(self)
         self.playtime = Playtime(self)
+        self.playnite = PlayniteImport(self)
         if self.demo_mode:
             self.set_preview(True)
 
@@ -1640,7 +1643,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             except (OSError, RuntimeError, ValueError) as exc:
                 problems.append(str(exc))
         counted = played.result() if played.exception() is None else read_playtime(None, cfg=cfg)
-        out = game_facts(games, scan=load_scan(cfg)["scan"], sessions=counted["sessions"], tracked=counted["tracked"], **found)
+        out = game_facts(games, scan=load_scan(cfg)["scan"], totals=self.state.playnite.totals(cfg), tracked=counted["tracked"],
+                         sessions=self.state.playnite.sessions(cfg, counted["sessions"]), **found)
         return {"ok": True, **out, "notes": [*problems, *out["notes"]]}
 
     def _handle_sse_events(self, query: dict[str, list[str]]) -> None:
@@ -2402,7 +2406,9 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/storage/facts":
             facts = game_facts(snap["all_games"], steam=demo_steam_times(), scan=demo_save_scan(), backups=self.state.demo_backups,
-                               sessions=self.state.playtime._demo_state()["sessions"], tracked=self.state.playtime._demo_state()["tracked"])
+                               totals=self.state.playnite.totals(self.state.config),
+                               sessions=self.state.playnite.sessions(self.state.config, self.state.playtime._demo_state()["sessions"]),
+                               tracked=self.state.playtime._demo_state()["tracked"])
             self._send_json(HTTPStatus.OK, {"ok": True, **facts})
             return
         if path == "/api/covers":
@@ -2538,6 +2544,22 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         """Settings and connection that belong together, for a job during which another handheld can be chosen."""
         with self.state._config_lock:
             return self.state.config_snapshot(), self.state.make_transport()
+
+    def _import_from_playnite(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        importer, name = self.state.playnite, str(body.get("name") or "")
+        if path == "/api/playnite/start":
+            return importer.start()
+        if path == "/api/playnite/look":
+            demo = self.state.demo_mode and self.state.transport_override is None
+            known = _demo_snapshot() if demo else self._last_known_overview()
+            return importer.look(name, body.get("answers"), [g for g in known.get("all_games") or known.get("games") or [] if isinstance(g, dict)])
+        if path == "/api/playnite/add":
+            return importer.add(name, body.get("choices"))
+        if path == "/api/playnite/leave":
+            return importer.leave(name)
+        if path == "/api/playnite/undo":
+            return importer.undo(str(body.get("id") or ""))
+        raise SafetyViolationError("The app does not know this request.")
 
     def _change_auto_backups(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         auto = self.state.auto_backups
@@ -3012,8 +3034,19 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             if path == "/api/mods/stage":
                 self._handle_streamed_mod_stage()
                 return
+            if path == "/api/playnite/file":
+                name = urllib.parse.unquote((self.headers.get("X-File-Name") or "").strip())
+                place = self.state.playnite.place_for_file((self.headers.get("X-Import-Name") or "").strip())
+                self._stream_body_to_file(place, max_bytes=MAX_FILE_BYTES)
+                self.state.playnite.took(name, place)
+                self._send_json(HTTPStatus.OK, {"ok": True})
+                return
 
             body = self._read_json()
+
+            if path.startswith("/api/playnite/"):
+                self._send_json(HTTPStatus.OK, self._import_from_playnite(path, body))
+                return
 
             if path == "/api/page":
                 self.state.note_page(str(body.get("id") or ""), is_open=body.get("open") is True)
@@ -5094,6 +5127,7 @@ def run_web_console(
         note_starting()
         state.auto_backups.start()
         state.playtime.follows_games = True
+        own_program.renew_soon()
     url = state.mint_launch_url()
     print(f"Ally Companion is running on 127.0.0.1:{state.port} (this computer only). Press Ctrl+C to close.")
     if open_app:

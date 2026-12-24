@@ -86,7 +86,7 @@ _SHOWN_ON: dict[str, tuple[str, ...]] = {
     "search": ("scanCachesBtn", "searchCatalogBtn", "runEmudeckAuditBtn"),
     "plus": ("emuAddBtn", "uploadModArchiveBtn"),
     "folder-open": ("openCustomGameBtn", "emuFolderBtn", "refreshTransferBtn"),
-    "upload": ("uploadFileBtn", "copyBackBtn"),
+    "upload": ("uploadFileBtn", "playniteBtn", "copyBackBtn"),
     "monitor-down": ("copyHereBtn",),
     "cloud": ("cloudSyncCheckBtn",),
     "palette": ("openLookBtn", "newThemeBtn"),

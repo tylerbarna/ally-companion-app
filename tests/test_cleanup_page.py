@@ -76,7 +76,7 @@ class RouteTests(unittest.TestCase):
         store_scan(cfg, {"scanned_at": now, "games": [saves]}, [])
         steam = {"return_value": {"accounts": [{"1": [now - 9 * DAY, 60]}], "manifests": {}, "unreadable": 0}}
         backups = {"return_value": {"ok": True, "last_backups": {"Oak": {"at": now - DAY, "single_saves": False}}}}
-        played = {"id": "a", "game": "Birch", "store": "xbox", "store_id": "", "start": now - 999, "end": now - 99, "seconds": 900}
+        played = {"id": "a", "source": "tracker", "game": "Birch", "store": "xbox", "store_id": "", "start": now - 999, "end": now - 99, "seconds": 900}
         lost = {"side_effect": SafetyViolationError("The handheld is away.")}
 
         oak = self.facts(steam, backups)["games"]["steam:1:C"]
