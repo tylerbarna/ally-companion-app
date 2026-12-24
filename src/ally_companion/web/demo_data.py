@@ -277,6 +277,7 @@ def demo_update_status(version: str, *, found: bool) -> dict[str, Any]:
         "ok": True,
         "version": version,
         "newest": f"{major}.{int(minor) + 1}.0" if found else "",
+        "left_version": "",
         "available": found,
         "news": "This is a sample.\n\n- What is new is listed here, in plain words.\n- Nothing is installed in Preview Mode.",
         "size": 2_400_000,
@@ -289,6 +290,14 @@ def demo_update_status(version: str, *, found: bool) -> dict[str, Any]:
         "finishing": False,
         "checking": False,
     }
+
+
+def demo_earlier_versions(version: str) -> list[dict[str, Any]]:
+    news = "This is a sample.\n\n- What was new in that version is listed here."
+    return [
+        {"version": v, "date": day, "news": news, "size": 2_400_000}
+        for v, day in (("1.2.0", "2026-12-24"), ("1.1.4", "2026-12-23")) if v != version
+    ]
 
 
 def demo_battery(charge: int, collected_at: str) -> dict[str, Any]:

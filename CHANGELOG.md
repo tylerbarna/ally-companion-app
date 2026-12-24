@@ -2,6 +2,15 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.2.1
+
+If a new version doesn't suit you, you can go back to an earlier one.
+
+- **Earlier Versions,** on the **Health & Settings** page under **Get Updates**: choose a version from 1.1.4 on. The app copies your settings first, then installs that version and opens again. If it does not start, the version you had comes back.
+- **Nothing is lost:** your settings, paired devices and backups stay, and so does what newer versions stored. Features the earlier version does not have pause until you update again.
+- **The app remembers** which version you left and does not offer it to you by itself. Under **Get Updates** you can update to it again whenever you want.
+- **On the handheld too:** if the handheld has a newer version than your computer, you can put your computer's version there.
+
 ## 1.2.0
 
 Saves can now be backed up by themselves.

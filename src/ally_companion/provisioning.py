@@ -21,7 +21,7 @@ from ally_companion.safety import (
     parse_remote_json_result,
 )
 from ally_companion.transport.base import DEFAULT_TRANSFER_CHUNK_SIZE, HandheldTransport
-from ally_companion.updates import is_newer
+from ally_companion.updates import OLDEST_TO_GO_BACK_TO, is_newer
 
 _SKIP_DIR_NAMES = frozenset({
     ".git",
@@ -305,7 +305,7 @@ def _should_bundle_relative_file(rel: Path) -> bool:
         "device-operation.guard",
         "config.lock",
         "snapshot_hashes.json",
-    ) and not low_name.startswith(("config.json.corrupt-", "config.json.unreadable-"))
+    ) and not low_name.startswith(("config.json.corrupt-", "config.json.unreadable-", "config-before-going-back-"))
 
 
 def _extract_version_from_zip_bytes(zip_bytes: bytes) -> str:
@@ -411,8 +411,12 @@ def deploy_local_app_to_handheld(
     chunk_size: int = DEFAULT_TRANSFER_CHUNK_SIZE,
     progress: Any | None = None,
     timeout: int = 120,
+    allow_older: bool = False,
 ) -> dict[str, Any]:
-    """Deploy a local-mode Ally Companion installation onto the handheld and write installed_version.json."""
+    """Deploy a local-mode Ally Companion installation onto the handheld and write installed_version.json.
+
+    ``allow_older`` also puts a version on it that is older than the one there. Pass it only when a person asked for that.
+    """
     safe_install_override = _validate_override_path_allow_posix(install_dir_override)
     safe_config_override = _validate_override_path_allow_posix(config_dir_override)
 
@@ -475,10 +479,15 @@ print(json.dumps({
     remote_config_dir = _validate_override_path_allow_posix(str(paths_info["config_dir"]))
     remote_staging_zip = _validate_override_path_allow_posix(str(paths_info["staging_zip"]))
     already_there = str(paths_info.get("installed_version") or "")
-    if is_newer(already_there, app_version):
+    if is_newer(already_there, app_version) and not allow_older:
         raise SafetyViolationError(
             f"The handheld already has version {already_there}, which is newer than version {app_version} here."
             " Update Ally Companion on this computer first."
+        )
+    if is_newer(already_there, app_version) and is_newer(OLDEST_TO_GO_BACK_TO, app_version):
+        raise SafetyViolationError(
+            f"The handheld has version {already_there}, and it cannot go back to version {app_version}. Versions before"
+            f" {OLDEST_TO_GO_BACK_TO} would remove settings that newer versions saved. Nothing was changed."
         )
 
     with tempfile.TemporaryDirectory() as local_tmp:

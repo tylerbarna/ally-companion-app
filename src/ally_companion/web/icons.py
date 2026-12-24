@@ -89,7 +89,7 @@ _SHOWN_ON: dict[str, tuple[str, ...]] = {
     "cloud": ("cloudSyncCheckBtn",),
     "palette": ("openLookBtn", "newThemeBtn"),
     "dices": ("randomThemeBtn",),
-    "undo-2": ("resetLookBtn", "restoreStartupBtn", "restoreDefaultsBtn"),
+    "undo-2": ("earlierBtn", "earlierGoBtn", "resetLookBtn", "restoreStartupBtn", "restoreDefaultsBtn"),
     "battery-charging": ("refreshBatteryBtn",),
     "moon": ("applyBagSafeGuardBtn", "travelApplyWakeGuardBtn", "travelHibernateNowBtn"),
     "power": ("overviewWakeBtn",),

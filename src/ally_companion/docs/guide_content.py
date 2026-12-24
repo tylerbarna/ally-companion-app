@@ -57,6 +57,14 @@ HELP_SECTIONS: list[dict[str, Any]] = [
                 ),
             },
             {
+                "question": "Can I go back to an earlier version?",
+                "answer": (
+                    "Yes. Open Health & Settings -> Get Updates and choose Earlier Versions. The app copies "
+                    "your settings first. Your backups and what newer versions stored stay, and features the "
+                    "earlier version does not have pause until you update again. You can go back as far as 1.1.4."
+                ),
+            },
+            {
                 "question": "Something is wrong. Where can I ask or report it?",
                 "answer": (
                     "Look at Troubleshooting on the app's GitHub page first: "

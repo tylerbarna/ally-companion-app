@@ -1642,7 +1642,7 @@ __ICON_CSS__
             <h2 style="margin:0 0 4px;">Get Updates</h2>
             <p id="updatesCardText" class="muted" style="margin:0;" role="status">Checking this version...</p>
           </div>
-          <button class="btn" id="checkUpdatesBtn" type="button">Check for a New Version</button>
+          <div class="row"><button class="btn" id="checkUpdatesBtn" type="button">Check for a New Version</button><button class="btn" id="earlierBtn" type="button">Earlier Versions</button></div>
         </div>
         <label class="check-label" style="margin-top:10px;"><input id="updateCheckSwitch" type="checkbox"> Look for a new version once a day</label>
         <p class="muted" style="margin:8px 0 0;">Nothing is installed without asking you. The check asks GitHub for the newest version and sends nothing about you or your games.</p>
@@ -2165,6 +2165,16 @@ __ICON_CSS__
       <button class="btn compact" id="gameInfoCloseBtn" type="button">Close</button>
     </div>
     <div id="gameInfoBody" class="stack"></div>
+  </div>
+</dialog>
+
+<dialog id="earlierDialog" aria-labelledby="earlierTitle">
+  <div class="stack">
+    <h2 id="earlierTitle" style="margin:0;">Go back to an earlier version</h2>
+    <p id="earlierIntro" style="margin:0;"></p>
+    <div id="earlierList" class="stack" role="radiogroup" aria-labelledby="earlierTitle" style="max-block-size:45vh; overflow:auto;"></div>
+    <p id="earlierKeeps" class="muted" style="margin:0;">A copy of your settings is made first. Pairing, backups and what newer versions stored all stay. Features that the earlier version does not have pause until you update again. If it does not start, this version comes back by itself.</p>
+    <div class="row-between"><button class="btn" id="earlierCancelBtn" type="button">Cancel</button><button class="btn primary" id="earlierGoBtn" type="button" disabled>Go Back</button></div>
   </div>
 </dialog>
 
@@ -3750,6 +3760,7 @@ async function refreshHandheldAppStatus() {
     return;
   }
   row.hidden = false;
+  delete btn.dataset.older;
   try {
     const st = await api("/api/setup/handheld-app-status");
     if (st.installed && st.up_to_date) {
@@ -3757,7 +3768,9 @@ async function refreshHandheldAppStatus() {
       btn.textContent = "Reinstall";
     } else if (st.newer_on_handheld) {
       txt.innerHTML = `App on the handheld: <strong>v${esc(st.installed_version)}</strong> <span class="pill warn">Newer than this computer</span>`;
-      btn.hidden = true;
+      btn.textContent = `Put v${st.expected_version} on Handheld`;
+      btn.dataset.older = st.installed_version;
+      btn.hidden = false;
       return st;
     } else if (st.installed) {
       txt.innerHTML = `App on the handheld: <strong>v${esc(st.installed_version || "?")}</strong> <span class="pill warn">${st.expected_version && st.expected_version !== st.installed_version ? `Update v${esc(st.expected_version)} ready` : "Newer version ready"}</span>`;
@@ -3780,6 +3793,7 @@ async function refreshHandheldAppStatus() {
 const updateDlg = document.getElementById("updateDialog");
 let updateInfo = null;
 let updateJobId = "";
+let updateBack = ""; // the earlier version that was chosen, while going back
 
 /* Release notes are short lists. Anything else in them is shown as plain text. */
 function newsHtml(news) {
@@ -3806,10 +3820,13 @@ function newsHtml(news) {
 function showUpdateInfo(info) {
   updateInfo = info;
   const checked = info.checked_at ? ` Checked ${fmtAgo(info.checked_at)}.` : "";
-  document.getElementById("updatesCardText").textContent = info.available
+  const left = !info.available && info.left_version && info.left_version === info.newest;
+  document.getElementById("updatesCardText").textContent = left
+    ? `You have version ${info.version}. You went back from version ${info.newest}, so the app does not offer it by itself.${checked}`
+    : info.available
     ? `You have version ${info.version}. Version ${info.newest} is ready.`
     : `You have version ${info.version}${info.newest ? ", the newest one" : ""}.${checked}`;
-  document.getElementById("checkUpdatesBtn").textContent = info.available ? "See What Is New" : "Check for a New Version";
+  document.getElementById("checkUpdatesBtn").textContent = left ? `Update to ${info.newest} Again` : info.available ? "See What Is New" : "Check for a New Version";
   document.getElementById("updateCheckSwitch").checked = Boolean(info.check_enabled);
   document.getElementById("topUpdateBtn").hidden = !info.available;
 }
@@ -3837,6 +3854,7 @@ function openUpdateDialog(info) {
   document.getElementById("updateOrigin").hidden = !info.can_update || info.checks_origin !== false;
   document.getElementById("updateProgress").hidden = true;
   setUpdateButtons("ask");
+  updateBack = "";
   const go = document.getElementById("updateGoBtn");
   go.dataset.does = info.can_update ? "install" : "page";
   go.textContent = info.can_update ? "Update Now" : "Open the Download Page";
@@ -3863,7 +3881,7 @@ document.getElementById("updateStopBtn").addEventListener("click", async (e) => 
 });
 
 document.getElementById("checkUpdatesBtn").addEventListener("click", async (e) => {
-  if (updateInfo && updateInfo.available) {
+  if (updateInfo && (updateInfo.available || (updateInfo.left_version && updateInfo.left_version === updateInfo.newest))) {
     openUpdateDialog(updateInfo);
     return;
   }
@@ -3916,7 +3934,7 @@ document.getElementById("updateGoBtn").addEventListener("click", async (e) => {
     }
   };
   try {
-    const started = await api("/api/updates/install", { method: "POST", body: { version: updateInfo.newest } });
+    const started = await api(updateBack ? "/api/updates/go-back" : "/api/updates/install", { method: "POST", body: { version: updateBack || updateInfo.newest } });
     updateJobId = started.job.job_id;
     const job = await followJob(updateJobId, show);
     if (job.status === "completed" && job.result && job.result.closing) {
@@ -3926,7 +3944,7 @@ document.getElementById("updateGoBtn").addEventListener("click", async (e) => {
       return; // the window closes
     }
     updateDlg.close();
-    showBanner(job.status === "cancelled" ? "The update was stopped. Nothing was changed." : job.message || "Done.");
+    showBanner(job.status === "cancelled" ? "It was stopped. Nothing was changed." : job.message || "Done.");
   } catch (err) {
     if (closing) return; // the app has closed, as it should
     document.getElementById("updateProgress").hidden = true;
@@ -3934,6 +3952,50 @@ document.getElementById("updateGoBtn").addEventListener("click", async (e) => {
     showBanner(err.message, true);
   }
   updateJobId = "";
+});
+
+/* Going back uses the same dialog for the progress as an update. */
+const earlierDlg = document.getElementById("earlierDialog");
+document.getElementById("earlierBtn").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await api("/api/updates/earlier", { method: "POST", body: {} });
+    const none = `There is no earlier version to go back to. Versions before ${res.oldest} would remove settings that newer ones stored.`;
+    document.getElementById("earlierIntro").textContent = !res.can_update ? `This copy cannot change its own version. ${res.problem}` : res.versions.length ? `You have version ${res.version}. Choose the version to go back to.` : none;
+    const rows = res.can_update ? res.versions : [];
+    document.getElementById("earlierList").innerHTML = rows.map((v) => `<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;"><label class="check-label"><input type="radio" name="earlierVersion" value="${esc(v.version)}"> <span><strong>Version ${esc(v.version)}</strong>${v.date ? ` <span class="muted">${esc(fmtDay(new Date(`${v.date}T12:00:00`).getTime() / 1000))}</span>` : ""}</span></label>${v.news ? `<details><summary>What was new in it</summary>${newsHtml(v.news)}</details>` : ""}</div>`).join("");
+    document.getElementById("earlierKeeps").hidden = !rows.length;
+    document.getElementById("earlierGoBtn").hidden = !rows.length;
+    document.getElementById("earlierGoBtn").disabled = true;
+    document.getElementById("earlierGoBtn").textContent = "Go Back";
+    document.getElementById("earlierCancelBtn").textContent = rows.length ? "Cancel" : "Close";
+    earlierDlg.showModal();
+  } catch (err) {
+    showBanner(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+document.getElementById("earlierList").addEventListener("change", (e) => {
+  if (e.target.name !== "earlierVersion") return;
+  document.getElementById("earlierGoBtn").disabled = false;
+  document.getElementById("earlierGoBtn").textContent = `Go Back to ${e.target.value}`;
+});
+document.getElementById("earlierCancelBtn").addEventListener("click", () => earlierDlg.close());
+document.getElementById("earlierGoBtn").addEventListener("click", () => {
+  const chosen = earlierDlg.querySelector("input[name=earlierVersion]:checked");
+  if (!chosen) return;
+  earlierDlg.close();
+  document.getElementById("updateTitle").textContent = `Going back to version ${chosen.value}`;
+  document.getElementById("updateIntro").textContent = "Ally Companion closes for a moment and opens again by itself.";
+  for (const id of ["updateNews", "updateKeeps", "updateOrigin"]) document.getElementById(id).hidden = true;
+  updateBack = chosen.value;
+  const go = document.getElementById("updateGoBtn");
+  go.dataset.does = "install";
+  go.textContent = "Try Again";
+  updateDlg.showModal();
+  go.click();
 });
 
 /* The first window after an update says how it went, and offers to bring the handheld along. */
@@ -5409,12 +5471,26 @@ document.getElementById("topDeviceSelect").addEventListener("change", async (e) 
   }
 });
 
-document.getElementById("overviewDeployLocalAppBtn").addEventListener("click", async () => {
+document.getElementById("overviewDeployLocalAppBtn").addEventListener("click", () => {
+  const { older } = document.getElementById("overviewDeployLocalAppBtn").dataset;
+  if (!older) {
+    deployHandheldApp(false);
+    return;
+  }
+  openConfirm("Go back on the handheld too?", "Go Back There",
+    `The app on your handheld is version ${older}, which is newer than the one here. Close it there first. Its settings, saves and games stay. Another computer that manages it may offer the newer version again.`,
+    async () => {
+      confirmDlg.close();
+      deployHandheldApp(true);
+    },
+  );
+});
+async function deployHandheldApp(older) {
   const btn = document.getElementById("overviewDeployLocalAppBtn");
   btn.disabled = true;
   btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>Installing...</span>`;
   try {
-    const res = await api("/api/setup/deploy-handheld-app", { method: "POST", body: { create_shortcuts: true } });
+    const res = await api("/api/setup/deploy-handheld-app", { method: "POST", body: { create_shortcuts: true, allow_older: older } });
     showResult(handheldAppInstalled(res), res);
   } catch (err) {
     showBanner(err.message, true);
@@ -5422,7 +5498,7 @@ document.getElementById("overviewDeployLocalAppBtn").addEventListener("click", a
     await refreshHandheldAppStatus(); // gives the button its label back
     btn.disabled = false;
   }
-});
+}
 
 document.getElementById("reportBtn").addEventListener("click", async (e) => {
   const btn = e.currentTarget;

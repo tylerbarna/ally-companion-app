@@ -1,5 +1,7 @@
 """Get Updates: find the newest release, download it, check it, and lay it ready beside this copy of the app.
 
+Going back to an earlier version takes the same way. Only the choice of the release differs.
+
 Nothing the app runs from is touched here. ``update_helper`` replaces the files after the app has closed.
 """
 
@@ -29,8 +31,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import __version__, build_proof
-from .config import config_dir
-from .safety import SafetyViolationError, sha256_file, write_json_atomic
+from .config import _read_raw_config, config_dir, config_path, config_write_lock
+from .safety import SafetyViolationError, sha256_file, write_bytes_atomic, write_json_atomic
 
 REPO = "tylerbarna/ally-companion-app"
 DOWNLOAD_PAGE = f"https://github.com/{REPO}/releases/latest"
@@ -47,13 +49,21 @@ SOURCE_ASSET = "ally-companion-app-source.zip"
 CHECKSUM_ASSET = "SHA256SUMS.txt"
 PROOF_ASSET = "BUILD-PROOF.jsonl"
 
+# Versions before this one remove settings they do not know when they save, so going back to them would lose data.
+OLDEST_TO_GO_BACK_TO = "1.1.4"
+SETTINGS_COPIES = 5
+# In config.json, because every version since OLDEST_TO_GO_BACK_TO keeps what it does not know there.
+LEFT_VERSION_KEY = "left_version"
+
 _MAX_DOWNLOAD_BYTES = 500 * 1024**2
 _MAX_UNPACKED_BYTES = 2 * 1024**3
 _SPARE_BYTES = 200 * 1024**2
 _DOWNLOAD_HOSTS = ("github.com", "api.github.com", ".githubusercontent.com")
 _VERSION = re.compile(r"v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:\.dev(\d{1,6}))?")
-_RELEASE_VERSION = re.compile(r"v\d{1,6}\.\d{1,6}\.\d{1,6}")
+_RELEASE_VERSION = re.compile(r"v\d{1,6}\.\d{1,6}\.\d{1,6}", re.ASCII)
+_SETTINGS_COPY = re.compile(r"config-before-going-back-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d(?:_\d+)?\.json")
 _TRY_AGAIN = "Nothing was changed, and this version still works. Try again."
+_UNREADABLE = "GitHub's answer could not be read. Try again in a few minutes."
 
 
 class UpdateError(SafetyViolationError):
@@ -212,11 +222,11 @@ def _network_problem(exc: BaseException) -> UpdateError:
 _NETWORK_ERRORS = (OSError, http.client.HTTPException)
 
 
-def newest_release(*, timeout: float = 15) -> dict[str, Any] | None:
-    """Return the newest published release, or None when there is none."""
+def _ask_github(what: str, *, timeout: float) -> Any:
+    """Return GitHub's answer about this app's releases, or None when there is none."""
     base = _test_server() or "https://api.github.com"
     try:
-        with _open(f"{base}/repos/{REPO}/releases/latest", timeout=timeout) as resp:
+        with _open(f"{base}/repos/{REPO}/{what}", timeout=timeout) as resp:
             raw = resp.read(4 * 1024 * 1024)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
@@ -225,7 +235,14 @@ def newest_release(*, timeout: float = 15) -> dict[str, Any] | None:
     except _NETWORK_ERRORS as exc:
         raise _network_problem(exc) from exc
     try:
-        data = json.loads(raw)
+        return json.loads(raw)
+    except ValueError as exc:
+        raise UpdateError(_UNREADABLE) from exc
+
+
+def _read_release(data: Any) -> dict[str, Any] | None:
+    """Return what the app needs to know about a release, or None when it is not a finished version."""
+    try:
         tag = str(data["tag_name"])
         if data.get("draft") or data.get("prerelease") or not _RELEASE_VERSION.fullmatch(tag):
             return None
@@ -234,9 +251,52 @@ def newest_release(*, timeout: float = 15) -> dict[str, Any] | None:
             for a in data.get("assets") or []
         }
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise UpdateError("GitHub's answer could not be read. Try again in a few minutes.") from exc
+        raise UpdateError(_UNREADABLE) from exc
     news = str(data.get("body") or "").split(END_OF_NEWS, 1)[0].strip()
-    return {"version": tag[1:], "news": news[:20_000], "files": files}
+    day = re.match(r"\d{4}-\d\d-\d\d", str(data.get("published_at") or ""), flags=re.ASCII)
+    return {"version": tag[1:], "date": day[0] if day else "", "news": news[:20_000], "files": files}
+
+
+def newest_release(*, timeout: float = 15) -> dict[str, Any] | None:
+    """Return the newest published release, or None when there is none."""
+    data = _ask_github("releases/latest", timeout=timeout)
+    return None if data is None else _read_release(data)
+
+
+def _file_for(install: Install, release: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the size and checksum of the file this kind of install needs, or None when it cannot be used."""
+    asset: dict[str, Any] | None = release["files"].get(install.asset)
+    if asset is None or CHECKSUM_ASSET not in release["files"] or not 0 < asset["size"] <= _MAX_DOWNLOAD_BYTES:
+        return None
+    return asset
+
+
+def _earlier_releases(install: Install, *, timeout: float = 15) -> list[dict[str, Any]]:
+    """Return the releases this copy can go back to, newest first."""
+    data = _ask_github("releases?per_page=50", timeout=timeout)
+    if not isinstance(data, list):
+        if data is None:
+            return []
+        raise UpdateError(_UNREADABLE)
+    found = [
+        release
+        for release in map(_read_release, data)
+        if release is not None
+        and is_newer(__version__, release["version"])
+        and not is_newer(OLDEST_TO_GO_BACK_TO, release["version"])
+        and _file_for(install, release) is not None
+        and (PROOF_ASSET in release["files"] or _test_server())  # without it the download would be refused
+    ]
+    return sorted(found, key=lambda release: version_key(release["version"]) or (), reverse=True)
+
+
+def earlier_versions(install: Install | None = None) -> list[dict[str, Any]]:
+    """Ask GitHub which published versions this copy can go back to, newest first."""
+    here = install or find_install()
+    return [
+        {"version": r["version"], "date": r["date"], "news": r["news"], "size": r["files"][here.asset]["size"]}
+        for r in _earlier_releases(here)
+    ]
 
 
 # --- What the page shows, kept between starts --------------------------------------------------------------------
@@ -293,13 +353,15 @@ def status(install: Install | None = None) -> dict[str, Any]:
     here = install or find_install()
     memory = read_json(_memory_path())
     newest = str(memory.get("version") or "")
+    left = str(read_json(config_path()).get(LEFT_VERSION_KEY) or "")
     result = read_json(_result_path())
     return {
         "ok": True,
         "version": __version__,
         "newest": newest,
-        # Someone who goes back with a later version does not want to hear about that one every day.
-        "available": is_newer(newest, __version__) and newest != read_json(config_dir() / "config.json").get("left_version"),
+        # Someone who went back does not want to hear about that same version every day.
+        "available": is_newer(newest, __version__) and newest != left,
+        "left_version": left if is_newer(left, __version__) else "",
         "news": str(memory.get("news") or ""),
         "size": int(memory.get("size") or 0),
         "checked_at": memory.get("checked_at") or 0,
@@ -321,6 +383,43 @@ def forget_result() -> None:
 
 def save_result(*, ok: bool, old: str, new: str, message: str) -> None:
     write_json_atomic(_result_path(), {"ok": ok, "from": old, "to": new, "message": message, "at": time.time()})
+
+
+# --- Going back --------------------------------------------------------------------------------------------------
+
+
+def keep_settings_copy() -> Path | None:
+    """Copy the settings before an older version takes over, and keep only the newest of these copies."""
+    settings = config_path()
+    if not settings.is_file():
+        return None
+    name = f"config-before-going-back-{time.strftime('%Y-%m-%d_%H-%M-%S')}"
+    copy, number = settings.with_name(f"{name}.json"), 1
+    while copy.exists():
+        number += 1
+        copy = settings.with_name(f"{name}_{number}.json")
+    write_bytes_atomic(copy, settings.read_bytes(), mode=0o600)
+    # The new copy is left out of this, so a clock that was set back cannot make it the oldest one.
+    others = sorted(p for p in settings.parent.iterdir() if p != copy and _SETTINGS_COPY.fullmatch(p.name) and p.is_file())
+    for old in others[: 1 - SETTINGS_COPIES]:
+        with contextlib.suppress(OSError):
+            old.unlink()
+    return copy
+
+
+def remember_left_version(old: str, new: str) -> None:
+    """After going back, note which version was left. After an update, forget it."""
+    path = config_path()
+    # The app may be open and saving. Going without this note only means one offer too many.
+    with contextlib.suppress(OSError, SafetyViolationError), config_write_lock():
+        settings, _problem = _read_raw_config(path)
+        if settings is None:
+            return
+        noted = str(settings.pop(LEFT_VERSION_KEY, ""))
+        # Going back twice leaves two versions, and the newer one is the one that would be offered.
+        left = (noted if is_newer(noted, old) else old) if is_newer(old, new) else ""
+        if left != noted:
+            write_json_atomic(path, {**settings, LEFT_VERSION_KEY: left} if left else settings)
 
 
 # --- Download, check and lay ready -------------------------------------------------------------------------------
@@ -526,8 +625,6 @@ def prepare(
     accepted_version: str = "",
 ) -> dict[str, Any]:
     """Download the newest release and lay it ready in the work folder. The app in use is not touched."""
-    from .update_helper import has_old_files, room_for_replacing, work_is_in_use
-
     if install.problem:
         raise UpdateError(install.problem)
     say(message="Looking for the newest version...", pct=0)
@@ -537,8 +634,35 @@ def prepare(
     version = release["version"]
     if accepted_version and accepted_version != version:
         raise UpdateError(f"Version {version} came out in the meantime. Check for updates again to see what is new.")
-    asset = release["files"].get(install.asset)
-    if asset is None or CHECKSUM_ASSET not in release["files"] or not 0 < asset["size"] <= _MAX_DOWNLOAD_BYTES:
+    return _lay_ready(install, release, say, stop)
+
+
+def prepare_earlier(
+    install: Install,
+    version: str,
+    *,
+    say: Callable[..., None] = lambda **_kw: None,
+    stop: Callable[[], None] = lambda: None,
+) -> dict[str, Any]:
+    """Download an earlier version and lay it ready, as ``prepare`` does. Only a version from the list is accepted."""
+    if install.problem:
+        raise UpdateError(install.problem)
+    say(message="Looking for the earlier version...", pct=0)
+    release = next((r for r in _earlier_releases(install) if r["version"] == version), None)
+    if release is None:
+        raise UpdateError("You cannot go back to that version. Open the list of earlier versions again and choose one from it.")
+    return _lay_ready(install, release, say, stop)
+
+
+def _lay_ready(
+    install: Install, release: dict[str, Any], say: Callable[..., None], stop: Callable[[], None]
+) -> dict[str, Any]:
+    """Download one release, check it, and unpack it in the work folder."""
+    from .update_helper import has_old_files, room_for_replacing, work_is_in_use
+
+    version = release["version"]
+    asset = _file_for(install, release)
+    if asset is None:
         raise UpdateError(f"Version {version} is not ready to download for this computer yet. Try again later.")
 
     work = install.work_dir
@@ -563,7 +687,7 @@ def prepare(
         listed = asset["digest"].lower()
         if got != expected or (listed.startswith("sha256:") and listed != f"sha256:{got}"):
             raise UpdateError(f"The download is damaged or is not the file that was published. {_TRY_AGAIN}")
-        say(message="Checking and unpacking the new version...", pct=100)
+        say(message=f"Checking and unpacking version {version}...", pct=100)
         _check_build_proof(release, got)
         _lay_out(install, archive, work, version, stop)
         archive.unlink(missing_ok=True)

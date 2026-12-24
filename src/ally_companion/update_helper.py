@@ -44,7 +44,10 @@ from .updates import (
     Install,
     UpdateError,
     find_install,
+    is_newer,
+    keep_settings_copy,
     read_json,
+    remember_left_version,
     save_result,
     version_in,
 )
@@ -234,6 +237,8 @@ def confirm_started() -> None:
     if plan["state"] == "starting":
         with contextlib.suppress(OSError):
             write_json_atomic(work / "confirmed.json", {"pid": os.getpid(), "version": __version__})
+    # The helper does this too. But after an update that an older version made, its helper does not know about it.
+    remember_left_version(str(plan.get("old") or ""), __version__)
     threading.Thread(target=_clear_up, args=(install,), name="ally-update-clear-up", daemon=True).start()
 
 
@@ -669,7 +674,10 @@ class _Helper:
         return 0 if ok else 1
 
     def went_well(self) -> int:
-        code = self.finish(ok=True, message=f"Ally Companion was updated from {self.old} to {self.new}.", reopen=False)
+        did = "went back" if is_newer(self.old, self.new) else "was updated"
+        # Only now, because settings that are put back after a failure must not lose or keep this by mistake.
+        remember_left_version(self.old, self.new)
+        code = self.finish(ok=True, message=f"Ally Companion {did} from {self.old} to {self.new}.", reopen=False)
         if self.kind == "handheld":
             _restart_phone_server()
         return code
@@ -736,6 +744,8 @@ class _Helper:
         try:
             if settings.is_file():
                 write_bytes_atomic(self.work / "settings-before.json", settings.read_bytes())
+            if is_newer(self.old, self.new):
+                keep_settings_copy()  # here, because the app is closed now and saves nothing more
             self.note("replacing")
             _set_run_once(_helper_command(self.work))
             replacement.put_new_in()

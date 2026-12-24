@@ -187,6 +187,7 @@ from .demo_data import (
     demo_captures,
     demo_computers,
     demo_covers,
+    demo_earlier_versions,
     demo_mod_backups,
     demo_mod_dir,
     demo_mod_profiles,
@@ -882,7 +883,7 @@ def _pretend_update(rep: ProgressReporter) -> dict[str, Any]:
     """Show in Preview Mode what an update looks like."""
     for pct in range(0, 101, 10):
         rep.raise_if_cancelled()
-        rep.update(pct=pct, stage="downloading", message="Downloading the new version...")
+        rep.update(pct=pct, stage="downloading", message="Downloading...")
         time.sleep(0.25)
     rep.update(message="Preview Mode: nothing was installed.")
     return {"ok": True, "preview": True}
@@ -911,18 +912,19 @@ def _which_handheld(cfg: CompanionConfig) -> str:
     return f"{cfg.active_device_id or ''}:{cfg.host or ''}"
 
 
-def install_update(state: ConsoleState, wanted: str, rep: ProgressReporter) -> dict[str, Any]:
-    """Download the new version, wait for other tasks, and hand over to the copy that replaces the files."""
+def install_update(state: ConsoleState, wanted: str, rep: ProgressReporter, *, back: bool = False) -> dict[str, Any]:
+    """Download the new version, or with ``back`` an earlier one, wait for other tasks, and hand over to the copy that replaces the files."""
     if state.quit_app is None:
         raise updates.UpdateError("Close this window, open Ally Companion from its icon, and update it there.")
     install = updates.find_install()
     refuse_when_open_twice(install)
-    ready = updates.prepare(
-        install,
-        say=lambda **now: rep.update(stage="downloading", **now),
-        stop=rep.raise_if_cancelled,
-        accepted_version=wanted,
-    )
+    def say(**now: Any) -> None:
+        rep.update(stage="downloading", **now)
+
+    if back:
+        ready = updates.prepare_earlier(install, wanted, say=say, stop=rep.raise_if_cancelled)
+    else:
+        ready = updates.prepare(install, say=say, stop=rep.raise_if_cancelled, accepted_version=wanted)
     lease = None
     try:
         lease = _wait_until_idle(state, rep)
@@ -2108,9 +2110,16 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             if not demo:
                 updates.forget_result()
             self._send_json(HTTPStatus.OK, {"ok": True})
-        elif path == "/api/updates/install":
-            wanted = str(body.get("version") or "")
-            work = _pretend_update if demo else lambda rep: install_update(state, wanted, rep)
+        elif path == "/api/updates/earlier":
+            install = updates.find_install()
+            versions = demo_earlier_versions(__version__) if demo else updates.earlier_versions(install)
+            self._send_json(HTTPStatus.OK, {
+                "ok": True, "version": __version__, "versions": versions, "oldest": updates.OLDEST_TO_GO_BACK_TO,
+                "can_update": demo or not install.problem, "problem": "" if demo else install.problem,
+            })
+        elif path in ("/api/updates/install", "/api/updates/go-back"):
+            wanted, back = str(body.get("version") or ""), path == "/api/updates/go-back"
+            work = _pretend_update if demo else lambda rep: install_update(state, wanted, rep, back=back)
             # It waits for other tasks by itself, so the download can run beside them.
             job = state.job_manager.submit("app.update", work, needs_lock=False)
             self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
@@ -3099,6 +3108,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 dep_out = deploy_local_app_to_handheld(
                     self.state.make_transport(),
                     create_shortcuts=bool(body.get("create_shortcuts", True)),
+                    allow_older=body.get("allow_older") is True,
                 )
                 self._send_operational_json(dep_out)
                 return

@@ -44,6 +44,17 @@ def _cache(*entries: tuple[str, int, int, int], uploaded: int = 1) -> str:
     return f'"1"\n{{\n\t"ChangeNumber"\t\t"-5"\n{rows}}}\n'
 
 
+class LinkTests(unittest.TestCase):
+    def test_files_in_onedrive_are_not_taken_for_links(self) -> None:
+        code = save_picker._COPY_SNIPPET
+        code = code[code.index("def _leads_elsewhere"):code.index("def _hash")]
+        space: dict[str, Any] = {"os": mock.Mock(path=mock.Mock(islink=lambda _: False))}
+        exec(code, space)  # noqa: S102 - our own text, as it runs on the handheld
+        for tag, elsewhere in ((0, False), (0x9000101A, False), (0x9000001A, False), (0xA0000003, True), (0xA000000C, True)):
+            space["os"].lstat = lambda _path, tag=tag: mock.Mock(st_reparse_tag=tag)
+            self.assertIs(space["_leads_elsewhere"]("C:/a.sav"), elsewhere, hex(tag))
+
+
 def _list(files: dict[str, list[list[Any]]], steam: dict[str, str] | None = None, **more: Any) -> dict[str, Any]:
     out = save_picker.build_save_list({"files": files, "steam": steam or {}, **more})
     return {g["name"]: g for g in out["games"]}

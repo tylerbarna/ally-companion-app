@@ -86,6 +86,14 @@ Once a day the app looks whether there is a newer version. You can turn that off
 
 **If it says this copy cannot update itself,** choose **Open the Download Page**, close the app, and install the new version over the old one, the same way as the first time.
 
+## Go back to an earlier version
+
+1. Open **Health & Settings**, find **Get Updates** and choose **Earlier Versions**.
+2. Choose a version and then **Go Back**. The app copies your settings first, closes, installs that version and opens again.
+3. If the handheld has a newer version than your computer, **Overview** offers to put your computer's version there.
+
+Your settings, paired devices and backups stay. What newer versions stored stays too: features the earlier version does not have pause until you update again. You can go back as far as 1.1.4, because older versions could lose newer settings.
+
 ## When you're done
 
 Close the window. Nothing keeps running in the background unless you turned on phone pairing.
