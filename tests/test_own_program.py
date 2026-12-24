@@ -43,6 +43,11 @@ class OwnProgram(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"LOCALAPPDATA": str(self.local), "APPDATA": str(self.menu.parents[3])})
         env.start()
         self.addCleanup(env.stop)
+        self.desktop = Path(folder.name).resolve() / "OneDrive" / "Desktop"
+        self.desktop.mkdir(parents=True)
+        place = mock.patch.object(own_program, "_desktop", return_value=self.desktop)
+        place.start()
+        self.addCleanup(place.stop)
 
     def make_shortcut(self) -> None:
         subprocess.run(
@@ -98,6 +103,33 @@ class OwnProgram(unittest.TestCase):
         self.assertTrue(arguments.strip('"').endswith("\\start\\start.pyw"), arguments)
         self.assertTrue(icon.endswith("Ally Companion.ico,0"), icon)
         self.assertFalse(own_program.renew(self.app), "a second start changes nothing")
+
+    @unittest.skipUnless(os.name == "nt", "needs Windows")
+    def test_the_program_is_not_opened_minimized(self) -> None:
+        """None of the entries that Armoury Crate SE lists is, and 1.3.1 to 1.3.4 made ours that way."""
+        self.make_shortcut()
+        self.assertTrue(own_program._opens_minimized(self.shortcut), "the launcher's own window stays out of the way")
+        self.assertTrue(own_program.renew(self.app))
+        self.assertFalse(own_program._opens_minimized(self.shortcut))
+        script = f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{self.shortcut}'); $s.WindowStyle=7; $s.Save()"
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], timeout=60, check=True)
+        self.assertTrue(own_program.renew(self.app))
+        self.assertFalse(own_program._opens_minimized(self.shortcut))
+        self.assertFalse(own_program.renew(self.app))
+
+    @unittest.skipUnless(os.name == "nt", "needs Windows")
+    def test_the_shortcut_on_the_desktop_gets_its_icon(self) -> None:
+        self.make_shortcut()
+        on_desktop = self.desktop / "Ally Companion.lnk"
+        on_desktop.write_bytes(self.shortcut.read_bytes())
+        self.assertTrue(own_program.renew(self.app))
+        target, _arguments, icon = shortcut_of(on_desktop)[:3]
+        self.assertTrue(target.endswith("Launch Ally Companion.cmd"), "this one works without the program file")
+        self.assertTrue(icon.endswith("start\\Ally Companion.ico,0"), icon)
+        self.assertFalse(own_program.renew(self.app))
+        on_desktop.unlink()
+        self.assertFalse(own_program.renew(self.app))
+        self.assertFalse(on_desktop.exists(), "one that somebody deleted stays deleted")
 
     @unittest.skipUnless(os.name == "nt", "needs Windows")
     def test_a_deleted_shortcut_stays_deleted(self) -> None:

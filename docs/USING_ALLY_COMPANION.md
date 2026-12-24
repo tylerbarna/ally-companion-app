@@ -66,7 +66,7 @@ See how long you play each game, on which days and at which times. It is off unt
 
 ### Mods
 
-Choose a game, then add `.zip` or `.7z` files by dragging them in or choosing **Add Mod**. Turn mods on and off, save sets of them as profiles, and undo changes. Games with anti-cheat are locked. For games under **Other games** the app does not know how mods work: it can only copy files into a Mods folder, which many games ignore, so follow the instructions on the mod's own page. See [Mod Manager](MOD_MANAGER.md).
+Choose a game, then add `.zip` or `.7z` files by dragging them in or choosing **Add Mod**. Turn mods on and off, save sets of them as profiles, and undo changes. Games with anti-cheat are locked. For about 500 games the app knows how mods work, and shows the steps. For games under **Other games** you choose the folder that a mod's files go into. The app suggests likely ones and shows what would change, and brings back the files a mod replaced when you turn it off. See [Mod Manager](MOD_MANAGER.md).
 
 ### Emulation
 

@@ -12,6 +12,7 @@ from ...discovery.anti_cheat import ANTI_CHEAT_BINARY_MARKERS, ANTI_CHEAT_SCAN_R
 from ...safety import MOD_ADAPTER_ALIASES
 from ...transport.base import HandheldTransport
 from ..storage import list_installed_games
+from .game_rules import describe
 from .thunderstore_games import BEPINEX_GAMES, BEPINEX_ON_XBOX
 
 DEFAULT_ANTI_CHEAT_EXCLUDES = (
@@ -206,6 +207,7 @@ def classify_moddable_games(
             ),
             "anti_cheat_protected": protected,
             "anti_cheat_unknown": unknown,
+            "mod_rules": None,
             "user_excluded": name.lower() in hidden_set or str(g.get("id") or "").lower() in hidden_set,
         }
         if protected or item["user_excluded"]:
@@ -220,6 +222,8 @@ def classify_moddable_games(
             item["exclude_reason"] = reason
             excluded.append(item)
         else:
+            if item["adapter"] == "generic":
+                item["mod_rules"] = describe(name, steam_id_of(g), str(g.get("store") or ""))
             active.append(item)
 
     return {"active": active, "excluded": excluded, "total_scanned": len(combined)}

@@ -84,8 +84,11 @@ from ..features.mods.archive import (
     parse_fomod_xml,
     read_fomod_xml_from_archive,
 )
+from ..features.mods.discovery import normalize_mod_adapter
 from ..features.mods.engines import missing_mod_note
+from ..features.mods.game_rules import loader_files
 from ..features.mods.nexus_links import download_link, remove_link, waiting_links
+from ..features.mods.placed import choose_place, place_mod
 from ..features.mods.search import search_mods, update_check_message
 from ..features.mods.sources import curated_loaders, fetch_nexus_mod_info, search_smapi_mods
 from ..features.mods.thunderstore import check_can_add, download_package, mods_to_add
@@ -214,7 +217,7 @@ from .demo_data import (
 from .native_window import end_program_soon, launch_native_or_app_window, show_running_app
 from .playnite import PlayniteImport
 from .playtime import Playtime
-from .ui import render_console_html
+from .ui import app_icon, render_console_html
 
 CSP_HEADER_VALUE = (
     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
@@ -231,7 +234,7 @@ STILL_AWAKE_MESSAGE = "The handheld is still awake. Do not put it in a bag or ca
 _LAUNCH_PAGE = (
     '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
     '<meta name="color-scheme" content="light dark">'
-    '<meta http-equiv="refresh" content="0;url=/"><title>Ally Companion</title><style>'
+    '<meta http-equiv="refresh" content="0;url=/"><title>Ally Companion</title><link rel="icon" type="image/png" href="{icon}"><style>'
     "html {{ background: {light}; }} @media (prefers-color-scheme: dark) {{ html {{ background: {dark}; }} }}"
     " a {{ color: #808080; font: 16px system-ui, sans-serif; animation: late 0s 2s both; }} @keyframes late {{ from {{ opacity: 0; }} }}"
     '</style></head><body><p><a href="/">Open Ally Companion</a></p></body></html>'
@@ -284,6 +287,12 @@ def run_sd_resume(
     count = int(res.get("files") or 0)
     reporter.update(message=f"{'1 file' if count == 1 else f'{count:,} files'} put back on {letter}: and checked.{kept}")
     return res
+
+
+def _answers(body: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the answers to a mod's own questions."""
+    answers = body.get("fomod_selections")
+    return answers if isinstance(answers, dict) else None
 
 
 def _media_export_dest(body: dict[str, Any]) -> Path:
@@ -1719,7 +1728,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 "Path=/; HttpOnly; SameSite=Strict"
             )
             light, dark = backgrounds(clean_appearance(self.state.config_snapshot().appearance))
-            self._send_html(HTTPStatus.OK, _LAUNCH_PAGE.format(light=light, dark=dark), extra_headers={"Set-Cookie": cookie})
+            self._send_html(HTTPStatus.OK, _LAUNCH_PAGE.format(light=light, dark=dark, icon=app_icon()), extra_headers={"Set-Cookie": cookie})
             return
 
         if path in ("/", "/index.html"):
@@ -2017,7 +2026,9 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     self._send_json(HTTPStatus.OK, {"mod_dir": "", "exists": False, "mods": []})
                     return
                 self._send_operational_json(
-                    list_installed_mods(transport, install_dir=install_dir, adapter=adapter)
+                    list_installed_mods(transport, install_dir=install_dir, adapter=adapter, loader=loader_files(
+                        query.get("game", [""])[0], query.get("steam", [""])[0]
+                    ) if normalize_mod_adapter(adapter) == "generic" else None)
                 )
                 return
 
@@ -2848,7 +2859,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         game = {"game_id": game_id, "game_name": game_name, "install_dir": install_dir, "adapter": adapter}
         try:
             self._stream_body_to_file(archive_file, max_bytes=DEFAULT_MOD_ARCHIVE_MAX_BYTES)
-            if self.state.demo_mode and self.state.transport_override is None:
+            if self._handheld_or_preview() is None and normalize_mod_adapter(adapter) != "generic":
                 summary = inspect_mod_archive(archive_file)
                 fomod = (
                     parse_fomod_xml(read_fomod_xml_from_archive(archive_file))
@@ -2886,6 +2897,13 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
 
     def _check_staged_mod(self, stage_id: str, archive_file: Path, game: dict[str, str]) -> dict[str, Any]:
         """Work out what installing this file would do, and keep the file ready for the person's answer."""
+        if normalize_mod_adapter(game["adapter"]) == "generic":  # no rules for this game: the person chooses the folder
+            preview = choose_place(
+                self._handheld_or_preview(), archive_file,
+                game_id=game["game_id"], game_name=game["game_name"], install_dir=game["install_dir"],
+            )
+            self.state.register_staged_mod(stage_id, archive_file)
+            return {"ok": True, "stage_id": stage_id, **preview}
         preview = install_mod_via_transport(
             self.state.make_transport(),
             archive_file,
@@ -2895,6 +2913,31 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         )
         self.state.register_staged_mod(stage_id, archive_file)
         return {"ok": True, "stage_id": stage_id, **preview}
+
+    def _handheld_or_preview(self) -> HandheldTransport | None:
+        """Return the way to the handheld, or None in Preview Mode."""
+        return None if self.state.demo_mode and self.state.transport_override is None else self.state.make_transport()
+
+    def _choose_mod_place(self, body: dict[str, Any]) -> dict[str, Any]:
+        """The same as when the file came, but with the answers to the mod's own questions."""
+        staged = self.state.get_staged_mod(str(body.get("stage_id") or ""))
+        if staged is None or not staged.is_file():
+            raise SafetyViolationError("The mod file is no longer ready. Choose it again.")
+        game = self._mod_game(body)
+        return choose_place(
+            self._handheld_or_preview(), staged, game_id=game["game_id"], game_name=game["game_name"],
+            install_dir=game["install_dir"], fomod_selections=_answers(body),
+        )
+
+    def _place_mod(self, body: dict[str, Any], staged: Path, *, dry_run: bool) -> dict[str, Any]:
+        game = self._mod_game(body)
+        own = body.get("own_folder")
+        return place_mod(
+            self._handheld_or_preview(), staged, game_id=game["game_id"], game_name=game["game_name"], install_dir=game["install_dir"],
+            folder=str(body.get("folder") or ""), own_folder=own if isinstance(own, bool) else None,
+            fomod_selections=_answers(body), dry_run=dry_run, accept_anti_cheat=body.get("accept_anti_cheat") is True,
+            preferred_data_root=self.state.config.data_root,
+        )
 
     @staticmethod
     def _mod_game(body: dict[str, Any]) -> dict[str, str]:
@@ -4029,6 +4072,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 )
                 return
 
+            if path == "/api/mods/places":
+                self._send_operational_json(self._choose_mod_place(body))
+                return
+
             if path == "/api/mods/install-staged":
                 stage_id = str(body.get("stage_id") or "").strip()
                 is_dry = bool(body.get("dry_run", False))
@@ -4040,26 +4087,30 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     else self.state.lock_manager.acquire("mods.install", holder="desktop_web")
                 )
                 with lock_ctx:
-                    staged_p = self.state.get_staged_mod(stage_id) if is_dry else self.state.pop_staged_mod(stage_id)
+                    # The dialog in which someone chooses a folder stays open when it fails, so the file is still needed.
+                    stays = is_dry or "folder" in body
+                    staged_p = self.state.get_staged_mod(stage_id) if stays else self.state.pop_staged_mod(stage_id)
                     if staged_p is None or not staged_p.is_file():
                         raise SafetyViolationError("The mod file is no longer ready. Choose it again.")
                     try:
-                        out = install_mod_via_transport(
+                        out = self._place_mod(body, staged_p, dry_run=is_dry) if "folder" in body else install_mod_via_transport(
                             transport,
                             staged_p,
                             game_id=str(body.get("game_id") or ""),
                             game_name=str(body.get("game_name") or "Game"),
                             install_dir=str(body.get("install_dir") or ""),
                             adapter=str(body.get("adapter") or "generic"),
-                            fomod_selections=body.get("fomod_selections") if isinstance(body.get("fomod_selections"), dict) else None,
+                            fomod_selections=_answers(body),
                             dry_run=is_dry,
                             preferred_data_root=data_root,
                         )
                         if not is_dry:
                             self.state.invalidate_cache()
+                            self.state.pop_staged_mod(stage_id)
+                            stays = False
                         self._send_operational_json(out)
                     finally:
-                        if not is_dry:
+                        if not stays:
                             parent = staged_p.parent
                             staged_p.unlink(missing_ok=True)
                             try:
@@ -4105,7 +4156,6 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/mods/update-check":
-                from ..features.mods.discovery import normalize_mod_adapter
 
                 raw_adapter = str(body.get("adapter") or "generic").strip()
                 game_name = str(body.get("game_name") or "").strip()
@@ -4779,12 +4829,24 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 "removed_count": 0 if is_dry else len(items), "freed_bytes": 0 if is_dry else size,
             })
             return
+        if path == "/api/mods/places":
+            self._send_json(HTTPStatus.OK, self._choose_mod_place(body))
+            return
         if path == "/api/mods/install-staged":
             stage_id = str(body.get("stage_id") or "").strip()
+            chosen: dict[str, Any] = {}
+            if "folder" in body:
+                waiting = self.state.get_staged_mod(stage_id)
+                if waiting is None:
+                    raise SafetyViolationError("The mod file is no longer ready. Choose it again.")
+                chosen = self._place_mod(body, waiting, dry_run=is_dry)
+                if is_dry:
+                    self._send_json(HTTPStatus.OK, chosen)
+                    return
             staged = self.state.pop_staged_mod(stage_id)
             mod_name, count = "Sample mod", 2
             if staged is not None:
-                mod_name, count = staged.stem, inspect_mod_archive(staged)["file_count"]
+                mod_name, count = chosen.get("mod_name") or staged.stem, inspect_mod_archive(staged)["file_count"]
                 parent = staged.parent
                 staged.unlink(missing_ok=True)
                 try:
@@ -4792,7 +4854,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 except OSError:
                     pass
             rows = self.state.demo_mods.setdefault(str(body.get("adapter") or ""), [])
-            rows[:] = [m for m in rows if m["name"] != mod_name] + [{"name": mod_name, "enabled": True, "is_dir": True}]
+            place = {"placed": True, "folder": chosen["folder"], "file_count": count} if chosen else {}
+            rows[:] = [m for m in rows if m["name"] != mod_name] + [{"name": mod_name, "enabled": True, "is_dir": True, **place}]
             self._send_json(
                 HTTPStatus.OK,
                 {"ok": True, "dry_run": False, "mod_name": mod_name, "installed_files": count},

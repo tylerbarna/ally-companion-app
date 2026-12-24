@@ -397,19 +397,19 @@ class CommandLineTests(_AppCase):
         with (
             mock.patch.object(cli, "_build_transport", return_value=self.tx),
             mock.patch.object(cli, "_resolve_game_for_mods", return_value={"name": "Oak", "install_dir": "C:/Games/Oak"}) as game,
-            mock.patch.object(cli, "toggle_or_remove_mod_via_transport", change), mock.patch.object(cli, "install_mod_via_transport", change),
+            mock.patch.object(cli, "toggle_or_remove_mod_via_transport", change), mock.patch.object(cli, "place_mod", change),
             mock.patch.object(cli, "rollback_mod_backup_via_transport", change),
             mock.patch.object(cli, "list_mod_backups", return_value={"backups": [{"backup_id": "b", "game_name": "Oak"}]}),
             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()),
         ):
             for number, words in enumerate((
-                ["toggle", "Map", "--action", "disable"], ["remove", "Map", "--apply"], ["install", "a.zip", "--apply"], ["rollback", "b", "--apply"],
+                ["toggle", "Map", "--action", "disable"], ["remove", "Map", "--apply"], ["install", "a.zip", "--folder", "Data", "--apply"], ["rollback", "b", "--apply"],
             ), 1):
                 with self.subTest(words=words):
                     self.assertEqual(cli.main(["mods", *words]), 0)
                     self.assertEqual(done[-1][1], number)
                     self.play_on()
-            for words in (["remove", "Map"], ["install", "a.zip"], ["rollback", "b"]):  # only looks
+            for words in (["remove", "Map"], ["install", "a.zip", "--folder", "Data"], ["rollback", "b"]):  # only looks
                 cli.main(["mods", *words])
             self.assertEqual(len(self.made()), 4)
             game.return_value = {"name": "Maple", "install_dir": ""}

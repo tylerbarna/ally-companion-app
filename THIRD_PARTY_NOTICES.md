@@ -18,6 +18,15 @@ The Mac app and the source code get these from PyPI. The Windows downloads conta
 | **[Lucide](https://lucide.dev)** icons | 0.468.0 | ISC, parts from Feather under MIT | The icons on tabs and buttons, as drawings in `ally_companion/web/icons.py`. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022. |
 | **[`pywebview`](https://github.com/r0x0r/pywebview)** *(optional `desktop` extra)* | `>=5.0` | BSD-3-Clause | Optional standalone native WebView window wrapper when launching `ally-companion web --app`. Not in the Windows downloads. |
 
+Two community projects are the source of facts in `ally_companion/features/mods/known_games.py`. None of their code is included:
+
+| Project | License | Used for |
+| :--- | :--- | :--- |
+| **[modorganizer-basic_games](https://github.com/ModOrganizer2/modorganizer-basic_games)** | MIT, Copyright 2020 Holt59 | The folder that mods go into, for some games |
+| **[AreWeAntiCheatYet](https://github.com/AreWeAntiCheatYet/AreWeAntiCheatYet)** | MIT, Copyright © 2021 Starz0r, Curve | Which games are known to use anti-cheat protection |
+
+Both under the MIT License: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 The Windows downloads also contain:
 
 | Part | License | Used for |

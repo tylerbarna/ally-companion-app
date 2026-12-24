@@ -599,8 +599,8 @@ console.log(JSON.stringify(seen));"""
         run = subprocess.run(["node", "-"], input=js, capture_output=True, encoding="utf-8", timeout=30, check=False)
         self.assertEqual(json.loads(run.stdout or "null"), [["Choose one.", "buttons"], None, ["Bad.", "buttons"], None, None], run.stderr)
 
-    def test_games_the_app_does_not_know_are_not_promised_working_mods(self) -> None:
-        """160 of the 175 games on a real handheld are like this, and only 5 of those have a Mods folder."""
+    def test_games_the_app_does_not_know_ask_for_the_folder(self) -> None:
+        """160 of the 175 games on a real handheld are like this."""
         html = ui.render_console_html("t")
 
         def _js(start: str, end: str = "\n}\n") -> str:
@@ -610,27 +610,25 @@ console.log(JSON.stringify(seen));"""
         js = """
 const els = {}; const document = {getElementById: (id) => els[id] ||= {value: ""}};
 const esc = String, safeHttpsUrl = String, fmtGib = String, TRASH_ICON = "", modUpdates = new Map();
-let fomodSession, installedMods = [], installedModDirThere = false, game = {name: "Celeste 64", adapter: "generic"}, asked = "";
-const getSelectedGameObj = () => game, countFiles = (n) => `${n} files`, openConfirm = (title, action, body) => { asked = body; };
+let fomodSession, installedMods = [], game = {name: "Celeste 64", adapter: "generic"}, asked = "";
+const getSelectedGameObj = () => game, countFiles = (n) => `${n} files`, openConfirm = (title, action, body) => { asked = body; }, openPlaceDialog = (staged) => { asked = "folder for " + staged.mod_name; };
 """ + _js("const MOD_KIND_LABELS", "};\n") + _js("function hasKnownModTool(") + _js("function renderInstalledMods(") + _js("function reviewStagedMod(") + _js("function nextFomodStep(") + """
 const page = () => { renderInstalledMods(); return els.installedModsBody.innerHTML; };
-const ask = () => { reviewStagedMod({mod_name: "M", target_mod_dir: "D"}, game); return asked; };
+const ask = () => { reviewStagedMod({mod_name: "M", target_mod_dir: "D", choose_folder: game.adapter === "generic"}, game); return asked; };
 const out = {none: page(), ask: ask()};
-installedModDirThere = true; out.folder = page();
-installedMods = [{name: "M", enabled: true}]; out.added = page();
-installedMods = []; installedModDirThere = false; game = {name: "Stardew Valley", adapter: "smapi"};
+installedMods = [{name: "M", enabled: true, placed: true, folder: "Data/maps", file_count: 2, unfinished: true}]; out.added = page();
+installedMods = []; game = {name: "Stardew Valley", adapter: "smapi"};
 out.known = page(); out.askKnown = ask();
 console.log(JSON.stringify(out));"""
         run = subprocess.run(["node", "-"], input=js, capture_output=True, encoding="utf-8", timeout=30, check=False)
         self.assertEqual(run.returncode, 0, run.stderr)
         out = json.loads(run.stdout)
-        self.assertIn("Celeste 64 has no Mods folder", out["none"])
-        self.assertIn("Add Mod Anyway", out["none"])
-        self.assertIn("does not know whether Celeste 64 looks for mods there", out["ask"])
-        self.assertIn("Check on the mod's own page", out["folder"])
+        self.assertIn("you choose one", out["none"])
+        self.assertEqual(out["ask"], "folder for M")
+        self.assertIn("2 files · In Data/maps · A change was cut off", out["added"])
         self.assertIn("cannot tell whether this game uses them", out["added"])
         self.assertIn("Drop a .zip or .7z file here", out["known"])
-        self.assertNotIn("does not know", out["known"] + out["askKnown"])
+        self.assertIn("Goes to: D", out["askKnown"])
 
 
 if __name__ == "__main__":

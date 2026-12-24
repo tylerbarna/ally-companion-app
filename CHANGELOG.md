@@ -2,6 +2,20 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.4.0
+
+Mods for many more games, and for any game the app doesn't know.
+
+- **A guide for about 500 games:** the app knows how mods work for many more games, among them Skyrim, Fallout 4, The Witcher 3, RimWorld and Bannerlord. It suggests the right folder, links to the loader a game needs, and lists the other steps. If a game needs a mod tool of its own or reads its mods from another place, it says so.
+- **You choose the folder for any other game:** under **Other games**, **Add Mod** now asks where the mod's files go. The app looks at the mod and at the game, suggests folders and says why. You can also type any other folder of the game.
+- **You see it first:** a preview shows where each file goes and which files of the game it replaces.
+- **Nothing is lost:** turn the mod off or remove it, and the game's own files come back. If the game was updated in the meantime, the newer file stays. **Undo** and **Profiles** work for these mods too.
+- **Warnings where they matter:** for games known to use anti-cheat protection, for mods that contain programs, and when a mod needs a loader that isn't there.
+- **On the handheld,** the app's window now has its own icon in the taskbar instead of the browser's globe, and so does the shortcut on the desktop.
+- **For Armoury Crate SE:** the Start menu entry is now set up like the entries that Armoury Crate lists. After the update, open Ally Companion on the handheld once, then look for it in Armoury Crate again.
+
+The mod's own page still says which folder is right. Thanks to the people behind Mod Organizer 2 and Are We Anti-Cheat Yet, whose lists help here.
+
 ## 1.3.4
 
 Reporting a problem is easier, and small fixes, mostly for things that go wrong rarely.

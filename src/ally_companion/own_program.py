@@ -128,8 +128,45 @@ def _leads_to(shortcut: Path, end: str) -> bool:
     return end.lower().encode("ascii") in data or end.lower().encode("utf-16-le") in data
 
 
+def _opens_minimized(shortcut: Path) -> bool:
+    """Read how a shortcut opens its program: 4 bytes at a fixed place, where 7 means minimized."""
+    return shortcut.read_bytes()[60:64] == b"\x07\0\0\0"
+
+
+def _desktop() -> Path | None:
+    """The desktop's folder, which can be inside OneDrive."""
+    if sys.platform != "win32":
+        return None
+    import winreg
+
+    with contextlib.suppress(OSError), winreg.OpenKey(
+        winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+    ) as key:
+        return Path(os.path.expandvars(str(winreg.QueryValueEx(key, "Desktop")[0])))
+    return None
+
+
+def _write_shortcut(app_dir: Path, *options: str) -> bool:
+    done = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(app_dir / SHORTCUT_SCRIPT), *options],
+        timeout=60, check=False, capture_output=True, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    return done.returncode == 0
+
+
+def _give_desktop_shortcut_its_icon(app_dir: Path) -> bool:
+    """The shortcut on the desktop is made before there is an icon file, and a .cmd file has no icon of its own."""
+    desktop = _desktop()
+    shortcut = desktop / f"{NAME}.lnk" if desktop else None
+    if shortcut is None or not shortcut.is_file() or not (app_dir.parent / "start" / f"{NAME}.ico").is_file():
+        return False
+    if not _leads_to(shortcut, f"\\AllyCompanion\\app\\launchers\\{CMD.name}") or _leads_to(shortcut, f"\\start\\{NAME}.ico"):
+        return False
+    return _write_shortcut(app_dir, "-DesktopOnly", "-DesktopDir", str(desktop))
+
+
 def renew(app_dir: Path | None = None) -> bool:
-    """Let the app's Start menu shortcut lead to the program file. Return whether it was changed.
+    """Let the app's Start menu shortcut lead to the program file. Return whether a shortcut was changed.
 
     Only for the copy in ``%LOCALAPPDATA%\\AllyCompanion\\app``, and only a shortcut to that copy. Setup.exe makes one of the
     same name for its own copy, and who deleted the shortcut does not want it back.
@@ -143,20 +180,16 @@ def renew(app_dir: Path | None = None) -> bool:
     shortcut = menu / f"{NAME}.lnk"
     try:
         if not shortcut.is_file():
-            return False
+            return _give_desktop_shortcut_its_icon(here)
         to_program = _leads_to(shortcut, f"\\AllyCompanion\\start\\{NAME}.exe")
         if not to_program and not _leads_to(shortcut, f"\\AllyCompanion\\app\\launchers\\{CMD.name}"):
             return False
-        if to_program == (make(here) is not None):
-            return False
-        done = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(here / SHORTCUT_SCRIPT),
-             "-StartMenuOnly", "-ProgramsDir", str(menu)],
-            timeout=60, check=False, capture_output=True, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        changed = False
+        if to_program != (make(here) is not None) or (to_program and _opens_minimized(shortcut)):
+            changed = _write_shortcut(here, "-StartMenuOnly", "-ProgramsDir", str(menu))
+        return _give_desktop_shortcut_its_icon(here) or changed
     except (OSError, subprocess.SubprocessError):
         return False
-    return done.returncode == 0
 
 
 def renew_soon() -> None:

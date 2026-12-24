@@ -15,7 +15,6 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from ...device_lock import device_operation
 from ...discovery.anti_cheat import ANTI_CHEAT_SCAN_REMOTE_PY
 from ...discovery.paths import discover_environment
 from ...safety import (
@@ -23,7 +22,6 @@ from ...safety import (
     REMOTE_FILE_HELPERS,
     REMOTE_WIN_LONG_PATH_PREAMBLE,
     SafetyViolationError,
-    assert_remote_answer,
     assert_safe_archive_member,
     assert_safe_steam_appid,
     assert_safe_windows_target,
@@ -49,7 +47,19 @@ from .archive import (
     plan_fomod_install,
     read_fomod_xml_from_archive,
 )
+from .common import (
+    MOD_CHANGE_TIMEOUT_SECONDS,
+    REMOTE_MOD_STATE_SNIPPET,
+    _game_folder,
+    _is_archive_clutter_member,
+    _run_mod_change,
+    _validate_remote_target_allow_posix,
+    _walk_regular_files,
+    _with_xbox_content,
+    repack,
+)
 from .discovery import is_anti_cheat_protected
+from .placed import PLACED_SNIPPET, changed_note
 
 ADAPTER_LABELS = {
     "smapi": "Stardew Valley (SMAPI)",
@@ -75,38 +85,6 @@ def _detach_link_or_junction(path: Path | str) -> None:
         os.unlink(raw)
     except (PermissionError, IsADirectoryError, OSError):
         os.rmdir(raw)
-
-
-def _walk_regular_files(root_dir: Path) -> list[Path]:
-    """Collect regular non-symlink, non-junction files under root_dir."""
-    found: list[Path] = []
-    try:
-        if _is_link_or_junction(root_dir) or not root_dir.is_dir():
-            return found
-    except OSError:
-        return found
-    try:
-        walker = os.walk(root_dir, onerror=lambda _e: None)
-    except OSError:
-        return found
-    for dirpath, dirnames, filenames in walker:
-        kept_dirs: list[str] = []
-        for dname in dirnames:
-            dp = Path(dirpath) / dname
-            try:
-                if not _is_link_or_junction(dp):
-                    kept_dirs.append(dname)
-            except OSError:
-                continue
-        dirnames[:] = kept_dirs
-        for fname in sorted(filenames):
-            fp = Path(dirpath) / fname
-            try:
-                if not _is_link_or_junction(fp) and fp.is_file():
-                    found.append(fp)
-            except OSError:
-                continue
-    return found
 
 
 def _break_hardlink_if_needed(path: Path) -> bool:
@@ -144,23 +122,8 @@ def _clear_ro_on_rmtree(func: Any, path: str, _exc_info: Any) -> None:
         pass
 
 
-def _validate_remote_target_allow_posix(raw_path: str) -> str:
-    return assert_safe_windows_target(raw_path)
-
-
-def _with_xbox_content(folder: str) -> str:
-    """The Xbox app keeps a game's program one folder further in, and mods only work beside the program."""
-    is_xbox = re.search(r"[\\/]XboxGames[\\/][^\\/]+[\\/]?$", folder, re.IGNORECASE)
-    return _join_remote_path(folder, "Content") if is_xbox else folder
-
-
 # Steam's Hollow Knight has the first folder; the Xbox app's and GOG's have the second.
 HOLLOW_KNIGHT_DATA = ("hollow_knight_Data", "Hollow Knight_Data")
-
-
-def _game_folder(install_dir: str) -> str:
-    """Return the folder with the game's program, checked for safety."""
-    return _with_xbox_content(_validate_remote_target_allow_posix(install_dir))
 
 
 def _normalize_adapter_name(adapter: str) -> str:
@@ -212,132 +175,6 @@ def resolve_mod_folder(
     return _join_remote_path(clean_install, *parts)
 
 
-# Changes to large mods on microSD take a while; a lost connection is detected separately by the SSH keepalive.
-MOD_CHANGE_TIMEOUT_SECONDS = 1800
-
-# Runs on the handheld after REMOTE_WIN_LONG_PATH_PREAMBLE.
-REMOTE_MOD_STATE_SNIPPET = r"""
-import errno, json, os, posixpath, re, shutil, stat, sys
-
-def _path_key(p):
-    return os.path.normcase(os.path.abspath(p))
-
-def _write_json_atomic(path, payload):
-    tmp = _safe_temp_sibling(path, f".{os.getpid()}.tmp")
-    try:
-        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(json.dumps(payload, indent=2) + "\n")
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-
-def _list_tree_strict(root):
-    # Every regular file under root. An unreadable folder raises, so nothing is deleted without a backup.
-    def on_err(err):
-        raise RuntimeError(f"Could not read {getattr(err, 'filename', '') or root}, so nothing was changed: {err}")
-    out = []
-    for r, dnames, fnames in os.walk(root, onerror=on_err):
-        dnames[:] = sorted(d for d in dnames if not _safe_islink(os.path.join(r, d)))
-        for fn in sorted(fnames):
-            fp = os.path.join(r, fn)
-            if not _safe_islink(fp):
-                out.append(fp)
-    return out
-
-def _force_unlink(fp):
-    # Unlinking never touches the data of other hard links to the same file.
-    try:
-        os.unlink(fp)
-    except PermissionError:
-        os.chmod(fp, stat.S_IWRITE | stat.S_IRUSR)
-        os.unlink(fp)
-
-def _remove_empty_dirs(root):
-    if not root or not os.path.isdir(root) or _safe_islink(root):
-        return
-    for r, _dn, _fn in os.walk(root, topdown=False, onerror=lambda _e: None):
-        try:
-            if not _safe_islink(r):
-                os.rmdir(r)
-        except OSError:
-            pass
-
-def _is_cross_volume(exc):
-    return getattr(exc, "errno", None) == errno.EXDEV or getattr(exc, "winerror", None) == 17
-
-def _move_item(src, dst):
-    # A rename either happens completely or not at all; only a move to another drive needs a copy.
-    try:
-        os.rename(src, dst)
-        return
-    except OSError as exc:
-        if not _is_cross_volume(exc):
-            raise
-    tmp = _safe_temp_sibling(dst, f".ally_move.{os.getpid()}.tmp")
-    try:
-        if os.path.isdir(src):
-            shutil.copytree(src, tmp, symlinks=True)
-        else:
-            shutil.copy2(src, tmp)
-        os.rename(tmp, dst)
-    except BaseException:
-        if os.path.isdir(tmp):
-            shutil.rmtree(tmp, ignore_errors=True)
-        elif os.path.lexists(tmp):
-            _force_unlink(tmp)
-        raise
-    if os.path.isdir(src):
-        shutil.rmtree(src)
-    else:
-        _force_unlink(src)
-
-def _toggle_tracked_mod(t_fp, t_meta, pairs, enable, journal, asides):
-    # pairs is [(live path, disabled path)]. Also finishes a toggle that was interrupted partway.
-    wanted = [(d, l) if enable else (l, d) for l, d in pairs]
-    moves = [(a, b) for a, b in wanted if os.path.isfile(a) and not _safe_islink(a)]
-    if not moves and not any(os.path.isfile(b) for _a, b in wanted):
-        raise RuntimeError(f"{'Disabled' if enable else 'Active'} mod files not found: {t_meta.get('mod_name')}")
-    for src, dst in moves:
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        if _safe_islink(dst) or os.path.isdir(dst):
-            raise RuntimeError(f"A folder or link is in the way of a mod file: {dst}")
-        if os.path.lexists(dst):
-            aside = _safe_temp_sibling(dst, f".ally_aside.{os.getpid()}.tmp")
-            os.rename(dst, aside)
-            journal.append(("move", dst, aside))
-            asides.append(aside)
-        _move_item(src, dst)
-        journal.append(("move", src, dst))
-    journal.append(("meta", t_fp, dict(t_meta)))
-    t_meta["enabled"] = bool(enable)
-    _write_json_atomic(t_fp, t_meta)
-
-def _undo_journal(journal):
-    # Returns what could not be put back.
-    failed = []
-    for step in reversed(journal):
-        try:
-            if step[0] == "move":
-                _kind, src, dst = step
-                if os.path.lexists(src):
-                    raise OSError(f"{src} already exists")
-                os.makedirs(os.path.dirname(src), exist_ok=True)
-                _move_item(dst, src)
-            else:
-                _write_json_atomic(step[1], step[2])
-        except OSError as exc:
-            failed.append(f"{step[1]} ({exc})")
-    return failed
-
-def _undo_note(failed):
-    if not failed:
-        return "Everything was put back as it was."
-    return f"{len(failed)} item(s) could not be put back: " + "; ".join(failed[:5])
-"""
-
 # Removes the folders of a mod that are empty after its files are gone.
 _REMOTE_PRUNE_SNIPPET = r"""
 structural_dirs = {"r6", "bin", "red4ext", "engine", "mods", "archive", "pc", "mod", "bepinex", "plugins", "config", "patchers", "core"}
@@ -378,27 +215,8 @@ _REMOTE_MOD_PRELUDE = (
     + REMOTE_WIN_LONG_PATH_PREAMBLE
     + "\nenable_remote_win_long_paths()\n"
     + REMOTE_MOD_STATE_SNIPPET
+    + PLACED_SNIPPET
 )
-
-
-def _run_mod_change(
-    transport: HandheldTransport,
-    script: str,
-    *,
-    operation: str,
-    action: str,
-    error_default: str,
-    timeout: int,
-) -> dict[str, Any]:
-    """Run one changing script while holding the handheld-side lease, and explain a lost answer."""
-    with device_operation(transport, operation):
-        res = transport.run_python(script, timeout=timeout)
-    assert_remote_answer(
-        res,
-        action,
-        "Check the mod list and the newest entry in the mod backups before trying again.",
-    )
-    return parse_remote_json_result(res, error_default, require_ok=True)
 
 
 def _probe_remote_mod_context(
@@ -486,9 +304,13 @@ def list_installed_mods(
     install_dir: str,
     adapter: str = "generic",
     *,
+    loader: list[Any] | None = None,
     timeout: int = 15,
 ) -> dict[str, Any]:
-    """List installed mods and disabled mods inside a discovered game directory."""
+    """List installed mods and disabled mods inside a discovered game directory.
+
+    ``loader`` is what ``game_rules.loader_files`` says about a game that has no mod tool of its own here.
+    """
     install_dir = _game_folder(install_dir)
     clean_adapter = _normalize_adapter_name(adapter)
     if is_anti_cheat_protected("", install_dir):
@@ -500,6 +322,8 @@ def list_installed_mods(
         "import json, os\n"
         + REMOTE_WIN_LONG_PATH_PREAMBLE
         + "\nenable_remote_win_long_paths()\n"
+        + REMOTE_MOD_STATE_SNIPPET
+        + PLACED_SNIPPET
         + r"""
 install_dir = %s
 adapter = %s
@@ -600,6 +424,9 @@ for base_root in candidate_bases:
                 "file_count": len(m_files),
             })
 
+placed_rows = _placed_rows(install_dir)
+placed_claims = _placed_claims(install_dir, mod_dir) if placed_rows and mod_dir else set()
+
 def scan(d, enabled):
     items = []
     if not _safe_isdir(d):
@@ -614,7 +441,7 @@ def scan(d, enabled):
             continue
         if adapter == "bg3" and low_n == "info.json":
             continue
-        if low_n in claimed_mod_dir_names:
+        if low_n in claimed_mod_dir_names or (enabled and low_n in placed_claims):
             continue
         full = os.path.join(d, name)
         is_d = _safe_isdir(full)
@@ -678,11 +505,14 @@ def _steam_starts(app_id, program):
         return False
     return None
 
-all_mods = tracked_rows + scan(mod_dir, True) + scan(dis_dir, False)
-result = {"mod_dir": mod_dir, "exists": _safe_isdir(mod_dir) or bool(tracked_rows), "mods": all_mods}
+all_mods = placed_rows + tracked_rows + scan(mod_dir, True) + scan(dis_dir, False)
+result = {"mod_dir": mod_dir, "exists": _safe_isdir(mod_dir) or bool(tracked_rows or placed_rows), "mods": all_mods}
 if loader and _safe_isdir(install_dir):
-    found = any(os.path.exists(os.path.join(install_dir, *f.split("/"))) for f in loader[1])
+    import glob
+    found = any(glob.glob(os.path.join(glob.escape(install_dir), *f.split("/"))) for f in loader[1])
     result["loader"] = {"name": loader[0], "installed": found}
+    if len(loader) > 2:
+        result["loader"].update(page_url=loader[2], needed_by_all=loader[3], can_be_added=loader[4])
     if adapter == "smapi":
         starts = _steam_starts("413150", loader[1][0])
         if found:
@@ -716,7 +546,7 @@ print(json.dumps(result))
         json.dumps(clean_adapter),
         json.dumps(fallback_dir),
         ANTI_CHEAT_SCAN_REMOTE_PY,
-        json.dumps(LOADER_FILES.get(clean_adapter, [])),
+        json.dumps(loader or LOADER_FILES.get(clean_adapter, [])),
         json.dumps(HOLLOW_KNIGHT_DATA),
     )
     )
@@ -981,21 +811,6 @@ def get_backup_root_label(transport: HandheldTransport, preferred_data_root: str
 
 _CYBERPUNK_INSTALL_ROOT_DIRS = frozenset({"r6", "bin", "red4ext", "engine", "mods"})
 _BEPINEX_INSTALL_ROOT_SUBS = frozenset({"config", "patchers", "core"})
-
-
-def _is_archive_clutter_member(member_path: str) -> bool:
-    raw = (member_path or "").replace("\\", "/").strip().strip("/")
-    if not raw:
-        return True
-    base = posixpath.basename(raw)
-    low = raw.lower()
-    return (
-        low == "__macosx"
-        or low.startswith("__macosx/")
-        or "/__macosx/" in low
-        or base.lower() in (".ds_store", "thumbs.db")
-        or base.startswith("._")
-    )
 
 
 def _strip_ci_prefix(rel_path: str, prefixes: tuple[str, ...]) -> str:
@@ -1499,31 +1314,9 @@ print(json.dumps({"overwrite_count": cnt}))
     remote_mod_backups = _join_remote_path(env.backup_root, "ModBackups")
 
     with tempfile.TemporaryDirectory() as local_tmp:
-        tmp_root = Path(local_tmp)
-        raw_dir = tmp_root / "raw"
-        extract_mod_archive_to_staging(archive_p, raw_dir, max_bytes=max_bytes, timeout=timeout)
-        raw_resolved = raw_dir.resolve()
-
-        index_lower: dict[str, Path] = {}
-        for fp in _walk_regular_files(raw_resolved):
-            rel_key = fp.relative_to(raw_resolved).as_posix().lower()
-            index_lower[rel_key] = fp
-
-        norm_zip_path = tmp_root / safe_zip_name
-        materialized_bytes = 0
-        with zipfile.ZipFile(norm_zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfw:
-            for src_member, rel_dest in plan_pairs:
-                safe_src = assert_safe_archive_member(src_member)
-                safe_dst = assert_safe_archive_member(rel_dest)
-                src_fp = index_lower.get(safe_src.lower())
-                if src_fp is None or not src_fp.is_file():
-                    raise SafetyViolationError("The mod file could not be read completely. Download it again.")
-                materialized_bytes += int(src_fp.stat().st_size)
-                if materialized_bytes > max_bytes:
-                    raise SafetyViolationError("This mod is larger than 2 GiB when unpacked, which is more than this app installs.")
-                zfw.write(src_fp, arcname=safe_dst)
-
-        transport.upload_file(norm_zip_path, remote_staging_zip, chunk_size=chunk_size)
+        packed = Path(local_tmp) / safe_zip_name
+        repack(archive_p, plan_pairs, packed, max_bytes=max_bytes, timeout=timeout)
+        transport.upload_file(packed, remote_staging_zip, chunk_size=chunk_size)
 
     py_apply = (
         "import datetime, hashlib, json, os, posixpath, re, shutil, stat, sys, zipfile\n"
@@ -1987,6 +1780,7 @@ def toggle_or_remove_mod_via_transport(
         + REMOTE_WIN_LONG_PATH_PREAMBLE
         + "\nenable_remote_win_long_paths()\n"
         + REMOTE_MOD_STATE_SNIPPET
+        + PLACED_SNIPPET
         + _REMOTE_PRUNE_SNIPPET
         + r"""
 mod_dir = %s
@@ -2085,8 +1879,24 @@ def _find_tracked_manifest():
     return None
 
 try:
-    tracked_hit = _find_tracked_manifest()
-    if tracked_hit is not None:
+    placed_hit = _placed_find(install_dir, mod_name)
+    tracked_hit = None if placed_hit else _find_tracked_manifest()
+    if placed_hit:
+        p_home, p_meta = placed_hit
+        p_name, answer = os.path.basename(p_home), {"ok": True, "dry_run": dry_run, "mod": os.path.basename(p_home)}
+        if action == "remove":
+            answer.update(action="remove", file_count=len(p_meta["files"]))
+            if not dry_run:
+                b_id, changed = _placed_replace(
+                    install_dir, p_name, None, False, backups=backups_root, label="remove", game_name=game_name
+                )
+                answer.update(action="removed", backup_id=b_id, backup_manifest="", hardlinks_broken=0, changed=changed)
+        else:
+            answer["action"] = action + "d"
+            if not dry_run:
+                answer["changed"] = _placed_switch_safely(install_dir, p_home, p_meta, action == "enable")
+        print(json.dumps(answer))
+    elif tracked_hit is not None:
         base_root, t_meta_fp, t_meta = tracked_hit
         t_name = str(t_meta.get("mod_name") or mod_name).strip()
         t_enabled = bool(t_meta.get("enabled", True))
@@ -2102,6 +1912,7 @@ try:
                 raise RuntimeError(f"Tracked mod file escaped target root: {rf}")
             dis_fp = os.path.abspath(os.path.join(dis_stage, *segs))
             validated_tfiles.append((rel_norm, live_fp, dis_fp))
+        _placed_keep_out(install_dir, [l for _r, l, _d in validated_tfiles])
 
         if action in ("disable", "enable"):
             turn_on = action == "enable"
@@ -2217,6 +2028,7 @@ try:
                     "backup_manifest": manifest_path,
                 }))
     elif action == "disable":
+        _placed_keep_out(install_dir, [active_item])
         if not os.path.lexists(active_item):
             raise RuntimeError(f"{mod_name} is no longer in the Mods folder. Choose Refresh.")
         if os.path.lexists(disabled_item):
@@ -2238,6 +2050,7 @@ try:
         target = active_item if os.path.lexists(active_item) else (disabled_item if os.path.lexists(disabled_item) else "")
         if not target:
             raise RuntimeError(f"{mod_name} is no longer there. Choose Refresh.")
+        _placed_keep_out(install_dir, [target])
         target_is_link = _safe_islink(target)
         files = []
         if not target_is_link and os.path.isfile(target):
@@ -2321,7 +2134,7 @@ except Exception as exc:
     if dry_run:
         res = transport.run_python(py, timeout=timeout)
         return parse_remote_json_result(res, "Mod operation failed.", require_ok=True)
-    return _run_mod_change(
+    done = _run_mod_change(
         transport,
         py,
         operation=f"mods.{action}",
@@ -2329,6 +2142,7 @@ except Exception as exc:
         error_default="Mod operation failed.",
         timeout=timeout,
     )
+    return {**done, "warnings": changed_note(done)} if done.get("changed") else done
 
 
 def list_mod_backups(
@@ -2379,7 +2193,7 @@ for name in sorted(_safe_listdir(backups_dir), reverse=True):
             "mod_name": str(meta.get("mod_name") or ""),
             "target": str(meta.get("target") or ""),
             "created_at": str(meta.get("created_at") or ""),
-            "file_count": len(entries) + len(created_list),
+            "file_count": len(entries) + len(created_list) or len((meta.get("placed") or {}).get("files") or {}),
             "total_bytes": total_b,
         })
     except (OSError, ValueError):
@@ -2415,6 +2229,8 @@ def rollback_mod_backup_via_transport(
         + REMOTE_WIN_LONG_PATH_PREAMBLE
         + "\nenable_remote_win_long_paths()\n"
         + REMOTE_MOD_STATE_SNIPPET
+        + PLACED_SNIPPET
+        + ANTI_CHEAT_SCAN_REMOTE_PY
         + r"""
 backups_dir = %s
 backup_id = %s
@@ -2506,6 +2322,13 @@ try:
         raise RuntimeError(f"Mod backup manifest not found: {backup_id}")
     with open(mpath, "r", encoding="utf-8") as fh:
         manifest = json.loads(fh.read())
+    if isinstance(manifest.get("placed"), dict):
+        _validate_dest(str(manifest.get("target") or ""))
+        print(json.dumps({
+            "ok": True, "dry_run": dry_run, "backup_id": backup_id, "action": str(manifest.get("action") or ""),
+            **_placed_undo(manifest, entry_dir, backups_dir, dry_run),
+        }))
+        sys.exit(0)
     entries = manifest.get("entries")
     if not isinstance(entries, list):
         raise RuntimeError("Malformed mod backup manifest.")
@@ -2785,7 +2608,7 @@ except Exception as exc:
     if dry_run:
         res = transport.run_python(py, timeout=timeout)
         return parse_remote_json_result(res, "Mod rollback failed.", require_ok=True)
-    return _run_mod_change(
+    done = _run_mod_change(
         transport,
         py,
         operation="mods.rollback",
@@ -2793,6 +2616,7 @@ except Exception as exc:
         error_default="Mod rollback failed.",
         timeout=timeout,
     )
+    return {**done, "warnings": changed_note(done)} if done.get("changed") else done
 
 
 def check_game_update_mod_guard(
@@ -3225,11 +3049,15 @@ for base_root in (install_dir, mod_dir):
             else:
                 tracked_disabled.add(m_name)
 
-def _filter_mod_entries(items):
+for p_name, _p_home, p_meta in _placed_all(install_dir):
+    (tracked_enabled if p_meta.get("enabled") else tracked_disabled).add(p_name)
+placed_claims = _placed_claims(install_dir, mod_dir) if mod_dir else set()
+
+def _filter_mod_entries(items, claims=()):
     out = []
     for n in items:
         nl = n.lower()
-        if nl in ignored_names or nl in claimed_mod_dir_names or n.startswith("."):
+        if nl in ignored_names or nl in claimed_mod_dir_names or nl in claims or n.startswith("."):
             continue
         if adapter == "bg3" and nl == "info.json":
             continue
@@ -3237,7 +3065,7 @@ def _filter_mod_entries(items):
     return out
 
 dis_dir = mod_dir + ".disabled"
-enabled = sorted(tracked_enabled | set(_filter_mod_entries(_safe_listdir(mod_dir))))
+enabled = sorted(tracked_enabled | set(_filter_mod_entries(_safe_listdir(mod_dir), placed_claims)))
 disabled = sorted(tracked_disabled | set(_filter_mod_entries(_safe_listdir(dis_dir))))
 
 os.makedirs(profiles_dir, exist_ok=True)
@@ -3393,11 +3221,17 @@ for base_root in (install_dir, mod_dir):
             else:
                 tracked_disabled.add(m_name)
 
-def _filter_set(items):
+placed_map = {}
+for p_name, p_home, p_meta in _placed_all(install_dir):
+    placed_map[p_name] = (p_home, p_meta)
+    (tracked_enabled if p_meta.get("enabled") else tracked_disabled).add(p_name)
+placed_claims = _placed_claims(install_dir, mod_dir) if mod_dir else set()
+
+def _filter_set(items, claims=()):
     out = set()
     for n in items:
         nl = n.lower()
-        if nl in ignored_names or nl in claimed_mod_dir_names or n.startswith("."):
+        if nl in ignored_names or nl in claimed_mod_dir_names or nl in claims or n.startswith("."):
             continue
         if adapter == "bg3" and nl == "info.json":
             continue
@@ -3405,7 +3239,7 @@ def _filter_set(items):
     return out
 
 dis_dir = mod_dir + ".disabled"
-cur_enabled = tracked_enabled | _filter_set(_safe_listdir_set(mod_dir))
+cur_enabled = tracked_enabled | _filter_set(_safe_listdir_set(mod_dir), placed_claims)
 cur_disabled = tracked_disabled | _filter_set(_safe_listdir_set(dis_dir))
 
 to_disable = sorted(m for m in cur_enabled if m in wanted_disabled or (wanted_enabled and m not in wanted_enabled))
@@ -3415,7 +3249,7 @@ to_enable = sorted(m for m in cur_disabled if m in wanted_enabled)
 skipped = []
 for names, src_dir, dst_dir in ((to_disable, mod_dir, dis_dir), (to_enable, dis_dir, mod_dir)):
     for m in list(names):
-        if m not in tracked_map and os.path.lexists(os.path.join(dst_dir, m)):
+        if m not in tracked_map and m not in placed_map and os.path.lexists(os.path.join(dst_dir, m)):
             names.remove(m)
             skipped.append({"mod": m, "reason": f"It is in both {src_dir} and {dst_dir}. Remove one copy first."})
 missing_mods = sorted(m for m in wanted_enabled if m not in cur_enabled and m not in cur_disabled)
@@ -3455,18 +3289,24 @@ asides = []
 current = ""
 try:
     for enable, names in ((False, to_disable), (True, to_enable)):
-        for current in names:
+        # Mods in a chosen folder can be inside other mods, so they go off first and on last.
+        for current in sorted(names, key=lambda m: ((m in placed_map) == enable, m)):
+            if current in placed_map:
+                _placed_switch(install_dir, *placed_map[current], enable, journal)
+                continue
             if current in tracked_map:
                 _base, _t_dir, t_fp, t_meta, _stage, pairs = tracked_map[current]
+                _placed_keep_out(install_dir, [p[0] for p in pairs])
                 _toggle_tracked_mod(t_fp, t_meta, pairs, enable, journal, asides)
                 continue
             src = os.path.join(dis_dir if enable else mod_dir, current)
             dst = os.path.join(mod_dir if enable else dis_dir, current)
+            _placed_keep_out(install_dir, [src])
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             _move_item(src, dst)
             journal.append(("move", src, dst))
     for step in journal:
-        if step[0] == "move" and not os.path.lexists(step[2]):
+        if step[0] == "move" and len(step) == 3 and not os.path.lexists(step[2]):
             raise RuntimeError(f"{step[2]} is missing after the switch.")
 except Exception as exc:
     print(json.dumps({

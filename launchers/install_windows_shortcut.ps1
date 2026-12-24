@@ -3,7 +3,7 @@
 .SYNOPSIS
 Creates a Start Menu and Desktop shortcut for Ally Companion on native Windows (no WSL or active explorer.exe shell required).
 #>
-param([switch]$StartMenuOnly, [string]$ProgramsDir = '')
+param([switch]$StartMenuOnly, [switch]$DesktopOnly, [string]$ProgramsDir = '', [string]$DesktopDir = '')
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Launcher = Join-Path $RepoRoot 'launchers\Launch Ally Companion.cmd'
@@ -20,7 +20,7 @@ if (-not $ProgramsDir) { $ProgramsDir = [Environment]::GetFolderPath('Programs')
 if (-not $ProgramsDir -and $env:APPDATA) {
     $ProgramsDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 }
-$DesktopDir = [Environment]::GetFolderPath('Desktop')
+if (-not $DesktopDir) { $DesktopDir = [Environment]::GetFolderPath('Desktop') }
 if (-not $DesktopDir -and $env:USERPROFILE) {
     $DesktopDir = Join-Path $env:USERPROFILE 'Desktop'
 }
@@ -28,6 +28,7 @@ if (-not $DesktopDir -and $env:USERPROFILE) {
 $Shell = New-Object -ComObject WScript.Shell
 $Destinations = @($DesktopDir, $ProgramsDir) | Where-Object { $_ }
 if ($StartMenuOnly) { $Destinations = @($ProgramsDir) }
+if ($DesktopOnly) { $Destinations = @($DesktopDir) }
 
 foreach ($Dir in $Destinations) {
     if (-not (Test-Path -LiteralPath $Dir)) {
@@ -37,14 +38,15 @@ foreach ($Dir in $Destinations) {
     $Shortcut = $Shell.CreateShortcut($LinkPath)
     $Shortcut.TargetPath = $Launcher
     $Shortcut.Arguments = ''
+    $Shortcut.WindowStyle = 7
     # The desktop keeps the launcher, which also works after Python has changed.
     if ($Dir -eq $ProgramsDir -and (Test-Path -LiteralPath $Program)) {
         $Shortcut.TargetPath = $Program
         $Shortcut.Arguments = '"' + (Join-Path $StartDir 'start.pyw') + '"'
+        $Shortcut.WindowStyle = 1  # it has no window of its own, and the entries Armoury Crate SE lists are all like this
     }
     if (Test-Path -LiteralPath $Icon) { $Shortcut.IconLocation = "$Icon,0" }
     $Shortcut.WorkingDirectory = $RepoRoot
-    $Shortcut.WindowStyle = 7
     $Shortcut.Description = 'Launch Ally Companion local web console'
     $Shortcut.Save()
     Write-Output "Created shortcut: $LinkPath"

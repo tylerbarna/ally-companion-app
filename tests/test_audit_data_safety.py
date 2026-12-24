@@ -22,6 +22,7 @@ from ally_companion import config as config_mod
 from ally_companion import safety, sync
 from ally_companion.api import transfers as api_transfers
 from ally_companion.config import CompanionConfig, load_config, save_config
+from ally_companion.device_lock import device_operation
 from ally_companion.discovery.paths import DiscoveredEnvironment
 from ally_companion.features import emudeck, media, saves
 from ally_companion.features.mods import archive, discovery, engines
@@ -359,7 +360,7 @@ class TestSaveBackupAndRestore(_TempCase):
 
     def test_restore_waits_for_other_companions(self) -> None:
         _folder, snap = self._native_snapshot()
-        with engines.device_operation(self.tx(), "sd.format"), self.assertRaises(OperationLockedError):
+        with device_operation(self.tx(), "sd.format"), self.assertRaises(OperationLockedError):
             saves.preview_or_restore_save_snapshot(self.tx(), snapshot_id=snap, dry_run=False)
         self.assertFalse((self.root / "lease" / "device-operation.lock").exists())
 

@@ -18,7 +18,40 @@ The first time, the page may show **Turn On Mods**. Choose it once. If you never
 - **Profiles & Undo:** a profile remembers which mods are on, so you can switch between setups. **Undo** puts back the files a change replaced or removed.
 - **Setup Guide:** the steps for the chosen game.
 
-Games are in two groups. The app knows the mod tools of those under **Known mod tools**. For **Other games** it can only copy files into a Mods folder, which many games ignore. Follow the instructions on the mod's own page instead.
+The app knows how mods work for about 500 games. The list on the left has up to three groups:
+
+- **Known mod tools:** the app puts the files in the right place by itself. These are Stardew Valley, Cyberpunk 2077, Baldur's Gate 3, Balatro, Celeste, Hollow Knight and about 300 games whose mods use BepInEx.
+- **With a mod guide:** the app suggests the right folder, says which loader the game needs, and lists the other steps. Examples are Skyrim, Fallout 4, The Witcher 3, RimWorld and Bannerlord.
+- **Other games:** you choose the folder, as the part after the next one shows.
+
+## Games under "With a mod guide"
+
+Choose the game. As long as it has no mods, its steps are on the **Installed** page. Later you find them under **Setup Guide**.
+
+- **Add Mod** puts the usual folder first. You still see each file before anything is copied.
+- A loader, such as SKSE64 or MelonLoader, is a small program that many mods need. Download it from the page the app links to. Where the guide says so, add it with **Add Mod** like a mod.
+- Some games read their mods from Documents or AppData, such as The Sims 4 and Stellaris. The app only adds mods inside the game's folder, so it names the right place and you copy the files there yourself.
+- Some games need a mod tool of their own, such as Fluffy Mod Manager for Resident Evil 4. The app says which one and links to it.
+
+The steps were read up in public guides, not tried with each game, and an update can change how a game reads mods. If the mod's own page says something else, follow that.
+
+## Games under "Other games"
+
+1. Open the mod's own page and look for the folder its files belong in, often under "Installation".
+2. Back up your saves, then download the mod. Don't unzip it.
+3. On the **Mods** page, choose the game, then **Add Mod**.
+4. The app asks where the files go. It suggests folders that fit the mod or the game, and says why. If none of them matches the mod's page, choose **Another folder** and type its name.
+5. Look at the preview. It shows where each file goes and which files of the game it replaces. If a path looks doubled, such as `Mods/Mods`, tick or untick **Keep them together in a folder**.
+6. Choose **Add Mod** and start the game.
+
+Turning the mod off or removing it brings back the files it replaced. If the game got an update in the meantime, the newer file stays.
+
+- Nothing changed in the game? The folder was probably wrong. Remove the mod and add it again with another folder.
+- The game doesn't start? Turn the mod off. If the game still doesn't start, let Steam repair it: in the game's Properties, open Installed Files and choose Verify integrity of game files.
+- Two mods with the same file can't be on at the same time. The app tells you which one to turn off.
+- Adding a newer version of a mod takes the place of the one you have.
+- Mods with program files (`.dll` or `.exe`) can do anything on the handheld. Add them only from places you trust.
+- From the phone, files still go into the game's Mods folder. Use the computer to choose another one.
 
 ## Mods from Nexus Mods
 

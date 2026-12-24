@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TIMEOUT_SECONDS = 900
-PARTS = {"test_updates": 5}  # its tests wait for real time limits, so they are shared out
+PARTS = {"test_updates": 5, "test_placed_mods": 5}  # these take longest, so they are shared out
 
 
 def run_part(name: str, part: int, parts: int) -> int:

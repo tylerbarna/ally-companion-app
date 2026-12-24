@@ -38,6 +38,8 @@ from .features.mods import (
     stage_nxm_uri,
     toggle_or_remove_mod_via_transport,
 )
+from .features.mods.discovery import normalize_mod_adapter
+from .features.mods.placed import choose_place, place_mod
 from .features.presets import apply_preset
 from .features.rescue import close_hung_application, list_closable_games_and_launchers
 from .features.save_picker import load_scan
@@ -251,6 +253,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     m_inst.add_argument("--game", default="")
     m_inst.add_argument("--install-dir", default="")
     m_inst.add_argument("--adapter", default="")
+    m_inst.add_argument("--folder", help="For a game without rules in this app: the folder in the game for the mod's files, or . for its main folder")
+    own = m_inst.add_mutually_exclusive_group()
+    own.add_argument("--own-folder", dest="own_folder", action="store_true", default=None, help="Keep the mod's files together in a folder of their own")
+    own.add_argument("--no-own-folder", dest="own_folder", action="store_false", help="Leave out the one folder that holds everything in the mod file")
+    m_inst.add_argument("--accept-anti-cheat", action="store_true", help="Add it even if the game is known to use anti-cheat protection")
     m_inst.add_argument("--apply", action="store_true")
 
     m_tog = mods_sub.add_parser("toggle", help="Enable or disable an installed mod")
@@ -647,11 +654,24 @@ def _run_transport_command(args: argparse.Namespace, cfg: CompanionConfig, trans
             )
             eff_adapter = getattr(args, "adapter", "") or str(game.get("adapter") or "generic")
             inst_dir = str(game.get("install_dir") or "")
-            if args.mods_cmd == "toggle" or (args.mods_cmd in ("install", "remove") and args.apply):
+            only_asks = args.mods_cmd == "install" and args.folder is None and normalize_mod_adapter(eff_adapter) == "generic"
+            if args.mods_cmd == "toggle" or (args.mods_cmd in ("install", "remove") and args.apply and not only_asks):
                 back_up_first(str(game.get("name") or ""), inst_dir, eff_adapter)
 
             if args.mods_cmd == "list":
                 out = list_installed_mods(transport, install_dir=inst_dir, adapter=eff_adapter)
+            elif args.mods_cmd == "install" and normalize_mod_adapter(eff_adapter) == "generic":
+                about = {"game_id": str(game.get("id") or ""), "game_name": str(game.get("name") or "Game"), "install_dir": inst_dir}
+                if args.folder is None:
+                    out = choose_place(transport, args.archive, **about)
+                    if args.apply:
+                        likely = ", ".join(s["folder"] or "." for s in out["suggestions"]) or "none"
+                        raise SafetyViolationError(f"Choose where the files go with --folder. Likely folders: {likely}. Nothing was changed.")
+                else:
+                    out = place_mod(
+                        transport, args.archive, **about, folder=args.folder, own_folder=args.own_folder, dry_run=not args.apply,
+                        accept_anti_cheat=args.accept_anti_cheat, preferred_data_root=cfg.data_root,
+                    )
             elif args.mods_cmd == "install":
                 out = install_mod_via_transport(
                     transport,

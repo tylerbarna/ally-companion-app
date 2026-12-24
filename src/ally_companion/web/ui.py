@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import base64
+import functools
 import html
 import json
 from typing import Any
 
 from ..guides import get_help_reference, get_mod_guides
 from ..guides.emudeck import render_emudeck_steps, render_emulator_table
+from ..macos_app import generate_icon_png
 from ..themes import clean_appearance, css
 from ..updates import GUIDE_PAGE, PAIR_PAGE
 from .icons import icon_css
@@ -48,6 +51,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Ally Companion</title>
+<link rel="icon" type="image/png" sizes="256x256" href="__APP_ICON__">
 <style>
 __ICON_CSS__
 </style>
@@ -929,6 +933,14 @@ __ICON_CSS__
     color: var(--accent);
   }
 
+  .place-choices { border: 0; margin: 0; padding: 0; min-inline-size: 0; gap: 8px; }
+  .place-choices legend { padding: 0 0 6px; font-weight: 600; }
+  .place-choices label, .check-row { display: flex; gap: 10px; align-items: flex-start; }
+  .place-choices label { border: 1px solid var(--border); border-radius: var(--radius-small); padding: 10px 12px; cursor: pointer; }
+  .place-choices label:has(input:checked) { border-color: var(--accent); }
+  .place-choices label > span { min-inline-size: 0; flex: 1; overflow-wrap: anywhere; }
+  .place-choices input[type="text"] { inline-size: 100%; margin-block-start: 6px; }
+  .place-preview { border-radius: var(--radius-small); background: var(--surface-2); padding: 10px 12px; overflow-wrap: anywhere; min-block-size: 5.5em; }
   .choice-card {
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
@@ -2275,6 +2287,23 @@ __ICON_CSS__
   </div>
 </dialog>
 
+<!-- DIALOG: WHICH FOLDER A MOD GOES INTO -->
+<dialog id="placeDialog" aria-labelledby="placeTitle">
+  <form class="stack" id="placeForm">
+    <h1 id="placeTitle" style="margin:0; font-size:1.2rem;"></h1>
+    <p class="muted" id="placeIntro" style="margin:0;"></p>
+    <fieldset class="stack place-choices" id="placeChoices"></fieldset>
+    <label class="check-row"><input id="placeOwnChk" type="checkbox"> <span id="placeOwnText"></span></label>
+    <div id="placePreview" class="place-preview" role="status"></div>
+    <div id="placeNotes" class="stack"></div>
+    <label class="check-row" id="placeRisk" hidden><input id="placeRiskChk" type="checkbox"> <span id="placeRiskText"></span></label>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn" id="placeCancelBtn" type="button">Cancel</button>
+      <button class="btn primary" id="placeAddBtn" type="submit">Add Mod</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- DIALOG: ADD CUSTOM MODDABLE GAME FOLDER -->
 <dialog id="playniteDialog" aria-labelledby="playniteTitle">
   <div class="stack">
@@ -2297,7 +2326,7 @@ __ICON_CSS__
     <label class="field">Its folder on the handheld <input id="customGameDirInput" type="text" placeholder="D:\Games\MyGame"></label>
     <label class="field">How its mods are added
       <select id="customGameAdapterSelect">
-        <option value="generic">Copied into its Mods folder (most games)</option>
+        <option value="generic">I choose the folder (most games)</option>
         <option value="smapi">Stardew Valley (SMAPI)</option>
         <option value="bepinex">Unity / BepInEx</option>
         <option value="cyberpunk">Cyberpunk 2077</option>
@@ -3690,14 +3719,14 @@ function modKindLabel(adapter) {
   return MOD_KIND_LABELS[String(adapter || "").toLowerCase()] || "Mods folder";
 }
 
-/* For any other game the app can only copy files into a Mods folder, which most of them never look at. */
+/* For any other game the person chooses the folder that a mod's files go into. */
 function hasKnownModTool(g) {
   return Boolean(MOD_KIND_LABELS[String(g.adapter || "").toLowerCase()]);
 }
 
 /* Games with their own mod tools come first; soundtracks are Steam entries with nothing to mod. */
 function moddableGames(data) {
-  const known = (g) => (hasKnownModTool(g) ? 0 : 1);
+  const known = (g) => (hasKnownModTool(g) ? 0 : g.mod_rules ? 1 : 2);
   return ((data && data.games) || [])
     .filter((g) => !/\bsoundtrack\b/i.test(String(g.name || "")))
     .sort((a, b) => known(a) - known(b) || byGameName(a, b));
@@ -3715,15 +3744,16 @@ function renderModsSidebar() {
   const row = (g) => {
     const gid = String(g.id || g.name);
     const twice = games.filter((o) => byGameName(o, g) === 0).length > 1;
-    const kind = [MOD_KIND_LABELS[String(g.adapter || "").toLowerCase()], twice ? STORE_NAMES[g.store] || g.store : ""].filter(Boolean).join(" · ");
+    const kind = [MOD_KIND_LABELS[String(g.adapter || "").toLowerCase()] || (g.mod_rules || {}).kind, twice ? STORE_NAMES[g.store] || g.store : ""].filter(Boolean).join(" · ");
     return `<button class="game-select-btn" type="button" data-select-mod-game="${esc(gid)}" aria-current="${gid === selectedModGameId}">
       ${coverBox(g)}<span><strong>${esc(g.name)}</strong>${kind ? `<span class="muted">${esc(kind)}</span>` : ""}</span>
     </button>`;
   };
   const withTools = games.filter(hasKnownModTool);
-  const others = games.filter((g) => !withTools.includes(g));
+  const inArchive = games.filter((g) => !hasKnownModTool(g) && g.mod_rules);
+  const others = games.filter((g) => !hasKnownModTool(g) && !g.mod_rules);
   const group = (title, list) => list.length ? `<div class="mods-group">${title}</div>${list.map(row).join("")}` : "";
-  document.getElementById("modGamesSidebar").innerHTML = (group("Known mod tools", withTools) + group("Other games", others)) || `<div class="muted" style="padding:0 6px;">${q ? "No games match." : "No games you can mod were found."}</div>`;
+  document.getElementById("modGamesSidebar").innerHTML = (group("Known mod tools", withTools) + group("With a mod guide", inArchive) + group("Other games", others)) || `<div class="muted" style="padding:0 6px;">${q ? "No games match." : "No games you can mod were found."}</div>`;
   showCovers();
 
   const excl = stateCache.excluded || [];
@@ -3756,6 +3786,14 @@ function renderModsSidebar() {
   }
 }
 
+/* What the archive says about a game: steps with a title, and a link where something has to be downloaded. */
+const RULE_SOURCES = { thunderstore: "From Thunderstore's list of games and their mod loaders.", "mod-organizer": "From Mod Organizer's list of games.", guides: "Read up in public guides for this game." };
+function ruleSteps(rules) {
+  return `<ol class="mods-guide">${rules.steps.map((s) => `<li><div>${s.title ? `<strong>${esc(s.title)}</strong><div class="muted">${esc(s.text)}</div>` : esc(s.text)}${
+    s.url ? `<a href="${esc(safeHttpsUrl(s.url))}" target="_blank" rel="noopener">${esc(s.link)}</a>` : ""}</div></li>`).join("")}</ol>
+    <p class="muted" style="margin:0;">${esc(RULE_SOURCES[rules.source] || "")} Not tried with the game itself, and updates can change it, so the mod's own page has the last word.</p>`;
+}
+
 function renderModGuides() {
   const selected = (stateCache && stateCache.games || []).find((g) => String(g.id || g.name) === selectedModGameId);
   const activeAdapter = selected ? String(selected.adapter || "").toLowerCase() : "";
@@ -3766,9 +3804,10 @@ function renderModGuides() {
       : `<li><div>${esc(s)}</div></li>`;
   }).join("")}</ol>`;
   const mine = PACKAGED_MOD_GUIDES.find((g) => g.adapter === activeAdapter);
+  const rules = selected && !hasKnownModTool(selected) ? selected.mod_rules : null;
   const others = PACKAGED_MOD_GUIDES.filter((g) => g !== mine);
   document.getElementById("modGuidesContainer").innerHTML =
-    (mine ? stepList(mine) : `<p class="muted" style="margin:0;">There is no guide for this game, because the app does not know how its mods work. Add Mod only copies files into a Mods folder in the game's folder, and many games do not look there. Follow the instructions on the mod's own page.</p>`)
+    (rules ? ruleSteps(rules) : mine ? stepList(mine) : `<p class="muted" style="margin:0;">There is no guide for this game, because the app does not know how its mods work. The mod's own page says which folder its files belong in. Add Mod asks you for that folder, suggests likely ones, and shows where each file goes.</p>`)
     + `<details><summary>Guides for other games</summary><div class="stack" style="margin-top:10px;">${
       others.map((g) => `<details><summary>${esc(g.title)}</summary>${stepList(g)}</details>`).join("")
     }</div></details>`;
@@ -8119,13 +8158,19 @@ function renderInstalledMods() {
   const box = document.getElementById("installedModsBody");
   const g = getSelectedGameObj();
   const isOther = Boolean(g) && !hasKnownModTool(g);
+  if (!installedMods.length && isOther && g.mod_rules) {
+    box.innerHTML = `<div class="mods-empty" style="text-align:start;">
+      <h3>How mods work for ${esc(g.name)}</h3>
+      ${ruleSteps(g.mod_rules)}
+      <div class="row" style="margin-block-start:12px;">${g.mod_rules.can_add ? '<button class="btn primary" type="button" data-mod-add>Add Mod</button>' : ""}<button class="btn" type="button" data-mod-goto="find">Find Mods</button></div>
+    </div>`;
+    return;
+  }
   if (!installedMods.length && isOther) {
     box.innerHTML = `<div class="mods-empty">
-      <h3>${installedModDirThere ? "No mods installed" : `${esc(g.name)} has no Mods folder`}</h3>
-      <p class="muted">${installedModDirThere
-        ? "Add Mod puts files in this game's Mods folder. Check on the mod's own page that they belong there."
-        : "The app does not know how mods work for this game. Add Mod would make a Mods folder, but the game probably will not look there. Follow the instructions on the mod's own page instead."}</p>
-      <div class="row"><button class="btn" type="button" data-mod-goto="find">Find Mods</button><button class="btn" type="button" data-mod-add>${installedModDirThere ? "Add Mod" : "Add Mod Anyway"}</button></div>
+      <h3>No mods installed</h3>
+      <p class="muted">Download a mod and choose Add Mod, or drop the .zip or .7z file here. The app suggests folders of the game for its files, and you choose one. If a mod replaces files of the game, they come back when you turn it off.</p>
+      <div class="row"><button class="btn primary" type="button" data-mod-add>Add Mod</button><button class="btn" type="button" data-mod-goto="find">Find Mods</button></div>
     </div>`;
     return;
   }
@@ -8139,7 +8184,8 @@ function renderInstalledMods() {
   }
   box.innerHTML = shown.map((m) => {
     const up = modUpdates.get(String(m.unique_id || "").toLowerCase()); // a folder is often named differently from its mod
-    const details = [m.version ? `Version ${m.version}` : "", m.file_count ? `${Number(m.file_count)} files` : ""].filter(Boolean).join(" · ");
+    const details = [m.version ? `Version ${m.version}` : "", m.file_count ? countFiles(m.file_count) : "",
+      m.placed ? (m.folder ? `In ${m.folder}` : "In the game's main folder") : "", m.problem || "", m.unfinished ? "A change was cut off. Use the switch to finish it" : ""].filter(Boolean).join(" · ");
     return `<div class="mod-row${m.enabled ? "" : " is-off"}">
       <input class="switch-input" type="checkbox" role="switch" data-mod-toggle="${esc(m.name)}" aria-label="${esc(m.name)}"${m.enabled ? " checked" : ""}>
       <div class="grow"><strong>${esc(m.name)}</strong>${details ? `<div class="muted">${esc(details)}</div>` : ""}</div>
@@ -8152,7 +8198,6 @@ function renderInstalledMods() {
 }
 
 let installedModLoader = null;
-let installedModDirThere = true;
 function renderModLoaderNotice(g) {
   const box = document.getElementById("modLoaderNotice");
   const startLine = (installedModLoader && installedModLoader.installed && installedModLoader.start_line) || "";
@@ -8173,6 +8218,12 @@ function renderModLoaderNotice(g) {
         showBanner("Could not copy it. Select the line and copy it yourself.", true);
       }
     });
+    return;
+  }
+  if (installedModLoader.page_url) { // a game from the archive
+    if (!installedModLoader.needed_by_all && !installedMods.length) { box.hidden = true; return; } // the steps on the page say it
+    box.innerHTML = `<div class="row-between"><div><strong>${installedModLoader.needed_by_all ? `Mods for ${esc(g.name)} need ${name}.` : `Some mods for ${esc(g.name)} need ${name}.`}</strong> It is not in the game's folder yet. ${installedModLoader.can_be_added ? "Download it, then choose Add Mod and pick the file." : "Its page says how to install it."}</div>
+      <a class="btn compact" href="${esc(safeHttpsUrl(installedModLoader.page_url))}" target="_blank" rel="noopener">Get ${name}</a></div>`;
     return;
   }
   const isOff = installedMods.some((m) => !m.enabled && m.name === installedModLoader.name);
@@ -8198,20 +8249,19 @@ async function loadInstalledModsForSelected() {
   }
   if (!installedMods.length) body.innerHTML = waiting("Reading the installed mods...", 6);
   try {
-    const qs = `game_id=${encodeURIComponent(g.id || "")}&install_dir=${encodeURIComponent(g.install_dir || "")}&adapter=${encodeURIComponent(g.adapter || "generic")}`;
+    const qs = `game_id=${encodeURIComponent(g.id || "")}&install_dir=${encodeURIComponent(g.install_dir || "")}&adapter=${encodeURIComponent(g.adapter || "generic")}&game=${encodeURIComponent(g.name || "")}&steam=${encodeURIComponent(g.store === "steam" ? g.id : "")}`;
     const res = await api(`/api/mods/installed?${qs}`);
     if (gid !== selectedModGameId) return;
     installedMods = res.mods || [];
     installedModDir = res.mod_dir || "";
     installedModLoader = res.loader || null;
-    installedModDirThere = res.exists !== false;
     renderModLoaderNotice(g);
     document.getElementById("vortexNotice").hidden = !res.vortex;
     if (activeModView === "find") { // the rows say what is installed
       if (catalogShownFor === gid) renderCatalog();
       else searchModCatalog();
     }
-    document.getElementById("selectedModGameMeta").textContent = (installedModDirThere || hasKnownModTool(g) ? installedModDir : "") || g.install_dir || "";
+    document.getElementById("selectedModGameMeta").textContent = (hasKnownModTool(g) ? installedModDir : "") || g.install_dir || "";
     renderInstalledMods();
   } catch (err) {
     if (gid !== selectedModGameId) return;
@@ -8514,7 +8564,7 @@ const FOMOD_TYPES = { Required: "Needed", Recommended: "Recommended", NotUsable:
 
 /* The last button depends on what is chosen here, because that can add or skip a step. */
 function labelFomodButton() {
-  document.getElementById("fomodNextInstallBtn").textContent = nextFomodStep(fomodSession.stepIndex, 1) < 0 ? "Add Mod" : "Next Step";
+  document.getElementById("fomodNextInstallBtn").textContent = nextFomodStep(fomodSession.stepIndex, 1) >= 0 ? "Next Step" : fomodSession.choosesFolder ? "Choose Folder" : "Add Mod";
 }
 
 function renderFomodStep() {
@@ -8615,9 +8665,17 @@ document.getElementById("fomodNextInstallBtn").addEventListener("click", async (
   }
   const btn = document.getElementById("fomodNextInstallBtn");
   btn.disabled = true;
-  btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>Adding...</span>`;
+  btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${fomodSession.choosesFolder ? "Looking..." : "Adding..."}</span>`;
   try {
     const { afterInstall } = fomodSession;
+    if (fomodSession.choosesFolder) {
+      const { game, selections, stage_id } = fomodSession;
+      const found = await api("/api/mods/places", { method: "POST", body: modBody(game, { stage_id, fomod_selections: selections }) });
+      fomodDlg.close();
+      fomodSession = null;
+      openPlaceDialog({ ...found, stage_id }, game, selections, afterInstall);
+      return;
+    }
     const res = await changeMods("/api/mods/install-staged", {
       method: "POST",
       body: {
@@ -8699,6 +8757,105 @@ async function addModArchive(file) {
   }
 }
 
+/* A game the app has no rules for: the person chooses the folder, and sees where each file would go. */
+const placeDlg = document.getElementById("placeDialog");
+let placeSession = null; // { staged, game, selections, afterInstall, asked, timer }
+
+function openPlaceDialog(staged, game, selections, afterInstall) {
+  placeSession = { staged, game, selections, afterInstall, asked: 0, timer: 0 };
+  document.getElementById("placeTitle").textContent = `Add ${staged.mod_name} to ${game.name}`;
+  document.getElementById("placeIntro").textContent = staged.has_rules
+    ? "The first folder is where this kind of mod usually goes. If the mod's own page says something else, choose that."
+    : "The app does not know how mods work for this game. The mod's own page says which folder its files belong in.";
+  const row = (value, title, why, checked, extra = "") => `<label><input type="radio" name="placeFolder" value="${value}"${checked ? " checked" : ""}>
+    <span><strong>${title}</strong>${why ? `<span class="muted" style="display:block;">${why}</span>` : ""}${extra}</span></label>`;
+  const options = staged.suggestions.map((s, i) => row(i, s.folder ? esc(s.folder) : "The game's main folder", esc(s.why) + (s.exists ? "" : " It will be made."), i === 0));
+  options.push(row("other", "Another folder", "", !options.length,
+    `<input id="placeOtherInput" type="text" list="placeFolders" autocomplete="off" spellcheck="false" aria-label="Another folder in the game's folder" placeholder="${esc(staged.folders.find((f) => f.includes("/")) || staged.folders[0] || "Data")}">
+     <datalist id="placeFolders">${staged.folders.map((f) => `<option value="${esc(f)}"></option>`).join("")}</datalist>
+     <span class="muted" style="display:block; margin-block-start:4px;">Type to search. Leave it empty for the game's main folder.</span>`));
+  document.getElementById("placeChoices").innerHTML = `<legend>Where do its files go?</legend>${options.join("")}`;
+  document.getElementById("placeOwnText").textContent = `Keep them together in a folder named ${staged.own_folder_name}`;
+  document.getElementById("placeOwnChk").checked = Boolean((staged.suggestions[0] || {}).own_folder);
+  document.getElementById("placeNotes").innerHTML = staged.notes.map((n) => `<div class="banner">${esc(n)}</div>`).join("");
+  document.getElementById("placeRisk").hidden = !staged.known_anti_cheat;
+  document.getElementById("placeRiskChk").checked = false;
+  document.getElementById("placeRiskText").textContent = `${game.name} is known to use anti-cheat protection. Mods can get your account banned. I want to add it anyway.`;
+  placeDlg.showModal();
+  previewPlace();
+}
+
+function placeBody(extra) {
+  const { staged, game, selections } = placeSession;
+  const chosen = document.querySelector('input[name="placeFolder"]:checked').value;
+  return modBody(game, {
+    stage_id: staged.stage_id, fomod_selections: selections,
+    folder: chosen === "other" ? document.getElementById("placeOtherInput").value.trim() : staged.suggestions[Number(chosen)].folder,
+    own_folder: document.getElementById("placeOwnChk").checked, accept_anti_cheat: document.getElementById("placeRiskChk").checked, ...extra,
+  });
+}
+
+/* Add Mod stays off until the preview on screen belongs to what is chosen. */
+function previewPlace(wait = 0) {
+  if (!placeSession) return;
+  const session = placeSession;
+  const asked = ++session.asked;
+  const box = document.getElementById("placePreview");
+  const addBtn = document.getElementById("placeAddBtn");
+  addBtn.disabled = true;
+  clearTimeout(session.timer);
+  session.timer = setTimeout(async () => {
+    box.innerHTML = '<span class="muted">Checking...</span>';
+    let plan;
+    try {
+      plan = await api("/api/mods/install-staged", { method: "POST", body: placeBody({ dry_run: true }) });
+    } catch (err) {
+      if (session === placeSession && asked === session.asked) box.innerHTML = `<strong>${esc(err.message)}</strong>`;
+      return;
+    }
+    if (session !== placeSession || asked !== session.asked) return;
+    const few = (list) => list.slice(0, 4).map((f) => `<div><code>${esc(f)}</code></div>`).join("") + (list.length > 4 ? `<div class="muted">and ${(list.length - 4).toLocaleString()} more</div>` : "");
+    const swapped = plan.replaced_files;
+    box.innerHTML = `<div><strong>${countFiles(plan.file_count)} (${fmtGib(plan.total_bytes)})</strong>${plan.updates ? ", in place of the version you have" : ""}</div>${few(plan.planned_files)}
+      <div style="margin-block-start:8px;">${swapped.length
+        ? `<strong>Replaces ${countFiles(swapped.length)} of the game.</strong> They come back when you turn the mod off or remove it, unless the game has changed them since.${few(swapped)}`
+        : "Replaces none of the game's files."}</div>
+      <div class="muted" style="margin-block-start:8px;">In the wrong folder, a mod usually does nothing, but it can also stop the game from starting. If that happens, turn the mod off here.</div>`;
+    addBtn.disabled = session.staged.known_anti_cheat && !document.getElementById("placeRiskChk").checked;
+  }, wait);
+}
+
+document.getElementById("placeForm").addEventListener("input", (e) => {
+  if (!placeSession) return;
+  if (e.target.id === "placeOtherInput") document.querySelector('input[name="placeFolder"][value="other"]').checked = true;
+  if (e.target.name === "placeFolder" && e.target.value !== "other") {
+    document.getElementById("placeOwnChk").checked = Boolean(placeSession.staged.suggestions[Number(e.target.value)].own_folder);
+  }
+  previewPlace(e.target.type === "text" ? 400 : 0);
+});
+document.getElementById("placeCancelBtn").addEventListener("click", () => placeDlg.close());
+placeDlg.addEventListener("close", () => { placeSession = null; });
+document.getElementById("placeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("placeAddBtn");
+  if (!placeSession || btn.disabled) return;
+  const { afterInstall } = placeSession;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Adding...</span>';
+  try {
+    const out = await changeMods("/api/mods/install-staged", { method: "POST", body: placeBody({ dry_run: false }) });
+    placeDlg.close();
+    showResult(`Added ${out.mod_name} (${countFiles(out.installed_files)}). Start the game to check that it works.`, out);
+    await afterInstall();
+    await loadInstalledModsForSelected();
+  } catch (err) {
+    showBanner(err.message, true);
+    previewPlace(); // turns the button on again if it can work
+  } finally {
+    btn.textContent = "Add Mod";
+  }
+});
+
 const countFiles = (n) => Number(n) === 1 ? "1 file" : `${Number(n || 0).toLocaleString()} files`;
 
 /* Ask before installing a file that has been checked, with its own questions when it has any. */
@@ -8710,14 +8867,17 @@ function reviewStagedMod(staged, g, afterInstall = async () => {}) {
     selections: {},
     afterInstall,
   };
+  fomodSession.choosesFolder = Boolean(staged.choose_folder);
   fomodSession.stepIndex = nextFomodStep(-1, 1);
   if (fomodSession.stepIndex >= 0) {
     renderFomodStep();
     fomodDlg.showModal();
+  } else if (staged.choose_folder) {
+    openPlaceDialog(staged, g, null, afterInstall);
   } else {
     openConfirm(
       `Add ${staged.mod_name} to ${g.name}?`, "Add Mod",
-      `File: ${staged.archive}\nGoes to: ${staged.target_mod_dir}\nContains: ${countFiles(staged.file_count)} (${fmtGib(staged.total_bytes)})\n\n${staged.warning ? `${staged.warning}\n\n` : ""}${hasKnownModTool(g) ? "" : `The app does not know whether ${g.name} looks for mods there. Check the mod's own page first.\n\n`}Any files it replaces are backed up first.`,
+      `File: ${staged.archive}\nGoes to: ${staged.target_mod_dir}\nContains: ${countFiles(staged.file_count)} (${fmtGib(staged.total_bytes)})\n\n${staged.warning ? `${staged.warning}\n\n` : ""}Any files it replaces are backed up first.`,
       async () => {
         const out = await changeMods("/api/mods/install-staged", {
           method: "POST",
@@ -8991,7 +9151,7 @@ async function searchModCatalog(online = false) {
         rows.some((it) => it.package && !it.is_loader) ? "Install adds a mod for you, with the other mods it needs." : "",
         rows.some((it) => it.source === "nexus") ? `On Nexus Mods, sign in with a free account and choose ${linksOn ? "Mod Manager Download. The mod then shows up on this page." : "Manual Download."}` : "",
         rows.some((it) => it.source === "thunderstore" && !it.package) ? "On Thunderstore, choose Manual Download." : "",
-        !hasKnownModTool(g) ? "The app does not know how mods work for this game, so follow the instructions on the mod's page."
+        !hasKnownModTool(g) ? "Then choose Add Mod and pick the file. The mod's page says which folder of the game it belongs in."
           : rows.some((it) => !it.package) ? "Then choose Add Mod and pick the file you downloaded." : "",
       ];
       note.textContent = [missed.length ? `${missed.join(" and ")} did not answer, so some mods may be missing. Try again in a moment.` : "", ...howTo].filter(Boolean).join(" ");
@@ -10200,6 +10360,12 @@ refreshAll(false).then(() => {
 """
 
 
+@functools.cache
+def app_icon() -> str:
+    """The app's icon inside the page. A browser window without one shows the browser's own globe in the taskbar."""
+    return "data:image/png;base64," + base64.b64encode(generate_icon_png(256)).decode("ascii")
+
+
 def render_console_html(
     token: str, *, auto_open_wizard: bool = False, csp_nonce: str = "", appearance: dict[str, Any] | None = None
 ) -> str:
@@ -10223,6 +10389,7 @@ def render_console_html(
         .replace("__EMU_TABLE__", render_emulator_table())
         .replace("__PAIR_PAGE__", PAIR_PAGE)
         .replace("__GUIDE_PAGE__", GUIDE_PAGE)
+        .replace("__APP_ICON__", app_icon())
         .replace("__ICON_CSS__", icon_css())
         .replace("__THEME_CSS__", css(look))
         .replace("__APPEARANCE_JSON__", look_json)  # last, so that nothing in it is taken for a placeholder
