@@ -2,6 +2,14 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.3.3
+
+Nothing looks or works differently. This version tidies up behind the scenes.
+
+- **About 1,600 lines of code fewer:** parts that were there twice now exist once. That makes the app easier to maintain, and future fixes simpler and safer.
+
+If you already have 1.3.2, there is no hurry to update.
+
 ## 1.3.2
 
 Connecting a handheld to your computer is much easier.

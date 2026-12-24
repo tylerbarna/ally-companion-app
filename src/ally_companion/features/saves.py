@@ -12,6 +12,7 @@ from ..device_lock import device_operation
 from ..discovery.paths import discover_environment
 from ..discovery.services import SERVICE_STATE_REMOTE_SNIPPET
 from ..safety import (
+    REMOTE_FILE_HELPERS,
     REMOTE_WIN_LONG_PATH_PREAMBLE,
     SafetyViolationError,
     assert_remote_answer,
@@ -293,12 +294,6 @@ if not backup_dir:
     raise SystemExit(0)
 if os.name == "nt" and str(backup_dir).strip().startswith("/"):
     raise ValueError(f"Drive-less forward-slash backup path blocked on Windows: {backup_dir}")
-
-def _safe_isfile(p):
-    try:
-        return bool(p and os.path.isfile(p))
-    except OSError:
-        return False
 
 def _sha256_file(path):
     h = hashlib.sha256()
@@ -609,35 +604,6 @@ def list_save_snapshots(
         + r"""
 def _ignore_walk_err(_err):
     return None
-
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
-
-def _safe_isfile(p):
-    try:
-        return bool(p and os.path.isfile(p))
-    except OSError:
-        return False
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        st = os.lstat(p)
-        return bool(getattr(st, "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
-def _safe_listdir(p):
-    try:
-        return os.listdir(p)
-    except OSError:
-        return []
 
 backup_dir = %s
 if not backup_dir or not _safe_isdir(backup_dir):
@@ -1051,29 +1017,6 @@ def _require_free_space(folder, needed):
 
 def _ignore_walk_err(_err):
     return None
-
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
-
-def _safe_isfile(p):
-    try:
-        return bool(p and os.path.isfile(p))
-    except OSError:
-        return False
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        st = os.lstat(p)
-        return bool(getattr(st, "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
 
 blocked_win_prefixes = (
     "c:\\windows", "c:\\programdata", "c:\\recovery", "c:\\boot", "c:\\efi",
@@ -2048,31 +1991,8 @@ def check_cloud_save_sync_health(
         env = discover_environment(transport, preferred_data_root=preferred_data_root, timeout=timeout)
         steam_path = env.steam_path
 
-    py = SERVICE_STATE_REMOTE_SNIPPET + r"""
+    py = REMOTE_FILE_HELPERS + SERVICE_STATE_REMOTE_SNIPPET + r"""
 import json, os
-
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
-
-def _safe_isfile(p):
-    try:
-        return bool(p and os.path.isfile(p))
-    except OSError:
-        return False
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        st = os.lstat(p)
-        return bool(getattr(st, "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
 
 steam_root = %s
 rc_files = []

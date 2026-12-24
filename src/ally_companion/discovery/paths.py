@@ -186,35 +186,6 @@ try:
 except ImportError:
     winreg = None
 
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
-
-def _safe_isfile(p):
-    try:
-        return bool(p and os.path.isfile(p))
-    except OSError:
-        return False
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        st = os.lstat(p)
-        return bool(getattr(st, "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
-def _safe_listdir(p):
-    try:
-        return os.listdir(p)
-    except OSError:
-        return []
-
 def probe_volumes_ctypes():
     if os.name != "nt" or not hasattr(ctypes, "windll"):
         return []

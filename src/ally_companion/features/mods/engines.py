@@ -20,6 +20,7 @@ from ...discovery.anti_cheat import ANTI_CHEAT_SCAN_REMOTE_PY
 from ...discovery.paths import discover_environment
 from ...safety import (
     MOD_ADAPTER_ALIASES,
+    REMOTE_FILE_HELPERS,
     REMOTE_WIN_LONG_PATH_PREAMBLE,
     SafetyViolationError,
     assert_remote_answer,
@@ -218,16 +219,6 @@ MOD_CHANGE_TIMEOUT_SECONDS = 1800
 REMOTE_MOD_STATE_SNIPPET = r"""
 import errno, json, os, posixpath, re, shutil, stat, sys
 
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
 def _path_key(p):
     return os.path.normcase(os.path.abspath(p))
 
@@ -347,6 +338,41 @@ def _undo_note(failed):
     return f"{len(failed)} item(s) could not be put back: " + "; ".join(failed[:5])
 """
 
+# Removes the folders of a mod that are empty after its files are gone.
+_REMOTE_PRUNE_SNIPPET = r"""
+structural_dirs = {"r6", "bin", "red4ext", "engine", "mods", "archive", "pc", "mod", "bepinex", "plugins", "config", "patchers", "core"}
+
+def _prune_empty_parents(base_root, leaf_file):
+    if not base_root:
+        return
+    base_abs = os.path.normcase(os.path.abspath(base_root))
+    cur = os.path.dirname(os.path.abspath(leaf_file))
+    while cur and os.path.normcase(cur) != base_abs:
+        try:
+            if os.path.commonpath([base_abs, os.path.normcase(cur)]) != base_abs:
+                break
+        except ValueError:
+            break
+        if os.path.basename(cur).lower() in structural_dirs:
+            try:
+                if not os.listdir(cur):
+                    os.rmdir(cur)
+            except OSError:
+                break
+        else:
+            try:
+                if os.path.isdir(cur) and not _safe_islink(cur) and not os.listdir(cur):
+                    os.rmdir(cur)
+                else:
+                    break
+            except OSError:
+                break
+        nxt = os.path.dirname(cur)
+        if nxt == cur:
+            break
+        cur = nxt
+"""
+
 _REMOTE_MOD_PRELUDE = (
     "import os, posixpath, re, shutil, stat, sys\n"
     + REMOTE_WIN_LONG_PATH_PREAMBLE
@@ -388,14 +414,8 @@ def _probe_remote_mod_context(
     With ``for_change`` an incomplete anti-cheat check is an error, because modding a protected game can cost
     the user their account.
     """
-    py = r"""
+    py = REMOTE_FILE_HELPERS + r"""
 import json, os
-
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
 
 install_dir = %s
 %s
@@ -490,28 +510,6 @@ ignored_names = {"__macosx", ".ds_store", "thumbs.db", "desktop.ini", ".ally_com
 hollow_knight_data = %s
 if adapter == "hollow-knight":
     ignored_names.add("disabled")  # Lumafly keeps the mods it turned off in this folder
-
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
-
-def _safe_isfile(p):
-    try:
-        return bool(p and os.path.isfile(p))
-    except OSError:
-        return False
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
 
 has_ac = anti_cheat_in(install_dir)
 if has_ac:
@@ -1544,16 +1542,6 @@ adapter = %s
 
 reserved_stems = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
 
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        while True:
-            chunk = fh.read(65536)
-            if not chunk:
-                break
-            h.update(chunk)
-    return h.hexdigest()
-
 def _safe_rel(rel_p):
     norm = (rel_p or "").replace("\\", "/").strip()
     if not norm or norm.startswith("/") or "\x00" in norm:
@@ -1572,16 +1560,6 @@ def _safe_rel(rel_p):
     if pnorm in ("", ".", "..") or pnorm.startswith("../"):
         raise ValueError(f"Traversal blocked in archive entry: {rel_p!r}")
     return pnorm, parts
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
 
 def _assert_no_reparse_between(base_dir, target_file):
     cur_d = os.path.dirname(target_file)
@@ -2009,6 +1987,7 @@ def toggle_or_remove_mod_via_transport(
         + REMOTE_WIN_LONG_PATH_PREAMBLE
         + "\nenable_remote_win_long_paths()\n"
         + REMOTE_MOD_STATE_SNIPPET
+        + _REMOTE_PRUNE_SNIPPET
         + r"""
 mod_dir = %s
 mod_name = %s
@@ -2022,17 +2001,6 @@ adapter = %s
 dis_dir = mod_dir + ".disabled"
 active_item = os.path.join(mod_dir, mod_name)
 disabled_item = os.path.join(dis_dir, mod_name)
-structural_dirs = {"r6", "bin", "red4ext", "engine", "mods", "archive", "pc", "mod", "bepinex", "plugins", "config", "patchers", "core"}
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
 
 def _detach_reparse_or_link(p):
     try:
@@ -2040,28 +2008,11 @@ def _detach_reparse_or_link(p):
     except (PermissionError, IsADirectoryError, OSError):
         os.rmdir(p)
 
-def _clear_ro(func, path, _exc_info):
-    try:
-        os.chmod(path, stat.S_IWRITE)
-        func(path)
-    except OSError:
-        pass
-
 def _partial_removal_message(name, backup, left):
     return (
         f"{name} was only partly removed: {len(left)} item(s) are in use or protected, including {left[0]}. "
         f"Close the game and remove the mod again, or roll back the mod backup {backup} to restore it."
     )
-
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        while True:
-            chunk = fh.read(65536)
-            if not chunk:
-                break
-            h.update(chunk)
-    return h.hexdigest()
 
 def _safe_tracked_rel(rel_p):
     norm = (rel_p or "").replace("\\", "/").strip("/")
@@ -2075,36 +2026,6 @@ def _safe_tracked_rel(rel_p):
     if pnorm in ("", ".", "..") or pnorm.startswith("../"):
         raise ValueError(f"Traversal blocked in tracked mod path: {rel_p!r}")
     return pnorm, segs
-
-def _prune_empty_parents(base_root, leaf_file):
-    if not base_root:
-        return
-    base_abs = os.path.normcase(os.path.abspath(base_root))
-    cur = os.path.dirname(os.path.abspath(leaf_file))
-    while cur and os.path.normcase(cur) != base_abs:
-        try:
-            if os.path.commonpath([base_abs, os.path.normcase(cur)]) != base_abs:
-                break
-        except ValueError:
-            break
-        if os.path.basename(cur).lower() in structural_dirs:
-            try:
-                if not os.listdir(cur):
-                    os.rmdir(cur)
-            except OSError:
-                break
-        else:
-            try:
-                if os.path.isdir(cur) and not _safe_islink(cur) and not os.listdir(cur):
-                    os.rmdir(cur)
-                else:
-                    break
-            except OSError:
-                break
-        nxt = os.path.dirname(cur)
-        if nxt == cur:
-            break
-        cur = nxt
 
 def _find_tracked_manifest():
     norm_mod_dir = os.path.normcase(os.path.abspath(mod_dir)) if mod_dir else ""
@@ -2422,36 +2343,8 @@ def list_mod_backups(
         return {"ok": False, "backup_dir": "", "backups": [], "error": "Could not resolve backup folder."}
     backups_dir = _join_remote_path(env.backup_root, "ModBackups")
 
-    py = r"""
+    py = REMOTE_FILE_HELPERS + r"""
 import json, os
-
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
-
-def _safe_isfile(p):
-    try:
-        return bool(p and os.path.isfile(p))
-    except OSError:
-        return False
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
-def _safe_listdir(p):
-    try:
-        return os.listdir(p)
-    except OSError:
-        return []
 
 backups_dir = %s
 if not backups_dir or not _safe_isdir(backups_dir):
@@ -2545,16 +2438,6 @@ blocked_subpaths = ("\\appdata\\local\\asus", "\\appdata\\local\\microsoft\\wind
 shortname_re = re.compile(r"^(?:progra|window|winnt|recove|system|users|docume|appdat|\$recyc)[a-z0-9_$-]*~\d+$", re.I)
 reserved_stems = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
 
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
 def _validate_dest(raw_p):
     cleaned = (raw_p or "").strip()
     if not cleaned or "\x00" in cleaned:
@@ -2613,16 +2496,6 @@ def _assert_no_reparse_ancestors(target_root, dest_file):
         if nxt == cur_d:
             break
         cur_d = nxt
-
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        while True:
-            b = fh.read(65536)
-            if not b:
-                break
-            h.update(b)
-    return h.hexdigest()
 
 entry_dir = os.path.join(backups_dir, backup_id)
 mpath = os.path.join(entry_dir, "manifest.json")
@@ -2942,7 +2815,7 @@ def check_game_update_mod_guard(
     snapshots_dir = _join_remote_path(env.backup_root, "ModSnapshots")
     fallback_mod_dir = resolve_mod_folder(install_dir, clean_adapter)
 
-    py = r"""
+    py = REMOTE_FILE_HELPERS + r"""
 import datetime, json, os, re
 
 appid = %s
@@ -2952,18 +2825,6 @@ fallback_mod_dir = %s
 steam_libs = %s
 snapshots_dir = %s
 acknowledge = %s
-
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
-
-def _safe_isfile(p):
-    try:
-        return bool(p and os.path.isfile(p))
-    except OSError:
-        return False
 
 def _safe_listdir(p):
     try:
@@ -3204,17 +3065,11 @@ def list_mod_profiles(
     base_dir = _join_remote_path(env.backup_root, "ModProfiles")
     game_key = _game_profile_folder_key(game_id, game_name) if (game_id or game_name) else ""
 
-    py = r"""
+    py = REMOTE_FILE_HELPERS + r"""
 import json, os
 
 base_dir = %s
 game_key = %s
-
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
 
 def _safe_islink(p):
     try:
@@ -3307,16 +3162,6 @@ adapter = %s
 ignored_names = {"__macosx", ".ds_store", "thumbs.db", "desktop.ini", ".ally_companion_mods"}
 if adapter == "hollow-knight":
     ignored_names.add("disabled")
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
 
 def _safe_listdir(p):
     # An unreadable folder must stop the save; an empty profile would later look like "disable everything".
@@ -3451,7 +3296,7 @@ def apply_mod_profile(
         raise SafetyViolationError("Could not resolve a safe backup folder for mod profiles.")
     game_profiles_dir = _join_remote_path(env.backup_root, "ModProfiles", game_key)
 
-    py = _REMOTE_MOD_PRELUDE + r"""
+    py = _REMOTE_MOD_PRELUDE + _REMOTE_PRUNE_SNIPPET + r"""
 import datetime, errno, json, os, posixpath, shutil, stat, sys
 
 mod_dir = %s
@@ -3466,50 +3311,9 @@ dry_run = %s
 ignored_names = {"__macosx", ".ds_store", "thumbs.db", "desktop.ini", ".ally_companion_mods"}
 if adapter == "hollow-knight":
     ignored_names.add("disabled")
-structural_dirs = {"r6", "bin", "red4ext", "engine", "mods", "archive", "pc", "mod", "bepinex", "plugins", "config", "patchers", "core"}
-
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
 
 def _safe_listdir_set(p):
     return set(os.listdir(p)) if os.path.isdir(p) else set()
-
-def _prune_empty_parents(base_root, leaf_file):
-    if not base_root:
-        return
-    base_abs = os.path.normcase(os.path.abspath(base_root))
-    cur = os.path.dirname(os.path.abspath(leaf_file))
-    while cur and os.path.normcase(cur) != base_abs:
-        try:
-            if os.path.commonpath([base_abs, os.path.normcase(cur)]) != base_abs:
-                break
-        except ValueError:
-            break
-        if os.path.basename(cur).lower() in structural_dirs:
-            try:
-                if not os.listdir(cur):
-                    os.rmdir(cur)
-            except OSError:
-                break
-        else:
-            try:
-                if os.path.isdir(cur) and not _safe_islink(cur) and not os.listdir(cur):
-                    os.rmdir(cur)
-                else:
-                    break
-            except OSError:
-                break
-        nxt = os.path.dirname(cur)
-        if nxt == cur:
-            break
-        cur = nxt
 
 profile_path = os.path.join(profiles_dir, f"{profile_name}.json")
 if not os.path.isfile(profile_path):

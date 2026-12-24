@@ -43,7 +43,6 @@ from ally_companion.features import save_picker
 from ally_companion.jobs import JobManager
 from ally_companion.locks import OperationLockManager
 from ally_companion.pairing_wizard import (
-    _FALLBACK_SETUP_HANDHELD_PS1,
     CustomSshdConfigError,
     PendingPinPairing,
     TemporaryPinPairingServer,
@@ -752,12 +751,6 @@ class TestPinPairing(_IsolatedTestCase):
 
 
 class TestCustomizedSshdConfig(_IsolatedTestCase):
-    def test_embedded_setup_script_matches_the_real_one(self) -> None:
-        real = Path(__file__).resolve().parents[1] / "setup" / "Setup-Handheld-Remote.ps1"
-        self.assertEqual(
-            _FALLBACK_SETUP_HANDHELD_PS1.splitlines(), real.read_text(encoding="utf-8").splitlines()
-        )
-
     def _pair(self, answer: bool | None) -> tuple[bool, list[bool]]:
         applied: list[bool] = []
         asked: list[str] = []

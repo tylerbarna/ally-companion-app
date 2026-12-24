@@ -226,19 +226,11 @@ def list_remote_directory(
 root_path = %s
 target_dir = %s
 
-def _is_reparse_or_link(p):
-    try:
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
 if not os.path.exists(target_dir):
     print(json.dumps({"ok": True, "exists": False, "entries": []}))
     sys.exit(0)
 
-if _is_reparse_or_link(target_dir) or not os.path.isdir(target_dir):
+if _safe_islink(target_dir) or not os.path.isdir(target_dir):
     print(json.dumps({"ok": False, "error": "Target path is not a regular directory."}))
     sys.exit(0)
 
@@ -252,7 +244,7 @@ entries = []
 try:
     with os.scandir(target_dir) as it:
         for entry in it:
-            if entry.is_symlink() or _is_reparse_or_link(entry.path):
+            if entry.is_symlink() or _safe_islink(entry.path):
                 continue
             try:
                 is_d = entry.is_dir(follow_symlinks=False)
@@ -361,14 +353,6 @@ def send_file_to_handheld(
 root_path = %s
 remote_dest = %s
 
-def _is_reparse_or_link(p):
-    try:
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
 cur = root_path
 while cur and not os.path.exists(cur):
     parent = os.path.dirname(cur)
@@ -380,7 +364,7 @@ if cur and os.path.exists(cur):
     real_base = os.path.normcase(os.path.realpath(cur))
     check_p = os.path.dirname(remote_dest)
     while check_p and len(check_p) >= len(cur):
-        if _is_reparse_or_link(check_p):
+        if _safe_islink(check_p):
             print(json.dumps({"ok": False, "error": "That folder is a link to another place, so the file was not sent."}))
             sys.exit(0)
         if os.path.exists(check_p):
@@ -395,7 +379,7 @@ if cur and os.path.exists(cur):
 
 exists = os.path.lexists(remote_dest)
 is_dir = os.path.isdir(remote_dest)
-is_link = _is_reparse_or_link(remote_dest)
+is_link = _safe_islink(remote_dest)
 disk_free = None
 if cur and os.path.exists(cur):
     try:
@@ -523,23 +507,15 @@ def pull_file_from_handheld(
 root_path = %s
 remote_src = %s
 
-def _is_reparse_or_link(p):
-    try:
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
 if not os.path.exists(remote_src):
     print(json.dumps({"ok": False, "not_found": True, "error": f"This file is no longer on the handheld: {remote_src}"}))
     sys.exit(0)
-if _is_reparse_or_link(remote_src) or not os.path.isfile(remote_src):
+if _safe_islink(remote_src) or not os.path.isfile(remote_src):
     print(json.dumps({"ok": False, "error": "Only files can be downloaded, not folders or links."}))
     sys.exit(0)
 cur_p = os.path.dirname(remote_src)
 while cur_p and len(cur_p) >= len(root_path):
-    if _is_reparse_or_link(cur_p):
+    if _safe_islink(cur_p):
         print(json.dumps({"ok": False, "error": "That folder is a link to another place, so the file was not downloaded."}))
         sys.exit(0)
     nxt_p = os.path.dirname(cur_p)

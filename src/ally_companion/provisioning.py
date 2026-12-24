@@ -16,6 +16,7 @@ from typing import Any
 
 import ally_companion
 from ally_companion.device_lock import device_operation
+from ally_companion.own_scripts import script_file
 from ally_companion.safety import (
     SafetyViolationError,
     assert_safe_archive_member,
@@ -42,6 +43,7 @@ _SKIP_DIR_NAMES = frozenset({
     "venv",
     "dist",
     "build",
+    "shipped",
     "tests",
     "packaging",
     "node_modules",
@@ -93,149 +95,6 @@ def find_program():
             return {"folder": place, "version": version[1]}
     return None
 """
-
-_EMBEDDED_LAUNCH_CMD = r"""@echo off
-setlocal EnableDelayedExpansion
-set "ROOT=%~dp0.."
-if not exist "%ROOT%\src\ally_companion\__main__.py" (
-    echo.
-    echo Ally Companion files were not found next to this launcher.
-    echo If you opened this file directly inside a .zip preview, right-click the .zip file,
-    echo choose "Extract All...", and run Launch Ally Companion.cmd from the extracted folder.
-    echo.
-    pause
-    exit /b 1
-)
-
-set "PYTHONDONTWRITEBYTECODE=1"
-set "PYTHONPATH=%ROOT%\src"
-
-:TRY_LAUNCH
-where py >nul 2>&1
-if %ERRORLEVEL% EQU 0 (
-    py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
-    if !ERRORLEVEL! EQU 0 (
-        py -3 -m ally_companion web --app %*
-        set "RC=!ERRORLEVEL!"
-        if !RC! NEQ 0 pause
-        exit /b !RC!
-    )
-)
-
-for %%P in (
-    "python.exe"
-    "%LOCALAPPDATA%\Microsoft\WinGet\Links\python.exe"
-    "%LOCALAPPDATA%\Programs\Python\Python314\python.exe"
-    "%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
-    "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
-    "%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
-    "%LOCALAPPDATA%\Programs\Python\Python310\python.exe"
-    "%ProgramFiles%\Python314\python.exe"
-    "%ProgramFiles%\Python313\python.exe"
-    "%ProgramFiles%\Python312\python.exe"
-    "%ProgramFiles%\Python311\python.exe"
-    "%ProgramFiles%\Python310\python.exe"
-) do (
-    "%%~P" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
-    if !ERRORLEVEL! EQU 0 (
-        "%%~P" -m ally_companion web --app %*
-        set "RC=!ERRORLEVEL!"
-        if !RC! NEQ 0 pause
-        exit /b !RC!
-    )
-)
-
-for /d %%D in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\Python.Python.3.*") do (
-    if exist "%%~fD\python.exe" (
-        "%%~fD\python.exe" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
-        if !ERRORLEVEL! EQU 0 (
-            "%%~fD\python.exe" -m ally_companion web --app %*
-            set "RC=!ERRORLEVEL!"
-            if !RC! NEQ 0 pause
-            exit /b !RC!
-        )
-    )
-)
-
-echo.
-echo Python 3.10 or newer was not found on this Windows device.
-echo.
-where winget >nul 2>&1
-if %ERRORLEVEL% EQU 0 (
-    choice /C YN /M "Press Y to install Python 3.12 automatically via winget now, or N for manual download options"
-    if !ERRORLEVEL! EQU 1 (
-        echo.
-        echo Installing Python 3.12 via winget...
-        winget install -e --id Python.Python.3.12 --source winget --scope user --accept-package-agreements --accept-source-agreements
-        if !ERRORLEVEL! EQU 0 (
-            echo Python 3.12 installed. Launching Ally Companion...
-            goto TRY_LAUNCH
-        )
-    )
-)
-
-echo Install Python 3.10+ with either option:
-echo   1. Download the official installer from https://www.python.org/downloads/
-echo      (Check "Add python.exe to PATH" on the first screen)
-echo   2. Or open PowerShell and run: winget install -e --id Python.Python.3.12 --source winget
-echo.
-pause
-exit /b 1
-"""
-
-_EMBEDDED_SHORTCUT_PS1 = r"""#Requires -Version 5.1
-<#
-.SYNOPSIS
-Creates a Start Menu and Desktop shortcut for Ally Companion on native Windows (no WSL or active explorer.exe shell required).
-#>
-param([switch]$StartMenuOnly, [string]$ProgramsDir = '')
-$ErrorActionPreference = 'Stop'
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$Launcher = Join-Path $RepoRoot 'launchers\Launch Ally Companion.cmd'
-if (-not (Test-Path -LiteralPath $Launcher)) {
-    throw "Launcher not found at $Launcher"
-}
-
-# Made by the app beside its folder. Lists of programs, such as the one in Armoury Crate SE, show only shortcuts to an .exe.
-$StartDir = Join-Path (Split-Path -Parent $RepoRoot) 'start'
-$Program = Join-Path $StartDir 'Ally Companion.exe'
-$Icon = Join-Path $StartDir 'Ally Companion.ico'
-
-if (-not $ProgramsDir) { $ProgramsDir = [Environment]::GetFolderPath('Programs') }
-if (-not $ProgramsDir -and $env:APPDATA) {
-    $ProgramsDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
-}
-$DesktopDir = [Environment]::GetFolderPath('Desktop')
-if (-not $DesktopDir -and $env:USERPROFILE) {
-    $DesktopDir = Join-Path $env:USERPROFILE 'Desktop'
-}
-
-$Shell = New-Object -ComObject WScript.Shell
-$Destinations = @($DesktopDir, $ProgramsDir) | Where-Object { $_ }
-if ($StartMenuOnly) { $Destinations = @($ProgramsDir) }
-
-foreach ($Dir in $Destinations) {
-    if (-not (Test-Path -LiteralPath $Dir)) {
-        New-Item -ItemType Directory -Path $Dir -Force | Out-Null
-    }
-    $LinkPath = Join-Path $Dir 'Ally Companion.lnk'
-    $Shortcut = $Shell.CreateShortcut($LinkPath)
-    $Shortcut.TargetPath = $Launcher
-    $Shortcut.Arguments = ''
-    # The desktop keeps the launcher, which also works after Python has changed.
-    if ($Dir -eq $ProgramsDir -and (Test-Path -LiteralPath $Program)) {
-        $Shortcut.TargetPath = $Program
-        $Shortcut.Arguments = '"' + (Join-Path $StartDir 'start.pyw') + '"'
-    }
-    if (Test-Path -LiteralPath $Icon) { $Shortcut.IconLocation = "$Icon,0" }
-    $Shortcut.WorkingDirectory = $RepoRoot
-    $Shortcut.WindowStyle = 7
-    $Shortcut.Description = 'Launch Ally Companion local web console'
-    $Shortcut.Save()
-    Write-Output "Created shortcut: $LinkPath"
-}
-"""
-
 
 def _normalize_windows_script_bytes(raw_bytes: bytes) -> bytes:
     text = raw_bytes.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").strip("\n")
@@ -390,21 +249,10 @@ def build_clean_handheld_app_zip_bytes(
             f"Incomplete ally_companion package at {pkg_dir}: missing __init__.py or __main__.py."
         )
 
-    cmd_path = (repo_root / "launchers" / "Launch Ally Companion.cmd") if repo_root else None
-    ps1_path = (repo_root / "launchers" / "install_windows_shortcut.ps1") if repo_root else None
-
-    if cmd_path is not None and cmd_path.is_file() and not cmd_path.is_symlink():
-        cmd_bytes = _normalize_windows_script_bytes(cmd_path.read_bytes())
-    else:
-        cmd_bytes = _normalize_windows_script_bytes(_EMBEDDED_LAUNCH_CMD.encode("utf-8"))
-
-    if ps1_path is not None and ps1_path.is_file() and not ps1_path.is_symlink():
-        ps1_bytes = _normalize_windows_script_bytes(ps1_path.read_bytes())
-    else:
-        ps1_bytes = _normalize_windows_script_bytes(_EMBEDDED_SHORTCUT_PS1.encode("utf-8"))
-
-    staged_entries[assert_safe_archive_member("launchers/Launch Ally Companion.cmd")] = cmd_bytes
-    staged_entries[assert_safe_archive_member("launchers/install_windows_shortcut.ps1")] = ps1_bytes
+    needed = ("launchers/Launch Ally Companion.cmd", "launchers/install_windows_shortcut.ps1", "setup/Setup-Handheld-Remote.ps1")
+    for name in needed:
+        script = script_file(name, *([repo_root] if repo_root else []))
+        staged_entries[assert_safe_archive_member(name)] = _normalize_windows_script_bytes(script.read_bytes())
 
     if repo_root is not None:
         for top_doc in ("README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "pyproject.toml"):
@@ -422,7 +270,6 @@ def build_clean_handheld_app_zip_bytes(
                     staged_entries[assert_safe_archive_member(rel_doc.as_posix())] = doc_fp.read_bytes()
 
         for setup_script in (
-            "Setup-Handheld-Remote.ps1",
             "Undo-Handheld-Remote.ps1",
             "Connect-This-Handheld.ps1",
             "Setup-Handheld-Mobile.ps1",
@@ -433,12 +280,6 @@ def build_clean_handheld_app_zip_bytes(
                 staged_entries[assert_safe_archive_member(f"setup/{setup_script}")] = (
                     _normalize_windows_script_bytes(sp.read_bytes())
                 )
-    if "setup/Setup-Handheld-Remote.ps1" not in staged_entries:
-        from .pairing_wizard import _FALLBACK_SETUP_HANDHELD_PS1
-
-        staged_entries[assert_safe_archive_member("setup/Setup-Handheld-Remote.ps1")] = (
-            _normalize_windows_script_bytes(_FALLBACK_SETUP_HANDHELD_PS1.encode("utf-8"))
-        )
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:

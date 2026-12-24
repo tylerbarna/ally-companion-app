@@ -977,13 +977,10 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
         self.assertIn("Ally Companion.lnk", undo_txt)
         self.assertIn("if ($RemoveLocalApp)", undo_txt)
 
-        # Verify Launch Ally Companion.cmd and provisioning._EMBEDDED_LAUNCH_CMD quote "%%~P" on every invocation
-        from ally_companion import provisioning as prov_mod
-
+        # Verify Launch Ally Companion.cmd quotes "%%~P" on every invocation
         launch_cmd_path = REPO_ROOT / "launchers" / "Launch Ally Companion.cmd"
         for label, cmd_src in (
             ("launchers/Launch Ally Companion.cmd", launch_cmd_path.read_text(encoding="utf-8")),
-            ("provisioning._EMBEDDED_LAUNCH_CMD", prov_mod._EMBEDDED_LAUNCH_CMD),
         ):
             self.assertIn('"%%~P" -c', cmd_src, label)
             self.assertIn('"%%~P" -m ally_companion', cmd_src, label)
@@ -1372,18 +1369,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                     f"Potential Python 3.10 f-string backslash at {py_path}:{lineno}",
                 )
 
-    def test_round4_embedded_shortcut_ps1_byte_parity_and_macos_command_bash_syntax(self) -> None:
-        from ally_companion.provisioning import (
-            _EMBEDDED_SHORTCUT_PS1,
-            _normalize_windows_script_bytes,
-        )
-
-        shortcut_ps1_path = REPO_ROOT / "launchers" / "install_windows_shortcut.ps1"
-        self.assertTrue(shortcut_ps1_path.is_file())
-        disk_crlf = _normalize_windows_script_bytes(shortcut_ps1_path.read_bytes())
-        embedded_crlf = _normalize_windows_script_bytes(_EMBEDDED_SHORTCUT_PS1.encode("utf-8"))
-        self.assertEqual(disk_crlf, embedded_crlf)
-
+    def test_round4_macos_command_bash_syntax(self) -> None:
         macos_cmd = REPO_ROOT / "launchers" / "Launch Ally Companion.command"
         self.assertTrue(macos_cmd.is_file())
         if os.name != "nt":
@@ -1398,8 +1384,6 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
             self.assertEqual(chk.returncode, 0, chk.stderr or chk.stdout)
 
     def test_round5_convert_ip_to_subnet_cidr_uint32_and_octet_bounds(self) -> None:
-        from ally_companion.pairing_wizard import _FALLBACK_SETUP_HANDHELD_PS1
-
         remote_ps1 = (REPO_ROOT / "setup" / "Setup-Handheld-Remote.ps1").read_text(encoding="utf-8")
         mobile_ps1 = (REPO_ROOT / "setup" / "Setup-Handheld-Mobile.ps1").read_text(encoding="utf-8")
 
@@ -1407,7 +1391,6 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
         for label, src in (
             ("Setup-Handheld-Remote.ps1", remote_ps1),
             ("Setup-Handheld-Mobile.ps1", mobile_ps1),
-            ("_FALLBACK_SETUP_HANDHELD_PS1", _FALLBACK_SETUP_HANDHELD_PS1),
         ):
             self.assertNotIn("0xFFFFFFFF", src, f"{label} still contains signed 0xFFFFFFFF literal")
             self.assertIsNone(
@@ -1423,7 +1406,6 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
             fn_blocks.append(m.group(1).replace("\r\n", "\n").strip())
 
         self.assertEqual(fn_blocks[0], fn_blocks[1])
-        self.assertEqual(fn_blocks[0], fn_blocks[2])
         self.assertIn("-not $IsSandbox -and $OnWindows", mobile_ps1)
 
         ps_bin = shutil.which("pwsh") or shutil.which("powershell")

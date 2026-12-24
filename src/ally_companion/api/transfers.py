@@ -33,6 +33,7 @@ from ..features.transfers import (
     send_file_to_handheld,
 )
 from ..safety import (
+    REMOTE_FILE_HELPERS,
     SAFETY_SPACE_BUFFER_BYTES,
     SafetyViolationError,
     SpaceCheck,
@@ -1007,7 +1008,7 @@ class ChunkedTransferManager:
         segments: list[str],
     ) -> tuple[int, int, str]:
         """Probe remote file (size, mtime_ns), or synthesize an archive if a directory save snapshot is requested."""
-        probe_py = r"""
+        probe_py = REMOTE_FILE_HELPERS + r"""
 import json, os, sys, tempfile, zipfile
 
 root_p = %s
@@ -1015,18 +1016,10 @@ target_p = %s
 is_save_snap_req = %s
 snap_stem = %s
 
-def _is_link(p):
-    try:
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
 real_root = os.path.normcase(os.path.realpath(root_p)) if os.path.exists(root_p) else os.path.normcase(os.path.abspath(root_p))
 
 if os.path.exists(target_p):
-    if _is_link(target_p) or not os.path.isfile(target_p):
+    if _safe_islink(target_p) or not os.path.isfile(target_p):
         print(json.dumps({"ok": False, "code": "SAFETY", "error": "Download target must be a regular non-symlink file."}))
         sys.exit(0)
     real_t = os.path.normcase(os.path.realpath(target_p))
@@ -1039,23 +1032,23 @@ if os.path.exists(target_p):
 
 if is_save_snap_req and snap_stem:
     snap_dir = os.path.join(root_p, snap_stem)
-    if snap_stem == "ludusavi_latest" and os.path.isdir(root_p) and not _is_link(root_p):
+    if snap_stem == "ludusavi_latest" and os.path.isdir(root_p) and not _safe_islink(root_p):
         gdirs = [
             os.path.join(root_p, name)
             for name in sorted(os.listdir(root_p))
             if os.path.isdir(os.path.join(root_p, name))
-            and not _is_link(os.path.join(root_p, name))
+            and not _safe_islink(os.path.join(root_p, name))
             and os.path.isfile(os.path.join(root_p, name, "mapping.yaml"))
         ]
         if gdirs:
             max_mt = max(int(os.stat(os.path.join(g, "mapping.yaml")).st_mtime_ns) for g in gdirs)
             print(json.dumps({"ok": True, "synthesize_dir": "ludusavi_latest", "size": -1, "mtime_ns": max_mt, "rel_override": ""}))
             sys.exit(0)
-    elif os.path.isdir(snap_dir) and not _is_link(snap_dir):
+    elif os.path.isdir(snap_dir) and not _safe_islink(snap_dir):
         real_sd = os.path.normcase(os.path.realpath(snap_dir))
         if os.path.commonpath([real_root, real_sd]) == real_root:
             mf = os.path.join(snap_dir, "snapshot_manifest.json")
-            if os.path.isfile(mf) and not _is_link(mf):
+            if os.path.isfile(mf) and not _safe_islink(mf):
                 st = os.stat(mf)
                 print(json.dumps({"ok": True, "synthesize_dir": snap_stem, "size": -1, "mtime_ns": int(st.st_mtime_ns), "rel_override": ""}))
                 sys.exit(0)
@@ -1091,19 +1084,11 @@ print(json.dumps({"ok": False, "code": "NOT_FOUND", "error": "File not found"}))
         dest_zip_path: Path,
     ) -> str:
         """Build a temporary .zip of a remote directory snapshot on the handheld, download it, and unlink remote temp."""
-        zip_py = r"""
+        zip_py = REMOTE_FILE_HELPERS + r"""
 import hashlib, json, os, sys, tempfile, zipfile
 
 root_p = %s
 synth_name = %s
-
-def _is_link(p):
-    try:
-        if os.path.islink(p):
-            return True
-        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
 
 fd, tmp_zip = tempfile.mkstemp(prefix="ally_snap_", suffix=".zip")
 os.close(fd)
@@ -1112,22 +1097,22 @@ try:
         if synth_name == "ludusavi_latest":
             for name in sorted(os.listdir(root_p)):
                 gdir = os.path.join(root_p, name)
-                if not os.path.isdir(gdir) or _is_link(gdir) or not os.path.isfile(os.path.join(gdir, "mapping.yaml")):
+                if not os.path.isdir(gdir) or _safe_islink(gdir) or not os.path.isfile(os.path.join(gdir, "mapping.yaml")):
                     continue
                 for dp, dns, fns in os.walk(gdir):
-                    dns[:] = [d for d in sorted(dns) if not _is_link(os.path.join(dp, d))]
+                    dns[:] = [d for d in sorted(dns) if not _safe_islink(os.path.join(dp, d))]
                     for fn in sorted(fns):
                         fp = os.path.join(dp, fn)
-                        if not _is_link(fp) and os.path.isfile(fp):
+                        if not _safe_islink(fp) and os.path.isfile(fp):
                             arc = os.path.relpath(fp, root_p).replace("\\", "/")
                             zf.write(fp, arcname=arc)
         else:
             sdir = os.path.join(root_p, synth_name)
             for dp, dns, fns in os.walk(sdir):
-                dns[:] = [d for d in sorted(dns) if not _is_link(os.path.join(dp, d))]
+                dns[:] = [d for d in sorted(dns) if not _safe_islink(os.path.join(dp, d))]
                 for fn in sorted(fns):
                     fp = os.path.join(dp, fn)
-                    if not _is_link(fp) and os.path.isfile(fp):
+                    if not _safe_islink(fp) and os.path.isfile(fp):
                         arc = os.path.relpath(fp, sdir).replace("\\", "/")
                         zf.write(fp, arcname=arc)
     h = hashlib.sha256()

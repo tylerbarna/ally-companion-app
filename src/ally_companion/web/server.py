@@ -1348,6 +1348,18 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             return
         self._send_json(HTTPStatus.OK, payload)
 
+    def _change(self, lock: str, is_dry: bool, work: Callable[[], dict[str, Any]], *, forget: bool = True) -> None:
+        """Send what ``work`` answers. Unless it is a preview, nothing else runs meanwhile and old answers are forgotten."""
+        with contextlib.nullcontext() if is_dry else self.state.lock_manager.acquire(lock, holder="desktop_web"):
+            out = work()
+        if forget and not is_dry:
+            self.state.invalidate_cache()
+        self._send_operational_json(out)
+
+    def _start_job(self, name: str, work: Callable[[ProgressReporter], dict[str, Any]], *, needs_lock: bool = True) -> None:
+        job = self.state.job_manager.submit(name, work, needs_lock=needs_lock)
+        self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+
     def _public_config(self) -> dict[str, Any]:
         with self.state._config_lock:
             cfg = self.state.config
@@ -2638,8 +2650,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             rep.update(message=said)
             return {"ok": True, **{k: saves.get(k, []) for k in ("downloaded", "uploaded", "conflicts", "warnings")}}
 
-        job = self.state.job_manager.submit("sync.copy_saves", _worker)
-        self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+        self._start_job("sync.copy_saves", _worker)
 
     def _start_save_sync(self) -> None:
         """Match the settings, then copy save backups both ways, in the background."""
@@ -2679,8 +2690,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             quarantined = (settings.get("preferences") or {}).get("remote_config_quarantined")
             return {"ok": True, **{key: saves.get(key, []) for key in shown}, "remote_config_quarantined": quarantined}
 
-        job = self.state.job_manager.submit("sync.mirror_saves", _worker)
-        self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+        self._start_job("sync.mirror_saves", _worker)
 
     def _start_transfer_fetch(self, body: dict[str, Any]) -> None:
         """Copy a file from the handheld to this computer in the background. The browser saves it afterwards."""
@@ -2727,8 +2737,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 shutil.rmtree(slot, ignore_errors=True)
                 raise
 
-        job = self.state.job_manager.submit("transfer.fetch", _worker, needs_lock=False)
-        self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+        self._start_job("transfer.fetch", _worker, needs_lock=False)
 
     def _send_fetched_file(self, ticket: str) -> None:
         """Hand over a file once. A link cannot carry the page's token, so this checks the session cookie instead."""
@@ -2948,8 +2957,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 raise
             return {"mods": ready, "turned_off": turned_off}
 
-        job = self.state.job_manager.submit("mods.thunderstore_download", _worker, needs_lock=False)
-        self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+        self._start_job("mods.thunderstore_download", _worker, needs_lock=False)
 
     def _start_mod_set_install(self, body: dict[str, Any]) -> None:
         """Add several checked mods in order. Stops at the first that fails, because later ones may need it."""
@@ -2994,8 +3002,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self.state.invalidate_cache()
             return {"added": added, "error": error, "stopped": not error and len(added) < len(wanted)}
 
-        job = self.state.job_manager.submit("mods.install", _worker)
-        self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+        self._start_job("mods.install", _worker)
 
     def _start_nexus_download(self, body: dict[str, Any]) -> None:
         link_id = str(body.get("id") or "")
@@ -3038,8 +3045,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 raise
 
         # Nothing on the handheld changes until the person agrees to install.
-        job = self.state.job_manager.submit("mods.nexus_download", _worker, needs_lock=False)
-        self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+        self._start_job("mods.nexus_download", _worker, needs_lock=False)
 
     def do_POST(self) -> None:
         if not self._check_auth():
@@ -3192,8 +3198,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     )
 
                 # Only changes this Mac, so nothing on the handheld has to wait for it.
-                job = self.state.job_manager.submit("setup.mac_app", _mac_app_worker, needs_lock=False)
-                self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+                self._start_job("setup.mac_app", _mac_app_worker, needs_lock=False)
                 return
 
             if path == "/api/setup/deploy-handheld-app":
@@ -3797,8 +3802,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     finally:
                         self.state.invalidate_cache()
 
-                job = self.state.job_manager.submit("sd_restore_resume", _resume_worker)
-                self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+                self._start_job("sd_restore_resume", _resume_worker)
                 return
 
             if path == "/api/storage/migrate-sd-ntfs":
@@ -3835,8 +3839,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                             )
                         return res
 
-                    job = self.state.job_manager.submit("sd_ntfs_migrate", _sd_worker)
-                    self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+                    self._start_job("sd_ntfs_migrate", _sd_worker)
                     return
 
                 lock_ctx = (
@@ -3877,106 +3880,46 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                         self.state.invalidate_cache()
                         return res
 
-                    job = self.state.job_manager.submit("steam_move", _move_worker)
-                    self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+                    self._start_job("steam_move", _move_worker)
                     return
 
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("storage.move", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = preview_or_move_steam_game(
+                self._change(
+                    "storage.move",
+                    is_dry,
+                    lambda: preview_or_move_steam_game(
                         transport,
                         appid=appid,
                         dest_drive_letter=dest_drive,
                         dry_run=is_dry,
                         preferred_data_root=data_root,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                    ),
+                )
                 return
 
-            if path == "/api/storage/archive":
+            if path in ("/api/storage/archive", "/api/storage/restore-archive"):
                 is_dry = bool(body.get("dry_run", True))
-                if body.get("async_job") and not is_dry:
+                back = path.endswith("restore-archive")
+                drive = {"dest_drive_letter": str(body.get("dest_drive") or "C")} if back else {
+                    "archive_drive_letter": str(body.get("archive_drive") or "D")
+                }
 
-                    def _archive_worker(rep: ProgressReporter) -> dict[str, Any]:
-                        rep.update(pct=1.0, stage="validating", message="Checking Steam and free space")
-                        try:
-                            return preview_or_archive_steam_game(
-                                self.state.make_transport(),
-                                appid=str(body.get("appid") or ""),
-                                archive_drive_letter=str(body.get("archive_drive") or "D"),
-                                dry_run=False,
-                                preferred_data_root=data_root,
-                                progress=rep,
-                            )
-                        finally:
-                            self.state.invalidate_cache()
-
-                    job = self.state.job_manager.submit("steam_archive", _archive_worker)
-                    self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
-                    return
-
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("storage.archive", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = preview_or_archive_steam_game(
-                        transport,
-                        appid=str(body.get("appid") or ""),
-                        archive_drive_letter=str(body.get("archive_drive") or "D"),
-                        dry_run=is_dry,
-                        preferred_data_root=data_root,
+                def _archive(tx: HandheldTransport, **more: Any) -> dict[str, Any]:
+                    run = preview_or_restore_archived_game if back else preview_or_archive_steam_game
+                    return run(
+                        tx, appid=str(body.get("appid") or ""), dry_run=is_dry, preferred_data_root=data_root, **drive, **more
                     )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
-                return
 
-            if path == "/api/storage/restore-archive":
-                is_dry = bool(body.get("dry_run", True))
+                def _archive_worker(rep: ProgressReporter) -> dict[str, Any]:
+                    rep.update(pct=1.0, stage="validating", message="Checking Steam and free space")
+                    try:
+                        return _archive(self.state.make_transport(), progress=rep)
+                    finally:
+                        self.state.invalidate_cache()
+
                 if body.get("async_job") and not is_dry:
-
-                    def _restore_worker(rep: ProgressReporter) -> dict[str, Any]:
-                        rep.update(pct=1.0, stage="validating", message="Checking Steam and free space")
-                        try:
-                            return preview_or_restore_archived_game(
-                                self.state.make_transport(),
-                                appid=str(body.get("appid") or ""),
-                                dest_drive_letter=str(body.get("dest_drive") or "C"),
-                                dry_run=False,
-                                preferred_data_root=data_root,
-                                progress=rep,
-                            )
-                        finally:
-                            self.state.invalidate_cache()
-
-                    job = self.state.job_manager.submit("steam_restore_archive", _restore_worker)
-                    self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+                    self._start_job("steam_restore_archive" if back else "steam_archive", _archive_worker)
                     return
-
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("storage.restore_archive", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = preview_or_restore_archived_game(
-                        transport,
-                        appid=str(body.get("appid") or ""),
-                        dest_drive_letter=str(body.get("dest_drive") or "C"),
-                        dry_run=is_dry,
-                        preferred_data_root=data_root,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                self._change("storage.restore_archive" if back else "storage.archive", is_dry, lambda: _archive(transport))
                 return
 
             if path == "/api/storage/close-steam":
@@ -3986,21 +3929,16 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             if path == "/api/storage/clean-caches":
                 is_dry = bool(body.get("dry_run", True))
                 listed = body.get("paths")
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("storage.clean_caches", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = preview_or_clean_orphaned_caches(
+                self._change(
+                    "storage.clean_caches",
+                    is_dry,
+                    lambda: preview_or_clean_orphaned_caches(
                         transport,
                         only_paths=[str(p) for p in listed] if isinstance(listed, list) else None,
                         dry_run=is_dry,
                         preferred_data_root=data_root,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                    ),
+                )
                 return
 
             if path == "/api/saves/find":
@@ -4063,26 +4001,12 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                             made["copy_problem"] = str(exc)
                     return made
 
-                job = self.state.job_manager.submit("saves.backup", _chosen_worker)
-                self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+                self._start_job("saves.backup", _chosen_worker)
                 return
 
             if path == "/api/saves/backup":
                 is_dry = bool(body.get("dry_run", True))
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("saves.backup", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = run_save_backup(
-                        transport,
-                        dry_run=is_dry,
-                        preferred_data_root=data_root,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                self._change("saves.backup", is_dry, lambda: run_save_backup(transport, dry_run=is_dry, preferred_data_root=data_root))
                 return
 
             if path == "/api/saves/restore":
@@ -4090,22 +4014,17 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 only = body.get("games")
                 if only is not None and not (isinstance(only, list) and all(isinstance(n, str) for n in only)):
                     raise SafetyViolationError("The list of games to restore is not valid.")
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("saves.restore", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = preview_or_restore_save_snapshot(
+                self._change(
+                    "saves.restore",
+                    is_dry,
+                    lambda: preview_or_restore_save_snapshot(
                         transport,
                         snapshot_id=str(body.get("snapshot_id") or ""),
                         dry_run=is_dry,
                         preferred_data_root=data_root,
                         only_games=only,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                    ),
+                )
                 return
 
             if path == "/api/mods/install-staged":
@@ -4151,13 +4070,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 is_dry = bool(body.get("dry_run", False))
                 if not is_dry and self._not_backed_up(body, transport, data_root):
                     return
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("mods.toggle", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = toggle_or_remove_mod_via_transport(
+                self._change(
+                    "mods.toggle",
+                    is_dry,
+                    lambda: toggle_or_remove_mod_via_transport(
                         transport,
                         game_name=str(body.get("game_name") or "Game"),
                         install_dir=str(body.get("install_dir") or ""),
@@ -4166,31 +4082,24 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                         action=str(body.get("action") or ""),
                         dry_run=is_dry,
                         preferred_data_root=data_root,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                    ),
+                )
                 return
 
             if path == "/api/mods/rollback":
                 is_dry = bool(body.get("dry_run", True))
                 if not is_dry and self._not_backed_up(body, transport, data_root):
                     return
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("mods.rollback", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = rollback_mod_backup_via_transport(
+                self._change(
+                    "mods.rollback",
+                    is_dry,
+                    lambda: rollback_mod_backup_via_transport(
                         transport,
                         backup_id=str(body.get("backup_id") or ""),
                         dry_run=is_dry,
                         preferred_data_root=data_root,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                    ),
+                )
                 return
 
             if path == "/api/mods/update-check":
@@ -4256,19 +4165,17 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             if path == "/api/mods/patch-guard":
                 if body.get("set_update_on_launch"):
                     is_dry = bool(body.get("dry_run", True))
-                    lock_ctx = (
-                        contextlib.nullcontext()
-                        if is_dry
-                        else self.state.lock_manager.acquire("mods.patch_guard", holder="desktop_web")
-                    )
-                    with lock_ctx:
-                        out = set_steam_update_on_launch_guard(
+                    self._change(
+                        "mods.patch_guard",
+                        is_dry,
+                        lambda: set_steam_update_on_launch_guard(
                             transport,
                             acf_path=str(body.get("acf_path") or ""),
                             enable=bool(body.get("enable", True)),
                             dry_run=is_dry,
-                        )
-                    self._send_operational_json(out)
+                        ),
+                        forget=False,
+                    )
                     return
                 self._send_operational_json(
                     check_game_update_mod_guard(
@@ -4300,13 +4207,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 is_dry = bool(body.get("dry_run", True))
                 if not is_dry and self._not_backed_up(body, transport, data_root):
                     return
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("mods.profile_apply", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = apply_mod_profile(
+                self._change(
+                    "mods.profile_apply",
+                    is_dry,
+                    lambda: apply_mod_profile(
                         transport,
                         game_id=str(body.get("game_id") or ""),
                         game_name=str(body.get("game_name") or "Game"),
@@ -4315,10 +4219,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                         profile_name=str(body.get("profile_name") or ""),
                         dry_run=is_dry,
                         preferred_data_root=data_root,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                    ),
+                )
                 return
 
             if path == "/api/streaming/launch":
@@ -4333,69 +4235,50 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
 
             if path == "/api/emudeck/backup-saves":
                 is_dry = bool(body.get("dry_run", True))
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("emudeck.backup_saves", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = backup_emudeck_saves(
+                self._change(
+                    "emudeck.backup_saves",
+                    is_dry,
+                    lambda: backup_emudeck_saves(
                         transport,
                         dry_run=is_dry,
                         preferred_data_root=data_root,
-                    )
-                self._send_operational_json(out)
+                    ),
+                    forget=False,
+                )
                 return
 
             if path == "/api/controller/backup":
                 is_dry = bool(body.get("dry_run", True))
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("controller.backup", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = backup_controller_profiles(
+                self._change(
+                    "controller.backup",
+                    is_dry,
+                    lambda: backup_controller_profiles(
                         transport,
                         dry_run=is_dry,
                         preferred_data_root=data_root,
-                    )
-                self._send_operational_json(out)
+                    ),
+                    forget=False,
+                )
                 return
 
             if path == "/api/controller/restore":
                 is_dry = bool(body.get("dry_run", True))
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("controller.restore", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = restore_controller_profiles(
+                self._change(
+                    "controller.restore",
+                    is_dry,
+                    lambda: restore_controller_profiles(
                         transport,
                         archive_name=str(body.get("archive_name") or ""),
                         dry_run=is_dry,
                         preferred_data_root=data_root,
-                    )
-                self._send_operational_json(out)
+                    ),
+                    forget=False,
+                )
                 return
 
             if path == "/api/presets/apply":
                 is_dry = bool(body.get("dry_run", True))
-                lock_ctx = (
-                    contextlib.nullcontext()
-                    if is_dry
-                    else self.state.lock_manager.acquire("presets.apply", holder="desktop_web")
-                )
-                with lock_ctx:
-                    out = apply_preset(
-                        transport,
-                        str(body.get("preset_id") or ""),
-                        dry_run=is_dry,
-                    )
-                if not is_dry:
-                    self.state.invalidate_cache()
-                self._send_operational_json(out)
+                self._change("presets.apply", is_dry, lambda: apply_preset(transport, str(body.get("preset_id") or ""), dry_run=is_dry))
                 return
 
             if path == "/api/capabilities/setup":
@@ -4853,8 +4736,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     rep.update(message=f"Preview Mode: this is where {letter}: would be ready. Nothing was erased.")
                     return {"ok": True, "preview": True}
 
-                job = self.state.job_manager.submit("sd_ntfs_migrate", _sample_conversion)
-                self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+                self._start_job("sd_ntfs_migrate", _sample_conversion)
                 return
             self._send_json(
                 HTTPStatus.OK,
@@ -5097,8 +4979,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                         time.sleep(0.4)
                     return {"ok": True, "preview": True}
 
-                job = self.state.job_manager.submit("media.export", _sample_worker, needs_lock=False)
-                self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job.to_dict()})
+                self._start_job("media.export", _sample_worker, needs_lock=False)
                 return
             self._send_json(
                 HTTPStatus.OK,

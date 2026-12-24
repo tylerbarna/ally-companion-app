@@ -87,7 +87,58 @@ _PS_XMLNS_OBJS_OPEN_RE = re.compile(
 )
 _OBJS_TAG_TOKEN_RE = re.compile(r"<(/?)Objs\b([^>]*)>", re.IGNORECASE)
 
-REMOTE_WIN_LONG_PATH_PREAMBLE = r"""
+# Small helpers for scripts that run on the handheld. The long path preamble below brings them along.
+REMOTE_FILE_HELPERS = r"""
+import hashlib, os, stat
+
+def _safe_isdir(p):
+    try:
+        return bool(p and os.path.isdir(p))
+    except OSError:
+        return False
+
+def _safe_isfile(p):
+    try:
+        return bool(p and os.path.isfile(p))
+    except OSError:
+        return False
+
+def _safe_islink(p):
+    # Windows junctions count as links too.
+    try:
+        if not p:
+            return False
+        if os.path.islink(p):
+            return True
+        return bool(getattr(os.lstat(p), "st_file_attributes", 0) & 0x400)
+    except OSError:
+        return False
+
+def _safe_listdir(p):
+    try:
+        return os.listdir(p)
+    except OSError:
+        return []
+
+def _clear_ro(func, path, _exc_info):
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except OSError:
+        pass
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while True:
+            b = fh.read(65536)
+            if not b:
+                break
+            h.update(b)
+    return h.hexdigest()
+"""
+
+REMOTE_WIN_LONG_PATH_PREAMBLE = REMOTE_FILE_HELPERS + r"""
 import datetime as _lp_dt
 import ntpath as _ntpath
 

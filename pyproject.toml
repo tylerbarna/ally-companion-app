@@ -21,11 +21,23 @@ ally-companion = "ally_companion.__main__:main"
 [tool.setuptools.dynamic]
 version = { attr = "ally_companion.__version__" }
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = [
+    "ally_companion", "ally_companion.api", "ally_companion.discovery", "ally_companion.docs", "ally_companion.features",
+    "ally_companion.features.mods", "ally_companion.guides", "ally_companion.transport", "ally_companion.web",
+    "ally_companion.shipped.setup", "ally_companion.shipped.launchers",
+]
+
+# The package carries the scripts for Windows too. They are the same files that every other copy of the app has.
+[tool.setuptools.package-dir]
+"" = "src"
+"ally_companion.shipped.setup" = "setup"
+"ally_companion.shipped.launchers" = "launchers"
 
 [tool.setuptools.package-data]
 ally_companion = ["mac_parts/*.txt"]
+"ally_companion.shipped.setup" = ["*.ps1"]
+"ally_companion.shipped.launchers" = ["Launch Ally Companion.cmd", "*.ps1"]
 
 [tool.ruff]
 target-version = "py310"

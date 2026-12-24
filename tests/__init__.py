@@ -14,3 +14,7 @@ if "ALLY_COMPANION_DEVICE_LOCK_DIR" not in os.environ:
     _LOCK_DIR = tempfile.mkdtemp(prefix="ally_test_lock_")
     os.environ["ALLY_COMPANION_DEVICE_LOCK_DIR"] = _LOCK_DIR
     atexit.register(shutil.rmtree, _LOCK_DIR, ignore_errors=True)
+
+# Python calls test folders "tmp" and random letters. "tmpubg..." contains the name of a game with anti-cheat, which the
+# app rightly refuses to touch, so a test failed now and then.
+tempfile.template = "test_"

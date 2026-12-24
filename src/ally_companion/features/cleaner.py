@@ -150,13 +150,6 @@ except OSError:
     _SYS_TEMP_NORM = ""
 """
         + r"""
-def _clear_ro(func, path, _exc_info):
-    try:
-        os.chmod(path, stat.S_IWRITE)
-        func(path)
-    except OSError:
-        pass
-
 _STRICT_MARKERS = tuple(m for m in forbidden_markers if "appdata" not in m)
 _APPDATA_MARKERS = tuple(m for m in forbidden_markers if "appdata" in m)
 
@@ -174,27 +167,16 @@ def _is_forbidden(path_str):
                 check_str = os.sep + rel_tail.lower()
     return any(tok in check_str for tok in _APPDATA_MARKERS)
 
-def _is_reparse_or_link(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        st = os.lstat(p)
-        return bool(getattr(st, "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
 def _dir_stats(root):
     files = 0
     total = 0
-    if _is_reparse_or_link(root):
+    if _safe_islink(root):
         return 0, 0
     for r, dnames, fs in os.walk(root):
-        dnames[:] = [d for d in dnames if not _is_reparse_or_link(os.path.join(r, d))]
+        dnames[:] = [d for d in dnames if not _safe_islink(os.path.join(r, d))]
         for f in fs:
             p = os.path.join(r, f)
-            if not _is_reparse_or_link(p):
+            if not _safe_islink(p):
                 try:
                     total += int(os.path.getsize(p))
                     files += 1
@@ -242,7 +224,7 @@ for lib in steam_libs:
     if _is_forbidden(lib):
         continue
     sc_root = os.path.join(lib, "steamapps", "shadercache")
-    if not os.path.isdir(sc_root) or _is_reparse_or_link(sc_root):
+    if not os.path.isdir(sc_root) or _safe_islink(sc_root):
         continue
     real_sc_root = _norm_real(sc_root)
     if _is_forbidden(real_sc_root):
@@ -257,7 +239,7 @@ for lib in steam_libs:
         if int(entry) >= 2 ** 31:
             continue  # A shortcut to a game from outside Steam. It has no manifest, so it may well be in use.
         full = os.path.join(sc_root, entry)
-        if _is_forbidden(full) or _is_reparse_or_link(full) or not os.path.isdir(full):
+        if _is_forbidden(full) or _safe_islink(full) or not os.path.isdir(full):
             continue
         real_full = _norm_real(full)
         if _is_forbidden(real_full):
@@ -286,7 +268,7 @@ if (
     and not _is_forbidden(staging_root)
     and os.path.basename(staging_root.rstrip("\\/")) == ".ally_staging"
     and os.path.isdir(staging_root)
-    and not _is_reparse_or_link(staging_root)
+    and not _safe_islink(staging_root)
 ):
     real_stage_root = _norm_real(staging_root)
     if not _is_forbidden(real_stage_root):
@@ -300,7 +282,7 @@ if (
         if not entry or entry in (".", ".."):
             continue
         full = os.path.join(staging_root, entry)
-        if _is_forbidden(full) or _is_reparse_or_link(full) or not os.path.isdir(full):
+        if _is_forbidden(full) or _safe_islink(full) or not os.path.isdir(full):
             continue
         real_full = _norm_real(full)
         if _is_forbidden(real_full):
@@ -311,7 +293,7 @@ if (
             continue
         ts_epoch = None
         meta_p = os.path.join(full, "meta.json")
-        if os.path.isfile(meta_p) and not _is_reparse_or_link(meta_p):
+        if os.path.isfile(meta_p) and not _safe_islink(meta_p):
             try:
                 with open(meta_p, "r", encoding="utf-8") as mfh:
                     m_obj = json.loads(mfh.read(16384))
@@ -353,7 +335,7 @@ if not dry_run:
     for item in items:
         target_p = item["path"]
         failed_paths.append(target_p)
-        if _is_forbidden(target_p) or _is_reparse_or_link(target_p) or not os.path.isdir(target_p):
+        if _is_forbidden(target_p) or _safe_islink(target_p) or not os.path.isdir(target_p):
             continue
         real_target = _norm_real(target_p)
         exp_root = expected_roots.get(target_p, "")

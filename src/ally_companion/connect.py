@@ -32,6 +32,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
+from .own_scripts import script_file
 from .pairing_wizard import (
     DEFAULT_PAIR_PORT,
     PAIR_SERVICE,
@@ -90,13 +91,7 @@ def connected_networks() -> list[dict[str, Any]]:
 
 
 def _helper_source() -> str:
-    from .provisioning import _resolve_package_and_repo_roots
-
-    _, root = _resolve_package_and_repo_roots()
-    path = root / "setup" / HELPER_NAME if root else None
-    if path is None or not path.is_file():
-        raise SafetyViolationError("A part of Ally Companion is missing on this handheld. Install Ally Companion again.")
-    return path.read_text(encoding="utf-8")
+    return script_file(f"setup/{HELPER_NAME}").read_text(encoding="utf-8")
 
 
 def _this_program() -> str:

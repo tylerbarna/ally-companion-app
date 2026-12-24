@@ -147,12 +147,6 @@ try:
 except ImportError:
     winreg = None
 
-def _safe_isdir(p):
-    try:
-        return bool(p and os.path.isdir(p))
-    except OSError:
-        return False
-
 def _safe_glob(pat):
     try:
         return sorted(glob.glob(pat))
@@ -526,13 +520,6 @@ _STEAM_REMOTE_TRANSFER_PREAMBLE = (
     + REMOTE_WIN_LONG_PATH_PREAMBLE
     + "\nenable_remote_win_long_paths()\n"
     + r"""
-def _clear_ro(func, path, _exc_info):
-    try:
-        os.chmod(path, stat.S_IWRITE)
-        func(path)
-    except OSError:
-        pass
-
 def _cleanup_dest(d_dir, d_acf, c_flag=""):
     if os.path.isdir(d_dir):
         shutil.rmtree(d_dir, onerror=_clear_ro)

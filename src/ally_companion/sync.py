@@ -1562,17 +1562,6 @@ def hash_file(path):
             h.update(buf)
     return h.hexdigest().lower()
 
-def _safe_islink(p):
-    try:
-        if not p:
-            return False
-        if os.path.islink(p):
-            return True
-        st = os.lstat(p)
-        return bool(getattr(st, "st_file_attributes", 0) & 0x400)
-    except OSError:
-        return False
-
 os.makedirs(saves_dir, exist_ok=True)
 disk_free = None
 try:

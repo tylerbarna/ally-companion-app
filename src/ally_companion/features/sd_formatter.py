@@ -74,6 +74,20 @@ _IDENTITY_LABELS = {
     "total_bytes": "capacity",
 }
 
+# Needs chunk_sz from the script and tick from the progress snippet.
+_HASH_SNIPPET = """
+def sha256_disk(path_lp):
+    h = hashlib.sha256()
+    with open(path_lp, "rb") as fh:
+        while True:
+            buf = fh.read(chunk_sz)
+            if not buf:
+                break
+            h.update(buf)
+            tick(len(buf))
+    return h.hexdigest()
+"""
+
 # Released by Windows when the script's process exits. Windows ignores it on battery, hence the charger check.
 _KEEP_AWAKE_SNIPPET = """
 import ctypes as _ka_ct
@@ -920,7 +934,7 @@ def _run_stage1_backup_copy(
     py = (
         "import datetime, hashlib, json, os, shutil, subprocess, sys\n"
         + _REMOTE_WIN_LONG_PATH_PREAMBLE
-        + _KEEP_AWAKE_SNIPPET
+        + _KEEP_AWAKE_SNIPPET + _HASH_SNIPPET
         + _progress_snippet(staging_path, watch)
         + (
             """
@@ -932,17 +946,6 @@ drive_letter = %s
 source_fs = %s
 chunk_sz = %d
 excluded = {"$recycle.bin", "system volume information"}
-
-def sha256_disk(path_lp):
-    h = hashlib.sha256()
-    with open(path_lp, "rb") as fh:
-        while True:
-            buf = fh.read(chunk_sz)
-            if not buf:
-                break
-            h.update(buf)
-            tick(len(buf))
-    return h.hexdigest()
 
 root_clean = unlp(os.path.abspath(unlp(target_root)))
 root_lp = lp(root_clean)
@@ -1100,7 +1103,7 @@ def _verify_remote_tree_parity(
         intro, outro = "The backup does not match the card", f"Nothing was erased. The backup is at {staging_path}."
     else:
         intro, outro = "The files on the card do not match the backup", f"The backup is still at {staging_path}. {_RESUME_HINT}"
-    py = "import hashlib, json, os, sys\n" + _REMOTE_WIN_LONG_PATH_PREAMBLE + _KEEP_AWAKE_SNIPPET + _progress_snippet(
+    py = "import hashlib, json, os, sys\n" + _REMOTE_WIN_LONG_PATH_PREAMBLE + _KEEP_AWAKE_SNIPPET + _HASH_SNIPPET + _progress_snippet(
         staging_path, watch
     ) + (
         """
@@ -1113,17 +1116,6 @@ chunk_sz = %d
 small_vol_sha_threshold = %d
 excluded = {"$recycle.bin", "system volume information"}
 
-
-def sha256_disk(path_lp):
-    h = hashlib.sha256()
-    with open(path_lp, "rb") as fh:
-        while True:
-            buf = fh.read(chunk_sz)
-            if not buf:
-                break
-            h.update(buf)
-            tick(len(buf))
-    return h.hexdigest()
 
 def scan_filtered(root_dir, filter_top=False):
     clean_r = unlp(os.path.abspath(unlp(root_dir)))
@@ -1333,7 +1325,7 @@ def _run_stage3_restore_copy(
     watch: _Watch | None = None,
 ) -> dict[str, Any]:
     eff_chunk = max(65536, int(copy_chunk_bytes))
-    py = "import hashlib, json, os, posixpath, shutil, sys\n" + _REMOTE_WIN_LONG_PATH_PREAMBLE + _KEEP_AWAKE_SNIPPET + _progress_snippet(
+    py = "import hashlib, json, os, posixpath, shutil, sys\n" + _REMOTE_WIN_LONG_PATH_PREAMBLE + _KEEP_AWAKE_SNIPPET + _HASH_SNIPPET + _progress_snippet(
         staging_path, watch
     ) + (
         """
@@ -1343,17 +1335,6 @@ if os.name == "nt" and str(staging_path).strip().startswith("/"):
     raise ValueError(f"Drive-less forward-slash staging path blocked on Windows: {staging_path}")
 chunk_sz = %d
 reserved = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
-
-def sha256_disk(path_lp):
-    h = hashlib.sha256()
-    with open(path_lp, "rb") as fh:
-        while True:
-            buf = fh.read(chunk_sz)
-            if not buf:
-                break
-            h.update(buf)
-            tick(len(buf))
-    return h.hexdigest()
 
 def safe_rel_segments(rel_raw):
     norm = (rel_raw or "").replace("\\\\", "/")
