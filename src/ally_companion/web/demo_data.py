@@ -237,6 +237,12 @@ def demo_save_scan() -> dict[str, Any]:
     })
 
 
+def demo_steam_times() -> dict[str, Any]:
+    """What Steam noted about the sample games. It knows nothing about the one from Xbox."""
+    now = int(time.time())
+    return {"accounts": [{"413150": [now - 86400, 212 * 60], "1091500": [now - 60, 63 * 60 + 20]}], "manifests": {}, "unreadable": 0}
+
+
 def new_demo_old_backups() -> list[dict[str, Any]]:
     def one(name: str, kind: str, days: int, games: list[str], files: int, size: int) -> dict[str, Any]:
         made = datetime.now().astimezone() - timedelta(days=days)

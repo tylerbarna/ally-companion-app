@@ -3,6 +3,7 @@
 .SYNOPSIS
 Restores the OpenSSH keys, sshd_config, firewall rule, and service state recorded by Setup-Handheld-Remote.ps1.
 Keys that were authorized before setup, or added by someone else since, are never removed.
+Also turns off the Playtime helper, which other computers could not turn off any more. The play time it counted stays.
 Does not remove the OpenSSH Server Windows feature, SSH host keys, or Python, and does not restore power or
 startup-app settings changed inside Ally Companion.
 Pass -RemoveLocalApp to also remove %LOCALAPPDATA%\Programs\AllyCompanion and Desktop/Start Menu shortcuts.
@@ -160,6 +161,22 @@ function Get-LocalAppCleanupPaths([bool]$Sandboxed, [string]$SbRoot) {
     }
 }
 
+# The Playtime helper: a sign-in task of this Windows user and one file. The helper ends by itself when its file is gone.
+$PlaytimeTask = 'AllyCompanion-Playtime'
+function Get-PlaytimeHelperPath([bool]$Sandboxed, [string]$SbRoot) {
+    $userHome = if ($Sandboxed) { [System.IO.Path]::GetFullPath($SbRoot) } else { $env:USERPROFILE }
+    if (-not $userHome) { return '' }
+    $folder = Join-Path (Join-Path $userHome '.ally-companion') 'playtime'
+    # This can run as administrator, so it does not follow a folder that leads somewhere else.
+    foreach ($part in @((Split-Path -Parent $folder), $folder)) {
+        $item = Get-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+        if (-not $item -or ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return '' }
+    }
+    $helper = Join-Path $folder 'helper.py'
+    if (Test-Path -LiteralPath $helper -PathType Leaf) { return $helper }
+    return ''
+}
+
 $SandboxRoot = Strip-OuterQuotes $SandboxRoot
 $IsSandboxed = [bool]($SandboxRoot -ne '')
 
@@ -225,6 +242,7 @@ $PreserveBrownfield = [bool](
 )
 $AppCleanup = Get-LocalAppCleanupPaths -Sandboxed $IsSandboxed -SbRoot $SandboxRoot
 
+$PlaytimeHelper = Get-PlaytimeHelperPath -Sandboxed $IsSandboxed -SbRoot $SandboxRoot
 $TurnOff = $OthersCanChangeIt -and ((Test-Path -LiteralPath $StatePath) -or $HasBackup)
 
 if ($DryRun) {
@@ -244,6 +262,9 @@ if ($DryRun) {
         Write-Output "[DRY-RUN] Setup backup found, but no recorded state and no other authorized keys."
         Write-Output "[DRY-RUN] Would remove OpenSSH-Server-In-TCP firewall rule, delete $KeyFile, restore $BackupPath if present, and stop/disable sshd."
     }
+    if ($PlaytimeHelper) {
+        Write-Output "[DRY-RUN] Would turn off the Playtime helper ($PlaytimeHelper) and its sign-in task. The play time it counted stays."
+    }
     if ($RemoveLocalApp) {
         Write-Output "[DRY-RUN] Would also remove local Ally Companion installation ($($AppCleanup.app_dirs -join ', ')) and Desktop/Start Menu shortcuts."
     } else {
@@ -255,6 +276,20 @@ if ($DryRun) {
 if (-not $IsSandboxed) {
     # Normally gone since the pairing window was closed.
     Get-NetFirewallRule -Name 'AllyCompanion-Pairing' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+}
+
+if (-not $IsSandboxed -and (Get-ScheduledTask -TaskName $PlaytimeTask -ErrorAction SilentlyContinue)) {
+    Stop-ScheduledTask -TaskName $PlaytimeTask -ErrorAction SilentlyContinue | Out-Null
+    Unregister-ScheduledTask -TaskName $PlaytimeTask -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+}
+if ($PlaytimeHelper) {
+    try {
+        Remove-Item -LiteralPath $PlaytimeHelper -Force
+        Write-Output "Turned off the Playtime helper. The play time it counted is still in $(Split-Path -Parent $PlaytimeHelper)."
+    } catch {
+        # Taking remote access back matters more, so this never stops it.
+        Write-Output "The Playtime helper could not be removed. Delete this file yourself: $PlaytimeHelper"
+    }
 }
 
 if ($TurnOff) {

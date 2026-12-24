@@ -32,6 +32,8 @@ This removes the keys Ally Companion added and puts the earlier remote-access se
 
 > **Your save backups:** the `.ally-companion` folder below also holds the save backups that **Sync Now** copied to this computer, in `synced`. Move them somewhere safe first if you want to keep them.
 
+If you turned on **Playtime**, turn it off first, on its page. Otherwise its small helper goes on counting on the handheld.
+
 - **Windows:** remove it under **Settings > Apps > Installed apps**. If you used the version without an installer, delete its folder instead. Then delete `.ally-companion` in your user folder.
 - **Mac:** delete **Ally Companion** from your Applications folder. If it isn't there, look in the Applications folder inside your home folder. Then delete `.ally-companion` and `.local/share/ally-companion` there. Press Command + Shift + . in Finder to see these folders.
 - **Handheld:** remove remote access first, as above. Then delete `%LOCALAPPDATA%\AllyCompanion` and the shortcut.

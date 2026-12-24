@@ -1173,7 +1173,9 @@ class InTheAppTests(_UpdateCase):
         self.assertIn("Nothing was changed", job.error)
         self.assertFalse(self.state.lock_manager.is_locked())
         self.assertFalse(self.state.closing_for_update)
-        self.state.job_manager.submit("saves.backup", lambda: None)
+        self._until(self.state.job_manager.submit("saves.backup", lambda: None), "completed")
+        # The job lets go of its lock just after that, and Windows deletes no file that is open.
+        self.assertTrue(_wait_for_real(lambda: not self.state.lock_manager.is_locked(), 20))
 
     def test_the_quiet_check_runs_once_a_day_and_can_be_turned_off(self) -> None:
         self.state.config.update_check_enabled = False

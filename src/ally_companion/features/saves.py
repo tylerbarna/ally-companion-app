@@ -679,7 +679,7 @@ def _ludu_payload_file_count(root):
                 cnt += 1
     return cnt
 
-# When each game was last backed up. A backup of the whole game counts before one of single saves.
+# When each game was last backed up. A backup of the whole game counts before one with only some of its saves.
 last_backups = {}
 
 def _epoch(text):
@@ -755,7 +755,7 @@ for entry in sorted(_safe_listdir(backup_dir)):
                     snapshots[-1].update({k: meta.get(k) for k in ("reason", "keep_until", "forever", "mods", "registry_left_out", "links_left_out")})
                 if snapshots[-1]["kind"] != "pre_restore":
                     for label in snapshots[-1]["games"]:
-                        _note_backup(label, _epoch(snapshots[-1]["created_at"]), snapshots[-1]["kind"] == "chosen_saves")
+                        _note_backup(label, _epoch(snapshots[-1]["created_at"]), snapshots[-1]["kind"] == "chosen_saves" or label in snapshots[-1]["incomplete"])
             except (OSError, ValueError):
                 continue
         elif _safe_isfile(mapping_yaml):

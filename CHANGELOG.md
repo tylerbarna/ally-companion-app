@@ -2,6 +2,20 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.3.0
+
+See how long you play, and find the games you no longer need.
+
+- **Playtime,** a new page: turn it on to see how long you play each game. Charts show your most played games, the days and times you play, how long you play at a time, and which game you play most in the evening or on Sundays.
+- **Choose what you see:** today, the last 7 or 30 days, this month, this year, all of it, or any days you pick, for all games or just one. While the page is open, it updates about once a minute.
+- **It counts on the handheld,** also while Ally Companion is closed. Time asleep or in hibernation does not count. Each computer that manages the handheld shows the same numbers, also while the handheld is asleep.
+- **It is off until you turn it on.** You can turn it off and delete the play time from any of your computers. Nothing is sent to anyone else.
+- **Make room more easily:** **Installed Games** on the **Storage & Captures** page now shows when you last played each game, for how long, and whether its saves are online or backed up. Sort by any column, or show only games you have not played for months.
+- **Tick games** to see how much space uninstalling them frees, and to back up their saves first. The app does not uninstall games itself. It says where to do that.
+- **Before a game is moved or archived,** you can have its saves backed up if no other copy of them is known.
+
+What the app does not know, it calls Unknown. For Steam games the dates and times come from Steam's own notes on the handheld.
+
 ## 1.2.1
 
 If a new version doesn't suit you, you can go back to an earlier one.

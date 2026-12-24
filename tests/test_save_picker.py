@@ -381,11 +381,11 @@ class LastBackupTests(_TempCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(["---", *lines, ""]), encoding="utf-8")
 
-    def _manifest(self, folder: str, kind: str, day: int, *labels: str) -> None:
+    def _manifest(self, folder: str, kind: str, day: int, *labels: str, **more: Any) -> None:
         path = self.backup / "Saves" / folder / "snapshot_manifest.json"
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps({"kind": kind, "created_at": f"2026-12-{day:02}T00:00:00+00:00",
-                                    "folders": [{"label": n} for n in labels]}), encoding="utf-8")
+                                    "folders": [{"label": n} for n in labels], **more}), encoding="utf-8")
 
     def test_no_backups_yet(self) -> None:
         self.assertEqual(self._last(), {})
@@ -399,6 +399,14 @@ class LastBackupTests(_TempCase):
         self._mapping("Balatro", "name: Balatro", *when)
         dec4 = {"at": 1796342400, "single_saves": False}
         self.assertEqual(self._last(), {"Baldur's Gate 3": dec4, "Nier: Automata's": dec4, "Balatro": dec4})
+
+    def test_an_incomplete_backup_does_not_count_as_the_whole_game(self) -> None:
+        dec1 = 1796083200
+        for day, what in enumerate(("skipped_files", "registry_left_out", "links_left_out"), 2):
+            self._manifest(f"Auto_{day}", "automatic", day, what, **{what: ["x"]})
+            self.assertEqual(self._last()[what], {"at": dec1 + (day - 1) * 86400, "single_saves": True})
+            self._manifest(f"Auto_1{day}", "automatic", 1, what)
+            self.assertEqual(self._last()[what], {"at": dec1, "single_saves": False})  # an older one that has everything
 
     def test_single_saves_and_safety_copies_do_not_count_as_the_whole_game(self) -> None:
         self._manifest("NativeFolders_1", "native_folders", 1, "Hades", "EmuDeck Saves (D:/Emulation)")
@@ -428,7 +436,7 @@ console.log(JSON.stringify([[{modified: 5}, undefined], [{modified: 1001}, b], [
   [{modified: 5}, {at, single_saves: true}]].map(([g, l]) => lastBackupText(g, l))));""")
         self.assertEqual(said, [
             "Not backed up yet", "Backed up 2 hours ago, no newer changes found", "Changed since the last backup (2 hours ago)",
-            "Backed up 2 hours ago", "Only single saves backed up (2 hours ago)",
+            "Backed up 2 hours ago", "Only some of its saves backed up (2 hours ago)",
         ])
 
     def test_ticks_made_while_a_search_runs_are_kept(self) -> None:

@@ -102,6 +102,11 @@ class ChoiceTests(unittest.TestCase):
         self.assertEqual(sorted(kept["tab_order"]), sorted(themes.TABS))  # a page never disappears this way
         self.assertEqual(themes.clean_appearance(kept), kept)
 
+    def test_a_new_page_stands_behind_the_one_it_follows(self) -> None:
+        before = ["help", "saves", "overview", "storage", "mods", "emulation", "streaming", "safety"]  # as 1.2 kept it
+        order = themes.clean_appearance({"tab_order": before})["tab_order"]
+        self.assertEqual(order, ["help", "saves", "playtime", *before[2:]])
+
     def test_nothing_in_a_theme_reaches_the_page_as_code(self) -> None:
         name = '</script><img src=x> __HELP_CARDS_HTML__'
         look = {"theme": "own-1", "own_themes": [{**OWN, "name": name, "text": "red;}</style>", "font": "x;}", "pattern": "url(//x)"}]}

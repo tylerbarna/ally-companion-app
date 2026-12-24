@@ -12,7 +12,7 @@ At the top you can also switch between handhelds, choose **Sync Now**, pair a ph
 
 ## Tabs
 
-**Saves**, **Mods**, **Emulation** and **Streaming** are optional. If the programs they need are already on the handheld, they open straight away. If not, they show what's missing and offer to install it. Hide or show them under **Health & Settings -> Tabs & Features**.
+**Saves**, **Mods**, **Emulation** and **Streaming** are optional. If the programs they need are already on the handheld, they open straight away. If not, they show what's missing and offer to install it. Hide or show them, and **Playtime**, under **Health & Settings -> Tabs & Features**.
 
 You can change how the app looks under **Health & Settings**, with **Change the Look**: pick a theme, make your own, and choose the text size, the spacing, the page to start with and the order of the pages. If a color you pick is hard to read, the app changes it a little. The look belongs to one computer. **Export Settings** takes it along to another one. The phone app has the same themes in its own settings.
 
@@ -26,6 +26,9 @@ You can change how the app looks under **Health & Settings**, with **Change the 
 ### Storage & Captures
 
 - **Installed Games:** move Steam games between drives. **Cold Archive** stores a game on the other drive and hides it from Steam until you restore it. Xbox games stay on an NTFS drive.
+  - The list shows when you last played each game, for how long, and whether its saves are online or backed up. Choose a column title to sort. Choose it again to turn the order around.
+  - Tick games to see how much space uninstalling them frees. **Back Up Their Saves** backs up those that are not known to be saved anywhere else. You uninstall a game in its own store.
+  - Dates and times come from Steam's own notes. What is not known is called **Unknown**, and is never counted as "not played".
 - **Game info:** choose a game's name for a picture, a short description and the release date from Steam's store or Wikipedia. It's off until you turn it on, and sends only that game's name or Steam number. Retro games on the Emulation page have it too.
 - **Screenshots & Gameplay Clips:** open a screenshot to zoom and pan. Download one, a selection, or everything new.
 - **Send or Get Files:** copy files up to 4 GB to or from a few chosen folders.
@@ -48,6 +51,17 @@ Tick **Look for changed saves each time the app opens** if the app should tell y
 - It can also back up a game's saves before its mods change. When you restore such a backup, the app says if your mods are different now.
 - Saves that a game keeps in the Windows registry can't be backed up this way. Use **Back Up** for those. Emulator folders that are links to another place are not included either. The app names them.
 - If a file is in use, the app tries once more an hour later, and then at the next regular time.
+
+### Playtime
+
+See how long you play each game, on which days and at which times. It is off until you choose **Turn On Playtime**.
+
+- A small helper on the handheld looks every 30 seconds which of your installed games is running, also while Ally Companion is closed. It starts when you sign in to Windows. Time asleep or in hibernation does not count, and neither does a game that was open for less than a minute.
+- Choose the time at the top: today, 7 or 30 days, this month, this year, all of it, or the days you pick. You can also look at one game or one store. Choose a bar or point at it for its numbers, or open **Show as table**.
+- The play time is kept on the handheld. Each computer that manages it keeps a copy, so you can look at the charts while the handheld is asleep. You can turn Playtime on or off from any of them.
+- If two games run at the same time, that time counts for each of them, but only once in the total.
+- A new game counts once you have opened Ally Companion after installing it. Retro games in emulators are not counted.
+- **Turn Off** removes the helper. The play time stays unless you delete it too.
 
 ### Mods
 
@@ -92,8 +106,8 @@ Once a day the app looks whether there is a newer version. You can turn that off
 2. Choose a version and then **Go Back**. The app copies your settings first, closes, installs that version and opens again.
 3. If the handheld has a newer version than your computer, **Overview** offers to put your computer's version there.
 
-Your settings, paired devices and backups stay. What newer versions stored stays too: features the earlier version does not have pause until you update again. You can go back as far as 1.1.4, because older versions could lose newer settings.
+Your settings, paired devices and backups stay. What newer versions stored stays too: features the earlier version does not have pause until you update again. Only Playtime goes on counting on the handheld, so turn it off first if you don't want that. You can go back as far as 1.1.4, because older versions could lose newer settings.
 
 ## When you're done
 
-Close the window. Nothing keeps running in the background unless you turned on phone pairing.
+Close the window. Nothing keeps running in the background unless you turned on phone pairing. If you turned on Playtime, its small helper goes on counting on the handheld.

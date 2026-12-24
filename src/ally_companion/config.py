@@ -28,6 +28,7 @@ from .themes import clean_appearance
 
 ALLOWED_OPTIONAL_FEATURE_IDS = frozenset({
     "saves",
+    "playtime",
     "mods",
     "emulation",
     "streaming",

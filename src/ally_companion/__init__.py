@@ -1,3 +1,3 @@
 """Safe handheld and companion management for Windows gaming handhelds."""
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"

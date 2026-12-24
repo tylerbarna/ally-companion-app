@@ -57,6 +57,7 @@ from ally_companion.transport.ssh import SshTransport
 
 CAPABILITY_IDS: tuple[str, ...] = (
     "saves",
+    "playtime",
     "mods",
     "emulation",
     "streaming",
@@ -66,6 +67,7 @@ CAPABILITY_IDS: tuple[str, ...] = (
 
 CAPABILITY_NAMES: dict[str, str] = {
     "saves": "Save Backups",
+    "playtime": "Playtime",
     "mods": "Mods",
     "emulation": "Emulation",
     "streaming": "Streaming",
@@ -84,6 +86,10 @@ VERIFIED_WINGET_PACKAGES: dict[str, str] = {
 ALLOWED_CAPABILITY_ACTIONS: dict[str, tuple[str, ...]] = {
     "saves": (
         "install_ludusavi",
+        "hide_capability",
+        "show_capability",
+    ),
+    "playtime": (
         "hide_capability",
         "show_capability",
     ),
@@ -1209,8 +1215,28 @@ def inspect_capabilities(
         "sub_capabilities": {},
     }
 
+    # Whether play time is counted is asked on its own page. Here it can only be hidden.
+    playtime_hidden = "playtime" in hidden_set
+    playtime_cap: dict[str, Any] = {
+        "id": "playtime",
+        "title": CAPABILITY_NAMES["playtime"],
+        "tool_label": "How long you play which game",
+        "optional": True,
+        "state": "hidden" if playtime_hidden else "ready",
+        "auto_detected": True,
+        "enabled_by_preference": "playtime" in enabled_set,
+        "hidden": playtime_hidden,
+        "overview": "Counts how long you play each game, if you turn it on, and shows it in charts. Hiding the page does not stop the counting.",
+        "prerequisites": [],
+        "actions": [],
+        "walkthrough_steps": [],
+        "details": {},
+        "sub_capabilities": {},
+    }
+
     ordered = [
         saves_cap,
+        playtime_cap,
         mods_cap,
         emulation_cap,
         streaming_cap,

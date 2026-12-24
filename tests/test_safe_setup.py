@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+from ally_companion.features.playtime_tracker import TASK_NAME
 from ally_companion.pairing_wizard import (
     _build_local_app_install_ps1,
     checked_script_command,
@@ -122,6 +123,33 @@ class PreparedFolderTests(unittest.TestCase):
             self.assertEqual(self._undo(Path(tmp)), {"existed": True, "status": "Stopped", "start_type": "Disabled"})
             self.assertFalse((ssh / "_sandbox_firewall.json").exists())
             self.assertNotIn("PasswordAuthentication yes", (ssh / "sshd_config").read_text(encoding="utf-8"))
+
+    def test_undo_turns_the_playtime_helper_off_and_keeps_what_it_counted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self._setup(Path(tmp), sshd_there=True)
+            folder = Path(tmp) / ".ally-companion" / "playtime"
+            folder.mkdir(parents=True)
+            for name in ("helper.py", "sessions.jsonl", "state.json"):
+                (folder / name).write_text(name, encoding="ascii")
+            self._undo(Path(tmp))
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["sessions.jsonl", "state.json"])
+
+    @unittest.skipIf(sys.platform == "win32", "links need more rights there")
+    def test_undo_follows_no_link_to_the_playtime_helper(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self._setup(Path(tmp), sshd_there=True)
+            other = Path(tmp) / "other"
+            other.mkdir()
+            (other / "helper.py").write_text("not ours", encoding="ascii")
+            (Path(tmp) / ".ally-companion").mkdir(exist_ok=True)
+            (Path(tmp) / ".ally-companion" / "playtime").symlink_to(other, target_is_directory=True)
+            self._undo(Path(tmp))
+            self.assertTrue((other / "helper.py").exists())
+
+    def test_undo_knows_the_name_of_the_playtime_task(self) -> None:
+        script = (ROOT / "setup" / "Undo-Handheld-Remote.ps1").read_text(encoding="utf-8")
+        self.assertIn(f"$PlaytimeTask = '{TASK_NAME}'", script)
+        self.assertIn("Unregister-ScheduledTask -TaskName $PlaytimeTask -Confirm:$false", script)
 
     @unittest.skipUnless(sys.platform == "win32", "reads real Windows permissions")
     def test_it_recognizes_folders_that_only_administrators_can_change(self) -> None:

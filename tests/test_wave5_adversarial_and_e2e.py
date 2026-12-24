@@ -1763,6 +1763,7 @@ print("STDLIB_OK")
             caps = ov["capabilities"]["capabilities"]
             for cap_key in (
                 "saves",
+                "playtime",
                 "mods",
                 "emulation",
                 "streaming",

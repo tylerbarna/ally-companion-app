@@ -20,7 +20,7 @@ import threading
 import time
 import urllib.parse
 from collections.abc import Callable, Iterator
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from http import HTTPStatus
@@ -45,6 +45,7 @@ from ..features.capabilities import (
     run_capability_setup_action,
 )
 from ..features.cleaner import preview_or_clean_orphaned_caches
+from ..features.cleanup import game_facts, read_steam_times
 from ..features.computers import list_computers, remove_computer
 from ..features.controller import (
     backup_controller_profiles,
@@ -87,6 +88,7 @@ from ..features.mods.nexus_links import download_link, remove_link, waiting_link
 from ..features.mods.search import search_mods, update_check_message
 from ..features.mods.sources import curated_loaders, fetch_nexus_mod_info, search_smapi_mods
 from ..features.mods.thunderstore import check_can_add, download_package, mods_to_add
+from ..features.playtime_store import read_playtime
 from ..features.presets import PRESET_DEFINITIONS, apply_preset
 from ..features.rescue import (
     close_hung_application,
@@ -196,6 +198,7 @@ from .demo_data import (
     demo_rom_covers,
     demo_rom_library,
     demo_save_scan,
+    demo_steam_times,
     demo_travel,
     demo_update_status,
     new_demo_backups,
@@ -206,6 +209,7 @@ from .demo_data import (
     new_demo_roms,
 )
 from .native_window import end_program_soon, launch_native_or_app_window, show_running_app
+from .playtime import Playtime
 from .ui import render_console_html
 
 CSP_HEADER_VALUE = (
@@ -532,6 +536,7 @@ class ConsoleState:
     def __post_init__(self) -> None:
         self.job_manager = JobManager(lock_manager=self.lock_manager)
         self.auto_backups = AutoBackups(self)
+        self.playtime = Playtime(self)
         if self.demo_mode:
             self.set_preview(True)
 
@@ -1594,6 +1599,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         with self.state._cache_lock:
             self.state._cached_overview = dict(payload)
             self.state._cached_at = time.monotonic()
+        self.state.playtime.games_changed(cfg_for_snap, transport, all_games)
         return payload
 
     def _last_known_overview(self) -> dict[str, Any]:
@@ -1608,6 +1614,34 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 if isinstance(kept, dict):
                     return kept
         return {}
+
+    def _game_facts(self, transport: HandheldTransport, data_root: str) -> dict[str, Any]:
+        """When the listed games were last played, for how long, and where their saves are. A part that fails stays unknown."""
+        known = self._last_known_overview()
+        games = [g for g in known.get("all_games") or known.get("games") or [] if isinstance(g, dict)]
+        steam_path = str((known.get("environment") or {}).get("steam_path") or "")
+        cfg = self.state.config_snapshot()
+        problems: list[str] = []
+
+        def backups() -> dict[str, Any] | None:
+            listing = list_save_snapshots(transport, preferred_data_root=data_root)
+            return listing.get("last_backups") if listing.get("ok") else None
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            played = pool.submit(read_playtime, transport, cfg=cfg)
+            asked = {
+                "steam": pool.submit(read_steam_times, transport, steam_path=steam_path, games=games),
+                "backups": pool.submit(backups),
+            }
+        found: dict[str, Any] = {"steam": None, "backups": None}
+        for part, job in asked.items():
+            try:
+                found[part] = job.result()
+            except (OSError, RuntimeError, ValueError) as exc:
+                problems.append(str(exc))
+        counted = played.result() if played.exception() is None else read_playtime(None, cfg=cfg)
+        out = game_facts(games, scan=load_scan(cfg)["scan"], sessions=counted["sessions"], tracked=counted["tracked"], **found)
+        return {"ok": True, **out, "notes": [*problems, *out["notes"]]}
 
     def _handle_sse_events(self, query: dict[str, list[str]]) -> None:
         job_id = (query.get("job_id", [""])[0] or "").strip() or None
@@ -1915,6 +1949,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, self.state.auto_backups.status(fresh="fresh" in query))
                 return
 
+            if path == "/api/playtime":
+                self._send_json(HTTPStatus.OK, self.state.playtime.status(query))
+                return
+
             if path == "/api/saves/list":
                 known = load_scan(self.state.config_snapshot())
                 scan = for_display(known["scan"], known["skip"]) if known["scan"] else None
@@ -2051,6 +2089,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 games = [g for g in known.get("all_games") or known.get("games") or [] if isinstance(g, dict)]
                 steam_path = str((known.get("environment") or {}).get("steam_path") or "")
                 self._send_json(HTTPStatus.OK, game_covers(transport, games, steam_path, config_dir() / "covers"))
+                return
+
+            if path == "/api/storage/facts":
+                self._send_json(HTTPStatus.OK, self._game_facts(transport, data_root))
                 return
 
             if path == "/api/emulation/covers":
@@ -2233,6 +2275,9 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         if path == "/api/saves/auto":
             self._send_json(HTTPStatus.OK, self.state.auto_backups.status())
             return
+        if path == "/api/playtime":
+            self._send_json(HTTPStatus.OK, self.state.playtime.status(query))
+            return
         if path == "/api/saves/list":
             self._send_json(HTTPStatus.OK, {"ok": True, "scan": for_display(demo_save_scan(), self.state.demo_skipped_saves)})
             return
@@ -2354,6 +2399,11 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     "items": demo_items,
                 },
             )
+            return
+        if path == "/api/storage/facts":
+            facts = game_facts(snap["all_games"], steam=demo_steam_times(), scan=demo_save_scan(), backups=self.state.demo_backups,
+                               sessions=self.state.playtime._demo_state()["sessions"], tracked=self.state.playtime._demo_state()["tracked"])
+            self._send_json(HTTPStatus.OK, {"ok": True, **facts})
             return
         if path == "/api/covers":
             self._send_json(HTTPStatus.OK, {"covers": demo_covers(), "complete": True})
@@ -3570,6 +3620,14 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, self._change_auto_backups(path, body))
                 return
 
+            if path in ("/api/playtime/on", "/api/playtime/off"):
+                on, delete_data = path.endswith("/on"), body.get("delete_data") is True
+                if on and delete_data:
+                    raise SafetyViolationError("Play time can only be deleted while it is turned off.")
+                job = self.state.playtime.switch(on, delete_data=delete_data)
+                self._send_json(HTTPStatus.OK, {"ok": True, "async": True, "job": job})
+                return
+
             if path == "/api/saves/look-at-start":
                 with self.state.edit_config() as cfg:
                     cfg.look_for_saves_at_start = body.get("on") is True
@@ -3891,7 +3949,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 if not scan:
                     raise SafetyViolationError("Choose Find My Saves first.")
                 chosen = {*games, *parts}
-                store_scan(pick_cfg, scan, [g["name"] for g in scan["games"] if g["name"] not in chosen])
+                if body.get("remember") is not False:  # a backup from another page is not a choice for the next time
+                    store_scan(pick_cfg, scan, [g["name"] for g in scan["games"] if g["name"] not in chosen])
 
                 def _chosen_worker(rep: ProgressReporter) -> dict[str, Any]:
                     try:
@@ -4531,7 +4590,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             steps = [n for n in names if n in games or n in parts]
             if not steps:
                 raise SafetyViolationError("Choose at least one game to back up.")
-            self.state.demo_skipped_saves = [n for n in names if n not in steps]
+            if body.get("remember") is not False:
+                self.state.demo_skipped_saves = [n for n in names if n not in steps]
         finding = path == "/api/saves/find"
 
         def _worker(rep: ProgressReporter) -> dict[str, Any]:
@@ -5033,6 +5093,7 @@ def run_web_console(
         note_open_window()
         note_starting()
         state.auto_backups.start()
+        state.playtime.follows_games = True
     url = state.mint_launch_url()
     print(f"Ally Companion is running on 127.0.0.1:{state.port} (this computer only). Press Ctrl+C to close.")
     if open_app:

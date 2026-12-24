@@ -129,6 +129,14 @@ HELP_SECTIONS: list[dict[str, Any]] = [
                 ),
             },
             {
+                "question": "How do I find games I no longer play?",
+                "answer": (
+                    "Open Storage & Captures. Choose the Last Played column title, or show only games you "
+                    "have not played for months. Tick games to see how much space they take up. Then "
+                    "uninstall them in Steam or in Windows Settings."
+                ),
+            },
+            {
                 "question": "What is Cold Archive?",
                 "answer": (
                     "It stores a Steam game on your other drive and hides it from Steam, which frees "
@@ -243,6 +251,14 @@ HELP_SECTIONS: list[dict[str, Any]] = [
                     "Companion is open on a computer or the handheld, and waits while you play. Your "
                     "saves are only read. Old automatic backups are removed only if you allow it, and "
                     "the newest good one of each game always stays."
+                ),
+            },
+            {
+                "question": "Can it show how long I play my games?",
+                "answer": (
+                    "Yes. Open Playtime and choose Turn On Playtime. From then on the handheld counts, also while Ally "
+                    "Companion is closed, and the page shows charts of your games, days and times. Time asleep does not "
+                    "count. The list stays on your own devices, and you can delete it at any time."
                 ),
             },
             {
@@ -404,6 +420,7 @@ You can look around before you connect anything: choose **Preview Mode** in the 
 ## What you can do
 
 - **Saves:** see which games Steam or Xbox already keep online and which they don't. Back up the ones you choose, by hand or automatically, and restore them later.
+- **Playtime:** if you turn it on, see how long you play each game, and on which days and times.
 - **Mods:** search for mods and add them, with an undo. The app knows the mod tools for Stardew Valley, Balatro, Cyberpunk 2077, Baldur's Gate 3, Celeste, Hollow Knight and many games that use BepInEx. Games with online anti-cheat are locked, because mods could get your account banned.
 - **Storage:** move Steam games between drives, or pack away the ones you aren't playing. Change a memory card to the format Xbox games need: the app copies your files off, erases the card and puts them back.
 - **Screenshots and clips:** look through them and download them to your computer.

@@ -74,6 +74,15 @@ __ICON_CSS__
   .game-select-btn .cover img { block-size: 26px; }
   #gamesBody td:nth-child(n + 2), #gamesBody .pill { white-space: nowrap; }
   #gamesBody td .row { flex-wrap: nowrap; }
+  #gamesBody input[type="checkbox"] { flex: none; }
+  @media (max-width: 640px) { #gameFilters > .inline-select { flex: 1 1 140px; min-inline-size: 0; } #gameFilters > input { flex: 1 1 100%; max-inline-size: none !important; } }
+  #gamesHead th { padding-block: 4px; }
+  .sort-btn { background: none; border: 0; padding: 6px 0; margin: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+  .sort-btn:hover { color: var(--accent); }
+  .sort-btn::after { content: "\2195"; opacity: 0.4; margin-inline-start: 5px; }
+  th[aria-sort] .sort-btn::after { opacity: 1; }
+  th[aria-sort="ascending"] .sort-btn::after { content: "\2191"; }
+  th[aria-sort="descending"] .sort-btn::after { content: "\2193"; }
   .game-info-picture { display: block; max-inline-size: 100%; max-block-size: 260px; border-radius: var(--radius-small); margin-inline: auto; }
   .game-info-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
   .game-info-facts dt { color: var(--muted); }
@@ -273,6 +282,9 @@ __ICON_CSS__
     border-radius: 2px;
   }
 
+  /* All pages next to each other, also in a window that is not full width. */
+  @media (max-width: 1260px) { .nav { gap: 4px; } .nav button[role="tab"] { gap: 6px; padding-inline: 10px; font-size: 0.88rem; } }
+
   main {
     max-width: 1280px;
     margin: 0 auto;
@@ -284,6 +296,78 @@ __ICON_CSS__
     gap: calc(16px * var(--room));
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
   }
+  /* Playtime. One measure, so one color: the accent, which every theme keeps readable on its cards. */
+  .play-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding-block: 14px; }
+  .play-filters > select { inline-size: auto; flex: 0 1 200px; }
+  .play-filters .field input { inline-size: auto; }
+  #playCharts { transition: opacity 0.15s ease; }
+  #playCharts[aria-busy="true"] { opacity: 0.55; }
+  .play-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 18px 22px; margin: 0; }
+  .play-figures > div { display: grid; align-content: start; }
+  .play-figures dt { color: var(--muted); font-size: 0.85rem; }
+  .play-figures dd { margin: 0; font-size: 1.35rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  .play-figures > div:first-child dd { font-size: 2rem; line-height: 1.1; }
+  .play-figures small { color: var(--muted); font-size: 0.85rem; }
+  .play-wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
+  .play-title { margin: 0 0 2px; }
+  .play-about { margin: 0 0 14px; }
+  .play-title:has(+ [hidden]) { margin-block-end: 16px; }
+  .play-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; font-size: 0.78rem; color: var(--muted); }
+  .play-axis { display: flex; flex-direction: column-reverse; justify-content: space-between; margin-block: -0.75em; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .play-bars { position: relative; display: flex; block-size: 170px; }
+  .play-lines { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  .play-lines i { block-size: 1px; background: var(--border); }
+  .play-col { position: relative; flex: 1 1 0; min-inline-size: 0; border-radius: 4px; }
+  .play-col i {
+    position: absolute; inset: auto 1px 0; margin-inline: auto; max-inline-size: 24px; block-size: var(--v);
+    border-radius: 4px 4px 0 0; background: var(--accent);
+  }
+  .play-col.some i { min-block-size: 2px; }
+  .play-col:hover, .play-cell:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+  .play-ticks { grid-column: 2; display: flex; }
+  .play-ticks span { flex: 1 1 0; min-inline-size: 0; display: flex; justify-content: center; text-align: center; white-space: nowrap; }
+  .play-ticks.words span { white-space: normal; padding-inline: 2px; line-height: 1.25; }
+  .play-heat { display: grid; grid-template-columns: auto repeat(24, minmax(0, 1fr)); gap: 2px; font-size: 0.78rem; color: var(--muted); align-items: center; }
+  .play-heat > b { font-weight: 400; padding-inline-end: 6px; }
+  .play-heat > small { grid-column: span 6; font-size: inherit; }
+  .play-cell { block-size: 24px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .play-cell i { display: block; block-size: 100%; background: var(--accent); opacity: var(--v); }
+  .play-scale { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-block-start: 10px; font-size: 0.78rem; color: var(--muted); }
+  .play-scale .play-cell { inline-size: 18px; block-size: 12px; }
+  .play-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .play-list > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 12px; align-items: center; }
+  .play-list .cover { grid-row: span 2; inline-size: 52px; block-size: 34px; }
+  .play-list .name-btn { min-block-size: 0; overflow-wrap: anywhere; }
+  .play-list li > span:last-of-type { font-variant-numeric: tabular-nums; }
+  .play-track { grid-column: 2 / -1; block-size: 10px; }
+  .play-track i { display: block; block-size: 100%; inline-size: max(2px, var(--v)); border-radius: 0 4px 4px 0; background: var(--accent); }
+  .play-list li:hover .play-track i, .play-col:hover i, .play-col:focus-visible i { background: color-mix(in srgb, var(--accent) 78%, var(--text)); }
+  .play-whens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 14px 48px; }
+  .play-when { display: grid; align-content: start; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 6px 14px; margin: 0; align-items: baseline; }
+  .play-when dt { color: var(--muted); }
+  .play-when dd { margin: 0; overflow-wrap: anywhere; }
+  .play-when dd:nth-of-type(even) { color: var(--muted); font-variant-numeric: tabular-nums; text-align: end; }
+  .card .play-table { margin-block-start: 14px; padding: 0; border: 0; background: none; }
+  .play-table > summary { color: var(--muted); font-size: 0.88rem; font-weight: 400; }
+  .play-table .table-wrapper { max-block-size: 320px; overflow-y: auto; margin-block-start: 8px; }
+  .play-table table { min-inline-size: 0; }
+  .play-table :is(th, td) { padding: 7px 12px; white-space: nowrap; }
+  .play-table tbody th { white-space: normal; min-inline-size: 9ch; }
+  :is(.play-col, .play-cell):focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  #playTip {
+    position: fixed; z-index: 60; inset: 0 auto auto 0; display: grid; max-inline-size: 260px; padding: 8px 11px; pointer-events: none;
+    border: 1px solid var(--border); border-radius: var(--radius-small); background: var(--surface); color: var(--text);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); font-size: 0.86rem; line-height: 1.4;
+  }
+  #playTip span { color: var(--muted); }
+  @media (prefers-reduced-motion: no-preference) { .play-col i { transition: block-size 0.25s ease; } .play-track i { transition: inline-size 0.25s ease; } }
+  @media (max-width: 640px) { .play-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .play-figures > div:first-child { grid-column: 1 / -1; } .play-heat { gap: 1px; } .play-cell { border-radius: 2px; } .play-filters > select { flex: 1 1 130px; } }
+  @media (forced-colors: active) {
+    .play-col i, .play-track i, .play-cell i { background: CanvasText; forced-color-adjust: none; }
+    .play-lines i { background: GrayText; }
+    .play-cell { border: 1px solid GrayText; }
+  }
+
   /* Mods workspace */
   .mods-layout {
     display: grid;
@@ -930,6 +1014,7 @@ __ICON_CSS__
     <button role="tab" type="button" id="tabbtn-overview" aria-selected="true" data-tab="overview">Overview</button>
     <button role="tab" type="button" id="tabbtn-storage" aria-selected="false" data-tab="storage">Storage &amp; Captures</button>
     <button role="tab" type="button" id="tabbtn-saves" aria-selected="false" data-tab="saves">Saves</button>
+    <button role="tab" type="button" id="tabbtn-playtime" aria-selected="false" data-tab="playtime">Playtime</button>
     <button role="tab" type="button" id="tabbtn-mods" aria-selected="false" data-tab="mods">Mods</button>
     <button role="tab" type="button" id="tabbtn-emulation" aria-selected="false" data-tab="emulation">Emulation</button>
     <button role="tab" type="button" id="tabbtn-streaming" aria-selected="false" data-tab="streaming">Streaming</button>
@@ -1035,28 +1120,56 @@ __ICON_CSS__
           <div>
             <h2>Installed Games</h2>
             <p class="muted" style="margin:0;">Move Steam games between drives. Cold Archive stores a game on the other drive and hides it from Steam until you restore it. You see the details before anything happens, and the original is removed only after the copy checks out. Xbox games have to stay on an NTFS drive. Choose a game's name to read about it.</p>
+            <p class="muted" style="margin:6px 0 0;">Need room? Choose a column title to sort, and tick games to see how much space they take up.</p>
           </div>
           <div class="row">
             <button class="btn" id="closeSteamBtn" type="button">Close Steam</button>
           </div>
         </div>
-        <div class="row" style="margin-bottom:12px;">
+        <div class="row" id="gameFilters" style="margin-bottom:12px;">
           <input id="gameSearchInput" type="search" placeholder="Search games" aria-label="Filter games" style="max-inline-size:280px;">
           <select id="gameDriveFilter" class="inline-select" aria-label="Filter by current drive">
             <option value="">All Drives</option>
           </select>
-          <select id="gameSortSelect" class="inline-select" aria-label="Sort games">
-            <option value="name">Name A to Z</option>
-            <option value="size">Largest first</option>
+          <select id="gameStoreFilter" class="inline-select" aria-label="Filter by store"><option value="">All Stores</option></select>
+          <select id="gameSavesFilter" class="inline-select" aria-label="Filter by where the saves are">
+            <option value="">All Saves</option>
+            <option value="cloud">Saved online</option>
+            <option value="backed_up">Backed up</option>
+            <option value="neither">Not backed up</option>
+            <option value="unknown">Unknown</option>
+          </select>
+          <select id="gameIdleFilter" class="inline-select" aria-label="Filter by when a game was last played">
+            <option value="">Any Time</option>
+            <option value="1">Not for 1 month</option>
+            <option value="3">Not for 3 months</option>
+            <option value="6">Not for 6 months</option>
+            <option value="12">Not for 1 year</option>
           </select>
           <label class="row" style="font-weight:600;">
             <span>Move to</span>
             <select id="destDriveSelect" class="inline-select" aria-label="Destination drive for Steam moves"></select>
           </label>
         </div>
+        <div id="gamePickBar" class="banner stack" style="gap:8px; margin-bottom:12px;" hidden>
+          <div id="gamePickText" role="status"></div>
+          <div class="row">
+            <button class="btn compact" id="backUpPickedBtn" type="button">Back Up Their Saves</button>
+            <button class="btn compact" id="clearGamePickBtn" type="button">Clear Selection</button>
+          </div>
+        </div>
+        <p id="gameFactsNote" class="muted" role="status" style="margin:0 0 10px;" hidden></p>
         <div class="table-wrapper" tabindex="0" role="region" aria-label="Installed games across stores">
           <table>
-            <thead><tr><th scope="col">Game</th><th scope="col">Store</th><th scope="col">Drive</th><th scope="col">Size</th><th scope="col">Actions</th></tr></thead>
+            <thead><tr id="gamesHead">
+              <th scope="col" aria-sort="ascending"><button class="sort-btn" type="button" data-game-sort="name">Game</button></th>
+              <th scope="col"><button class="sort-btn" type="button" data-game-sort="store">Store</button></th>
+              <th scope="col"><button class="sort-btn" type="button" data-game-sort="drive">Drive</button></th>
+              <th scope="col"><button class="sort-btn" type="button" data-game-sort="size">Size</button></th>
+              <th scope="col"><button class="sort-btn" type="button" data-game-sort="last">Last Played</button></th>
+              <th scope="col"><button class="sort-btn" type="button" data-game-sort="time">Time Played</button></th>
+              <th scope="col"><button class="sort-btn" type="button" data-game-sort="saves">Saves</button></th>
+              <th scope="col">Actions</th></tr></thead>
             <tbody id="gamesBody"></tbody>
           </table>
         </div>
@@ -1277,6 +1390,63 @@ __ICON_CSS__
       </article>
     </div>
   </section>
+
+  <!-- TAB: PLAYTIME (can be hidden) -->
+  <section id="tab-playtime" role="tabpanel" aria-labelledby="tabbtn-playtime" hidden>
+    <div id="capSetup-playtime" hidden></div>
+    <div id="capWorkspace-playtime" class="panel-inner">
+      <article class="card stack">
+        <div class="row-between"><h2 style="margin:0;">Playtime</h2><span class="pill" id="playPill">Checking</span></div>
+        <p class="muted" id="playIntro" style="margin:0;" role="status">Asking the handheld...</p>
+        <div class="stack" id="playAbout" hidden>
+          <p style="margin:0;">See how long you play each game, at which times and on which days. Playtime is off until you turn it on.</p>
+          <ul class="muted" style="margin:0; padding-inline-start:20px; display:grid; gap:6px;">
+            <li>A small helper on the handheld looks every 30 seconds which of your installed games is running, also while Ally Companion is closed. Time asleep or in hibernation does not count.</li>
+            <li>It notes the name of the game and when you played it. That stays on the handheld, and the computers that manage it keep a copy. Nothing is sent anywhere else.</li>
+            <li>You can turn it off from any of these computers, and delete what was noted.</li>
+          </ul>
+        </div>
+        <div class="row"><button class="btn primary" id="playOnBtn" type="button" hidden>Turn On Playtime</button><button class="btn" id="playOffBtn" type="button" hidden>Turn Off</button><button class="btn danger" id="playDeleteBtn" type="button" hidden>Delete Play Time</button></div>
+      </article>
+
+      <div id="playStats" class="panel-inner" hidden>
+        <div class="card play-filters" role="group" aria-label="What the charts show">
+          <div class="row" style="gap:6px;" role="group" aria-label="Time range" id="playRanges">
+            <button class="btn compact filter-pill" type="button" data-play-range="today" aria-pressed="false">Today</button>
+            <button class="btn compact filter-pill" type="button" data-play-range="7d" aria-pressed="false">7 days</button>
+            <button class="btn compact filter-pill" type="button" data-play-range="30d" aria-pressed="true">30 days</button>
+            <button class="btn compact filter-pill" type="button" data-play-range="month" aria-pressed="false">This month</button>
+            <button class="btn compact filter-pill" type="button" data-play-range="year" aria-pressed="false">This year</button>
+            <button class="btn compact filter-pill" type="button" data-play-range="all" aria-pressed="false">All time</button>
+            <button class="btn compact filter-pill" type="button" data-play-range="custom" aria-pressed="false">Choose days</button>
+          </div>
+          <div class="row" id="playDays" hidden>
+            <label class="field">From <input type="date" id="playFrom" min="2000-01-01" max="2099-12-31"></label>
+            <label class="field">To <input type="date" id="playTo" min="2000-01-01" max="2099-12-31"></label>
+          </div>
+          <select id="playGame" aria-label="Game"></select>
+          <select id="playStore" aria-label="Store"></select>
+        </div>
+        <p class="muted" id="playNotes" style="margin:0;" hidden></p>
+        <article class="card" id="playEmpty" hidden><strong>No play time in this range.</strong><div class="muted">Choose a longer time, or all games.</div></article>
+        <div id="playCharts" class="panel-inner">
+          <dl class="card play-figures" id="playFigures"></dl>
+          <article class="card" id="playChart-days"></article>
+          <div class="grid play-wide">
+            <article class="card" id="playChart-games"></article>
+            <article class="card" id="playChart-week"></article>
+          </div>
+          <div class="grid">
+            <article class="card" id="playChart-hours"></article>
+            <article class="card" id="playChart-weekdays"></article>
+            <article class="card" id="playChart-lengths"></article>
+          </div>
+          <article class="card" id="playChart-favorites"></article>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div id="playTip" hidden></div>
 
   <!-- TAB 4: MODS (Capability-Gated: mods) -->
   <section id="tab-mods" role="tabpanel" aria-labelledby="tabbtn-mods" hidden>
@@ -2465,9 +2635,11 @@ function switchTab(tabName) {
   if (tabName === "saves" && getCapState("saves") === "ready") {
     openSavesPage();
   }
+  if (tabName === "playtime") openPlaytime();
   if (tabName === "storage" && !mediaAutoLoaded && stateCache && stateCache.connection && stateCache.connection.ok) {
     loadMediaGallery();
   }
+  if (tabName === "storage") loadGameFacts();
   if (tabName === "emulation" && getCapState("emulation") === "ready" && !emuLibrary) {
     loadEmuLibrary();
   }
@@ -2805,7 +2977,7 @@ function hideUnusedPages() {
 
 function renderCapabilitiesAndTabs(data) {
   const capsMap = (data.capabilities && data.capabilities.capabilities) || {};
-  const tabCaps = ["saves", "mods", "emulation", "streaming"];
+  const tabCaps = ["saves", "playtime", "mods", "emulation", "streaming"];
 
   tabCaps.forEach((capId) => {
     const cap = capsMap[capId];
@@ -3242,6 +3414,107 @@ async function loadCovers() {
   }
 }
 
+/* --- What is known about each installed game besides its size: it comes a moment after the list, and unknown stays unknown --- */
+const GAME_FACTS_MAX_AGE = 5 * 60 * 1000;
+let gameFacts = null; // key -> last played, time played and where the saves are; null until the handheld has answered
+let gameFactsNotes = [];
+let gameFactsAt = 0;
+let gameFactsLoading = false;
+let gameSort = { by: "name", down: false };
+const gamePick = new Set();
+const gameKey = (g) => `${g.store}:${g.id || ""}:${g.drive || ""}`;
+const factsOf = (g) => (gameFacts && gameFacts[gameKey(g)]) || {};
+const listedGames = () => (stateCache && (stateCache.all_games || stateCache.games)) || [];
+const SAVE_PLACES = { cloud: ["ok", "✓ Online", 0], backed_up: ["ok", "✓ Backed up", 1], neither: ["warn", "! Not backed up", 2] };
+
+function forgetGameFacts() {
+  gameFacts = null;
+  gameFactsNotes = [];
+  gameFactsAt = 0;
+  gamePick.clear();
+}
+
+async function loadGameFacts(fresh = false) {
+  const games = listedGames();
+  if (gameFactsLoading || !games.length || document.getElementById("tab-storage").hidden || !(stateCache.connection && stateCache.connection.ok)) return;
+  if (!fresh && gameFacts && Date.now() - gameFactsAt < GAME_FACTS_MAX_AGE && games.every((g) => gameFacts[gameKey(g)])) return;
+  const device = computeDeviceCacheKey(stateCache);
+  gameFactsLoading = true;
+  try {
+    const res = await api("/api/storage/facts");
+    if (computeDeviceCacheKey(stateCache) !== device) return;
+    gameFacts = res.games || {};
+    gameFactsNotes = res.notes || [];
+  } catch (err) {
+    if (computeDeviceCacheKey(stateCache) !== device) return;
+    gameFacts = gameFacts || {};
+    gameFactsNotes = [`When you last played your games could not be read. ${err.message}`];
+  } finally {
+    gameFactsLoading = false;
+    if (computeDeviceCacheKey(stateCache) !== device) loadGameFacts(); // another handheld was chosen meanwhile
+  }
+  gameFactsAt = Date.now();
+  renderGamesTable();
+}
+
+function gameSortValue(g) {
+  const facts = factsOf(g);
+  switch (gameSort.by) {
+    case "store": return STORE_NAMES[g.store] || g.store || null;
+    case "drive": return g.drive || null;
+    case "size": return Number(g.size_bytes) || null;
+    case "last": return facts.last_played ?? null;
+    case "time": return facts.play_seconds ?? null;
+    case "saves": return (SAVE_PLACES[facts.save_state] || [])[2] ?? null;
+    default: return null; // by name
+  }
+}
+
+/* What is unknown comes last in both directions. */
+function compareGames(a, b) {
+  const down = gameSort.down ? -1 : 1;
+  if (gameSort.by === "name") return down * byGameName(a, b);
+  const [x, y] = [gameSortValue(a), gameSortValue(b)];
+  if (x === null || y === null) return (x === null) - (y === null) || byGameName(a, b);
+  return down * (typeof x === "string" ? x.localeCompare(y) : x - y) || byGameName(a, b);
+}
+
+function monthsAgo(months) {
+  const day = new Date();
+  const date = day.getDate();
+  day.setMonth(day.getMonth() - months);
+  if (day.getDate() !== date) day.setDate(0); // there is no 31st of June
+  return day.getTime() / 1000;
+}
+
+const sentenceList = (names) => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
+/* Saves that are listed on the Saves page, but not known to be anywhere else. */
+const canBackUp = (g) => Boolean(factsOf(g).save_name) && !["cloud", "backed_up"].includes(factsOf(g).save_state);
+
+function renderGamePick() {
+  const picked = listedGames().filter((g) => gamePick.has(gameKey(g)));
+  document.getElementById("gamePickBar").hidden = !picked.length;
+  if (!picked.length) return;
+  const byDrive = new Map();
+  picked.forEach((g) => { if (g.size_bytes) byDrive.set(g.drive || "?", (byDrive.get(g.drive || "?") || 0) + Number(g.size_bytes)); });
+  const room = sentenceList([...byDrive].sort().map(([drive, bytes]) => `${fmtGib(bytes)} on drive ${drive}`));
+  const noSize = picked.filter((g) => !g.size_bytes).length;
+  const risky = picked.filter((g) => !["cloud", "backed_up"].includes(factsOf(g).save_state));
+  const stores = new Set(picked.map((g) => g.store));
+  const how = [
+    stores.has("steam") ? "For a Steam game, open Steam on the handheld, right-click the game and choose Manage, then Uninstall." : "",
+    stores.has("xbox") ? "For an Xbox game, open Installed apps in Windows Settings on the handheld." : "",
+    stores.has("epic") || stores.has("gog") ? "For an Epic or GOG game, use its own launcher." : "",
+  ].filter(Boolean).join(" ");
+  const lines = [
+    `<strong>${picked.length === 1 ? "1 game" : `${picked.length} games`} chosen.</strong>${room ? ` Uninstalling ${picked.length === 1 ? "it" : "them"} frees ${esc(room)}.` : ""}${noSize ? ` The size of ${noSize === 1 ? "1 game is" : `${noSize} games is`} unknown.` : ""}`,
+    risky.length && gameFacts ? `Check the saves of ${esc(sentenceList(risky.map((g) => g.name)))} first. They are not known to be saved anywhere else.` : "",
+    `<span class="muted">${how}</span>`,
+  ];
+  document.getElementById("gamePickText").innerHTML = lines.filter(Boolean).map((line) => `<div>${line}</div>`).join("");
+  document.getElementById("backUpPickedBtn").hidden = !picked.some(canBackUp);
+}
+
 function renderGamesTable() {
   if (!stateCache) return;
   const env = stateCache.environment || {};
@@ -3251,17 +3524,42 @@ function renderGamesTable() {
   const query = (document.getElementById("gameSearchInput").value || "").trim().toLowerCase();
   const driveFilter = (document.getElementById("gameDriveFilter").value || "").trim().toUpperCase();
 
-  const allGames = stateCache.all_games || stateCache.games || [];
+  const allGames = listedGames();
+  const storeFilter = document.getElementById("gameStoreFilter").value;
+  const savesFilter = document.getElementById("gameSavesFilter").value;
+  const idle = Number(document.getElementById("gameIdleFilter").value);
+  const idleSince = idle ? monthsAgo(idle) : 0;
+  const present = new Set(allGames.map(gameKey));
+  gamePick.forEach((key) => { if (!present.has(key)) gamePick.delete(key); });
+  let noDate = 0; // left out because nobody knows when they were played, which is not the same as long ago
   const filtered = allGames.filter((g) => {
+    if (storeFilter && g.store !== storeFilter) return false;
+    if (savesFilter && (factsOf(g).save_state || "unknown") !== savesFilter) return false;
     if (driveFilter && String(g.drive || "").toUpperCase() !== driveFilter) return false;
     if (query && !String(g.name || "").toLowerCase().includes(query) && !String(g.store || "").toLowerCase().includes(query)) return false;
-    return true;
-  }).sort(document.getElementById("gameSortSelect").value === "size"
-    ? (a, b) => Number(b.size_bytes || 0) - Number(a.size_bytes || 0) || byGameName(a, b)
-    : byGameName);
+    if (idle && !factsOf(g).last_played) { noDate += 1; return false; }
+    return !idle || factsOf(g).last_played < idleSince;
+  }).sort(compareGames);
+  document.querySelectorAll("#gamesHead th").forEach((th) => {
+    const mine = th.firstElementChild && th.firstElementChild.dataset.gameSort === gameSort.by;
+    if (mine) th.setAttribute("aria-sort", gameSort.down ? "descending" : "ascending");
+    else th.removeAttribute("aria-sort");
+  });
+  const note = document.getElementById("gameFactsNote");
+  const notes = [...gameFactsNotes, noDate && gameFacts ? `${noDate === 1 ? "1 game is" : `${noDate} games are`} not shown because it is unknown when ${noDate === 1 ? "it was" : "they were"} last played.` : ""].filter(Boolean).join(" ");
+  if (note.textContent !== notes) note.textContent = notes;
+  note.hidden = !notes;
+  const unknown = gameFacts || !(stateCache.connection && stateCache.connection.ok) ? '<span class="muted">Unknown</span>' : '<span class="muted">Reading...</span>';
+  const from = (source) => source === "steam" ? "Noted by Steam" : "Counted by Playtime";
 
   document.getElementById("gamesBody").innerHTML = filtered.map((g) => {
-    const sz = g.size_bytes ? fmtGib(g.size_bytes) : "-";
+    const sz = g.size_bytes ? fmtGib(g.size_bytes) : '<span class="muted">Unknown</span>';
+    const facts = factsOf(g);
+    const last = facts.last_played ? `<span title="${from(facts.last_played_from)}">${fmtDay(facts.last_played)}</span>` : unknown;
+    const played = Number.isFinite(facts.play_seconds) ? `<span title="${from(facts.play_seconds_from)}">${fmtPlay(facts.play_seconds)}</span>` : unknown;
+    const place = SAVE_PLACES[facts.save_state];
+    const saves = place ? `<span class="pill ${place[0]}" title="${esc(facts.save_detail)}">${place[1]}</span>` : facts.save_detail ? `<span class="muted" title="${esc(facts.save_detail)}">Unknown</span>` : unknown;
+    const key = gameKey(g);
     const store = String(g.store || "steam");
     let storeBadge = `<span class="pill">${esc(STORE_NAMES[store] || store)}</span>`;
     if (store === "xbox") storeBadge = `<span class="pill warn">Xbox</span>`;
@@ -3285,9 +3583,11 @@ function renderGamesTable() {
       }
       actions = `<div class="row">${btns.join("")}</div>`;
     }
-    return `<tr><td><div class="with-cover">${coverBox(g)}<button class="name-btn" type="button" data-info-name="${esc(g.name)}" data-info-store="${esc(store)}" data-info-id="${esc(g.id)}">${esc(g.name)}</button></div></td><td>${storeBadge}</td><td>${esc(g.drive || "?")}: (${esc(g.filesystem || "")})</td><td>${sz}</td><td>${actions}</td></tr>`;
-  }).join("") || `<tr><td colspan="5" class="muted">${nothingReadYet(stateCache) ? "Your games show here once the handheld is connected." : "No matching games found."}</td></tr>`;
+    const tick = `<input type="checkbox" data-pick-game="${esc(key)}" aria-label="Choose ${esc(g.name)}"${gamePick.has(key) ? " checked" : ""}${store === "steam_archived" ? ` disabled title="Restore it to Steam first to uninstall it."` : ""}>`;
+    return `<tr><td><div class="with-cover">${tick}${coverBox(g)}<button class="name-btn" type="button" data-info-name="${esc(g.name)}" data-info-store="${esc(store)}" data-info-id="${esc(g.id)}">${esc(g.name)}</button></div></td><td>${storeBadge}</td><td>${esc(g.drive || "?")}: (${esc(g.filesystem || "")})</td><td>${sz}</td><td>${last}</td><td>${played}</td><td>${saves}</td><td>${actions}</td></tr>`;
+  }).join("") || `<tr><td colspan="8" class="muted">${nothingReadYet(stateCache) ? "Your games show here once the handheld is connected." : allGames.length ? "No matching games found." : "No games were found. If some are installed, choose Refresh."}</td></tr>`;
   showCovers();
+  renderGamePick();
 }
 
 function inferNexusDomainForGame(game) {
@@ -3419,6 +3719,7 @@ function resetActiveDeviceSubcaches(nextData = null) {
   thumbDataUrlCache.clear();
   covers.clear();
   coversAsked.clear();
+  forgetGameFacts();
   selectedMediaIds.clear();
   mediaAutoLoaded = false;
   emuLibrary = null;
@@ -3428,6 +3729,7 @@ function resetActiveDeviceSubcaches(nextData = null) {
   installedMods = [];
   modUpdates = new Map();
   forgetSaves();
+  forgetPlaytime();
   syncMediaSelection();
   const mGrid = document.getElementById("mediaGalleryGrid");
   if (mGrid) mGrid.innerHTML = "";
@@ -3641,10 +3943,17 @@ function renderState(data) {
     }
   }
 
+  const storeSel = document.getElementById("gameStoreFilter");
+  const prevStore = storeSel.value;
+  const stores = [...new Set(listedGames().map((g) => String(g.store || "steam")))].map((s) => [s, STORE_NAMES[s] || s]).sort((a, b) => a[1].localeCompare(b[1]));
+  storeSel.innerHTML = '<option value="">All Stores</option>' + stores.map(([s, name]) => `<option value="${esc(s)}">${esc(name)}</option>`).join("");
+  storeSel.value = stores.some(([s]) => s === prevStore) ? prevStore : "";
+
   renderGamesTable();
   renderModsSidebar();
   renderCapabilitiesAndTabs(data);
   loadCovers();
+  loadGameFacts();
 
   // Emulation workspace summary
   const detected = (data.streaming && data.streaming.detected) || {};
@@ -5560,7 +5869,63 @@ document.getElementById("overviewWakeBtn").addEventListener("click", async () =>
 document.getElementById("destDriveSelect").addEventListener("change", renderGamesTable);
 document.getElementById("gameSearchInput").addEventListener("input", renderGamesTable);
 document.getElementById("gameDriveFilter").addEventListener("change", renderGamesTable);
-document.getElementById("gameSortSelect").addEventListener("change", renderGamesTable);
+for (const id of ["gameStoreFilter", "gameSavesFilter", "gameIdleFilter"]) document.getElementById(id).addEventListener("change", renderGamesTable);
+document.getElementById("gamesHead").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-game-sort]");
+  if (!btn) return;
+  const by = btn.dataset.gameSort;
+  gameSort = { by, down: gameSort.by === by ? !gameSort.down : by === "size" }; // the largest first, but the longest unplayed first
+  renderGamesTable();
+});
+document.getElementById("clearGamePickBtn").addEventListener("click", () => {
+  gamePick.clear();
+  renderGamesTable();
+  document.getElementById("gameSearchInput").focus({ preventScroll: true }); // the button is gone
+});
+document.getElementById("backUpPickedBtn").addEventListener("click", () => {
+  const games = listedGames().filter((g) => gamePick.has(gameKey(g)) && canBackUp(g));
+  backUpSavesOf(games.map((g) => factsOf(g).save_name));
+});
+
+/* Backs up the saves of these games now, without changing what is ticked on the Saves page. Says whether it worked. */
+async function backUpSavesOf(names, before = "") {
+  const btn = document.getElementById("backUpPickedBtn");
+  btn.disabled = true;
+  try {
+    const { job } = await api("/api/saves/backup-chosen", { method: "POST", body: { games: names, remember: false } });
+    activeJobId = job.job_id;
+    updateJobBanner(job);
+    const ended = await followJob(job.job_id, updateJobBanner);
+    const out = ended.result || {};
+    if (ended.status === "cancelled") { showBanner(`The backup was stopped.${before}`); return false; }
+    if (!out.ok) throw new Error(out.error || "Some saves could not be backed up.");
+    if (!before) showResult(`The saves of ${sentenceList(names)} are backed up.`, out);
+    return true;
+  } catch (err) {
+    showBanner(`${err.message}${before}`, true);
+    return false;
+  } finally {
+    btn.disabled = false;
+    updateJobBanner(null);
+    loadGameFacts(true);
+  }
+}
+
+/* The extra choice in the question before a game is moved or archived, if its saves are not known to be anywhere else. */
+function saveQuestion(appid) {
+  const game = listedGames().find((g) => g.store === "steam" && String(g.id) === String(appid));
+  const name = game && canBackUp(game) ? factsOf(game).save_name : "";
+  return { name, text: name ? "Back up its saves first. No other copy of them is known." : "" };
+}
+
+/* Runs `work` at once, or after the backup if that was ticked. The question closes meanwhile, so that Stop can be reached. */
+async function afterSaveBackup(name, work) {
+  if (!name || !document.getElementById("confirmExtraChk").checked) { await work(); return; }
+  setTimeout(async () => {
+    if (!(await backUpSavesOf([name], " The game was not touched."))) return;
+    try { await work(); } catch (err) { showError(err); }
+  }, 0);
+}
 
 document.getElementById("closeSteamBtn").addEventListener("click", async () => {
   const btn = document.getElementById("closeSteamBtn");
@@ -5583,15 +5948,17 @@ async function previewMove(appid, overrideDest = "") {
   }
   try {
     const preview = await api("/api/storage/move", { method: "POST", body: { appid, dest_drive: destDrive, dry_run: true } });
+    const saves = saveQuestion(appid);
     const adv = (preview.advisories || []).length ? ("\n\nNotes:\n- " + preview.advisories.join("\n- ")) : "";
     openConfirm(
       `Move ${preview.game} to ${destDrive}:?`, "Move",
       `From: ${preview.from}\nTo: ${preview.to}\nSize: ${preview.size_gb} GiB\n\nWhat happens:\n- ` + (preview.safety_steps || []).join("\n- ") + adv,
-      async () => {
+      () => afterSaveBackup(saves.name, async () => {
         const res = await api("/api/storage/move", { method: "POST", body: { appid, dest_drive: destDrive, dry_run: false, async_job: true } });
         if (res.job) trackBackgroundJob(res.job);
         else showResult(`Moved ${preview.game}.`, res);
-      }
+      }),
+      saves.text
     );
   } catch (err) {
     showBanner(err.message, true);
@@ -5602,12 +5969,14 @@ async function previewColdArchive(appid) {
   const destDrive = getSelectedDestDrive();
   try {
     const prev = await api("/api/storage/archive", { method: "POST", body: { appid, archive_drive: destDrive, dry_run: true } });
+    const saves = saveQuestion(appid);
     openConfirm(
       `Cold Archive ${prev.game}?`, "Archive",
       `From: ${prev.from}\nTo: ${prev.to}\nSize: ${prev.size_gb} GiB\n\nWhat happens:\n- ` + (prev.safety_steps || []).join("\n- "),
-      async () => {
+      () => afterSaveBackup(saves.name, async () => {
         trackBackgroundJob((await api("/api/storage/archive", { method: "POST", body: { appid, archive_drive: destDrive, dry_run: false, async_job: true } })).job);
-      }
+      }),
+      saves.text
     );
   } catch (err) {
     showBanner(err.message, true);
@@ -5707,6 +6076,13 @@ document.getElementById("gamesBody").addEventListener("click", (e) => {
   if (archBtn) { previewColdArchive(archBtn.dataset.archiveAppid); return; }
   const restBtn = e.target.closest("button[data-restore-archive-appid]");
   if (restBtn) { previewRestoreArchive(restBtn.dataset.restoreArchiveAppid); }
+});
+document.getElementById("gamesBody").addEventListener("change", (e) => {
+  const box = e.target.closest("input[data-pick-game]");
+  if (!box) return;
+  if (box.checked) gamePick.add(box.dataset.pickGame);
+  else gamePick.delete(box.dataset.pickGame);
+  renderGamePick();
 });
 
 async function browseTransferFolder() {
@@ -6052,7 +6428,7 @@ function renderSaveList() {
 function lastBackupText(game, last) {
   if (!last) return "Not backed up yet";
   const when = fmtAgo(last.at);
-  if (last.single_saves) return `Only single saves backed up (${when})`;
+  if (last.single_saves) return `Only some of its saves backed up (${when})`;
   // File systems round times differently, so allow two seconds.
   if (game.modified > last.at + 2) return `Changed since the last backup (${when})`;
   return `Backed up ${when}${game.modified ? ", no newer changes found" : ""}`;
@@ -6137,6 +6513,7 @@ async function findMySaves() {
       const secs = Math.round((Date.now() - started) / 1000);
       text.textContent = secs > usual + 15 ? `Still looking for saves (${secs} seconds)...` : `Looking for saves (${secs} of about ${usual} seconds)...`;
     });
+    gameFactsAt = 0;
     await loadSaveList();
   } catch (err) {
     showBanner(err.message, true);
@@ -6404,6 +6781,458 @@ async function changeMods(path, opts) {
 document.getElementById("noBackupCancelBtn").addEventListener("click", () => noBackupDlg.close(""));
 document.getElementById("noBackupGoBtn").addEventListener("click", () => noBackupDlg.close("go"));
 
+/* --- Playtime. The handheld counts, the app adds up, and this part only draws. --- */
+let play = null;
+let playAsked = 0;
+let playTimer = null;
+let playDim = null;
+const playPick = { preset: "30d", start: "", end: "", game: "", store: "" };
+const playTips = new WeakMap(); // what the small window next to a bar says
+const playDrawn = new Map();    // what each chart shows now, so that an answer without news changes nothing
+const PLAY_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const PLAY_TIMES = ["Night, 0 to 6", "Morning, 6 to 12", "Afternoon, 12 to 18", "Evening, 18 to 24"];
+
+function make(tag, className = "", text = "") {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== "") el.textContent = text;
+  return el;
+}
+
+function fmtPlay(seconds) {
+  const mins = Math.round(seconds / 60);
+  if (!seconds) return "0 min";
+  if (mins < 1) return "under 1 min";
+  if (mins < 60) return `${mins} min`;
+  const rest = mins % 60;
+  return `${Math.floor(mins / 60).toLocaleString()} h${rest && mins < 6000 ? ` ${rest} min` : ""}`;
+}
+const times = (n) => (n === 1 ? "once" : `${n.toLocaleString()} times`);
+const dayOf = (iso) => new Date(`${iso}T12:00:00`);
+const fmtDate = (iso, how = { weekday: "short", month: "short", day: "numeric", year: "numeric" }) => dayOf(iso).toLocaleDateString(undefined, how);
+const fmtHour = (h) => new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric" });
+
+const playOpen = () => !document.hidden && document.getElementById("tabbtn-playtime").getAttribute("aria-selected") === "true" && document.getElementById("capSetup-playtime").hidden;
+
+async function openPlaytime() {
+  if (!play) await loadPlaytime("");
+  loadPlaytime("fresh=1");
+}
+
+function forgetPlaytime() {
+  play = null;
+  playAsked += 1;
+  playPick.game = "";
+  playPick.store = "";
+  clearTimeout(playTimer);
+  document.getElementById("playStats").hidden = true;
+  document.getElementById("playAbout").hidden = true;
+  for (const id of ["playOnBtn", "playOffBtn", "playDeleteBtn"]) document.getElementById(id).hidden = true;
+  document.getElementById("playPill").textContent = "Checking";
+  document.getElementById("playPill").className = "pill";
+  document.getElementById("playIntro").textContent = "Asking the handheld...";
+  if (playOpen()) openPlaytime();
+}
+
+/* "ask" is empty for what the app knows already. The charts stay as they are until the answer is there. */
+async function loadPlaytime(ask) {
+  const asked = ++playAsked;
+  const query = new URLSearchParams({ preset: playPick.preset, utc_offset: String(-new Date().getTimezoneOffset()) });
+  if (playPick.preset === "custom") { query.set("start", playPick.start); query.set("end", playPick.end); }
+  if (playPick.game) query.set("game", playPick.game);
+  if (playPick.store) query.set("store", playPick.store);
+  clearTimeout(playTimer);
+  try {
+    const res = await api(`/api/playtime?${query}${ask && `&${ask}`}`);
+    if (asked === playAsked) { play = res; renderPlaytime(); }
+    else if (ask && play) return loadPlaytime(""); // someone chose another range meanwhile, but the handheld has said something new
+  } catch (err) {
+    if (asked === playAsked) document.getElementById("playIntro").textContent = err.message;
+  } finally {
+    if (asked === playAsked) {
+      clearTimeout(playDim);
+      document.getElementById("playCharts").removeAttribute("aria-busy");
+      if (playOpen()) playTimer = setTimeout(() => { if (playOpen()) loadPlaytime("fresh=1"); }, 60000);
+    }
+  }
+}
+document.addEventListener("visibilitychange", () => { if (playOpen()) loadPlaytime("fresh=1"); });
+
+function choosePlaytime(changes) {
+  Object.assign(playPick, changes);
+  document.querySelectorAll("[data-play-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.playRange === playPick.preset)));
+  const custom = playPick.preset === "custom";
+  document.getElementById("playDays").hidden = !custom;
+  if (custom && !playPick.start && play && play.stats) { // begin with the days that are shown now
+    playPick.start = play.stats.range.first_day;
+    playPick.end = play.stats.range.last_day;
+  }
+  document.getElementById("playFrom").value = playPick.start;
+  document.getElementById("playTo").value = playPick.end;
+  if (custom && !(playPick.start && playPick.end)) return;
+  clearTimeout(playDim);
+  playDim = setTimeout(() => document.getElementById("playCharts").setAttribute("aria-busy", "true"), 200);
+  loadPlaytime("");
+}
+
+function playIntro() {
+  const more = play.note ? ` ${play.note}` : "";
+  if (play.working) return "Working on the handheld. Keep it awake.";
+  if (!play.asked && !play.known) return `Asking the handheld...${more}`;
+  if (!play.reachable) {
+    return `It is not known whether play time is being counted right now. ${play.problem}${play.stats ? ` The charts show what was known ${fmtAgo(play.fetched_at)}.` : ""}${more}`;
+  }
+  if (play.on && !play.running) return play.problem + more;
+  if (play.on) return `${play.playing.length ? `You are playing ${play.playing.join(" and ")} right now.` : "Play time is counted on the handheld, also while this app is closed."}${more}`;
+  return `Play time is not being counted.${play.stats ? " What was counted before is still here." : ""}${more}`;
+}
+
+function renderPlaytime() {
+  const counting = play.on && play.running;
+  const pill = document.getElementById("playPill");
+  pill.textContent = !play.asked && !play.known ? "Checking" : !play.reachable ? "Not known" : counting ? "On" : play.on ? "Not counting" : "Off";
+  pill.className = `pill ${!play.reachable ? "" : counting ? "ok" : play.on ? "warn" : ""}`;
+  const intro = playIntro();
+  if (document.getElementById("playIntro").textContent !== intro) document.getElementById("playIntro").textContent = intro;
+  document.getElementById("playAbout").hidden = play.on || (!play.asked && !play.known);
+  const free = play.reachable && !play.working;
+  const on = document.getElementById("playOnBtn");
+  on.hidden = !play.known || (play.on && play.reachable && play.running && !play.outdated) || (play.on && !play.reachable);
+  on.textContent = play.on ? (play.running ? "Update the Helper" : "Start Again") : "Turn On Playtime";
+  const off = document.getElementById("playOffBtn");
+  off.hidden = !play.on;
+  const del = document.getElementById("playDeleteBtn");
+  del.hidden = !play.known || play.on || !play.stats;
+  for (const btn of [on, off, del]) btn.disabled = !free;
+  document.getElementById("playStats").hidden = !play.stats;
+  if (play.stats) drawPlaytime(play.stats);
+}
+
+function fillSelect(id, all, options, value) {
+  const el = document.getElementById(id);
+  const wanted = JSON.stringify(options);
+  if (el.dataset.options !== wanted) {
+    el.replaceChildren(new Option(all, ""), ...options.map(([v, text]) => new Option(text, v)));
+    el.dataset.options = wanted;
+  }
+  if (document.activeElement !== el) el.value = value;
+}
+
+function drawPlaytime(s) {
+  // The same name from two stores is two games here, so the store is said too.
+  const names = play.games.map((g) => g.game);
+  fillSelect("playGame", "All games", play.games.map((g) => [g.key, names.filter((n) => n === g.game).length > 1 ? `${g.game} (${STORE_NAMES[g.store] || g.store || "other"})` : g.game]), playPick.game);
+  fillSelect("playStore", "All stores", play.stores.map((store) => [store, STORE_NAMES[store] || store || "Other"]), playPick.store);
+  document.getElementById("playStore").hidden = play.stores.length < 2;
+  const notes = [];
+  const c = s.coverage;
+  if (c && c.share < 0.98) {
+    notes.push(c.since && c.since > s.range.from && c.since < s.range.until ? `Counting began on ${fmtDay(c.since)}.` : c.seconds ? `Play time was counted during ${Math.max(1, Math.floor(c.share * 100))}% of this time.` : "Play time was not counted during this time.");
+  }
+  if (s.overlap_note) notes.push(s.overlap_note);
+  const box = document.getElementById("playNotes");
+  box.textContent = notes.join(" ");
+  box.hidden = !notes.length;
+  document.getElementById("playEmpty").hidden = Boolean(s.sessions);
+  document.getElementById("playCharts").hidden = !s.sessions;
+  if (!s.sessions) return;
+  drawFigures(s);
+  drawDays(s);
+  drawGames(s);
+  drawWeek(s);
+  drawColumns("hours", "Time of Day", "All days together", s.by_hour.map((v, h) => ({
+    value: v, tick: fmtHour(h), label: `${fmtHour(h)} to ${fmtHour(h + 1)}`,
+  })), "Time");
+  drawColumns("weekdays", "Days of the Week", "All weeks together", s.by_weekday.map((v, d) => ({ value: v, tick: PLAY_DAYS[d].slice(0, 3), label: PLAY_DAYS[d] })), "Day");
+  drawColumns("lengths", "How Long You Play at a Time", `${times(s.sessions)} in all`.replace("once in", "Once in"), s.session_lengths.map(({ from_minutes: a, to_minutes: b, sessions }) => {
+    const unit = (m) => (m < 60 ? m : m / 60);
+    const text = !a ? `under ${b} min` : !b ? `over ${unit(a)} h` : b < 60 || a < 60 ? `${a}–${b} min` : `${unit(a)}–${unit(b)} h`;
+    return { value: sessions, tick: text, label: text };
+  }), "Length", { counts: true });
+  drawFavorites(s);
+}
+
+function drawFigures(s) {
+  const before = s.previous;
+  let change = "";
+  if (before && (before.tracked_share === undefined || before.tracked_share >= 0.9)) {
+    const than = s.range.preset === "today" ? "yesterday until this time" : `the ${s.range.days === 1 ? "day" : `${s.range.days} days`} before`;
+    change = !before.seconds ? `Nothing ${s.range.preset === "today" ? "" : "in "}${than}` : Math.abs(before.difference_seconds) < 60 ? `As much as ${than}` : `${fmtPlay(Math.abs(before.difference_seconds))} ${before.difference_seconds > 0 ? "more" : "less"} than ${than}`;
+  }
+  const longest = s.games.map((g) => ({ ...g.longest, game: g.game })).reduce((a, b) => (b.seconds > a.seconds ? b : a));
+  const days = (n) => `${n.toLocaleString()} ${n === 1 ? "day" : "days"}`;
+  const figures = [
+    ["Played", fmtPlay(s.total_seconds), change],
+    ["Days played", s.days_played.toLocaleString(), `of ${days(s.range.days)}`],
+    ["Average at a time", fmtPlay(s.games_seconds / s.sessions), `Played ${times(s.sessions)}`],
+    ["Longest at a time", fmtPlay(longest.seconds), `${longest.game}, ${fmtDate(longest.date, { month: "short", day: "numeric" })}`],
+    ["Most in one day", fmtPlay(s.busiest_day.seconds), fmtDate(s.busiest_day.date)],
+    ["Days in a row", days(s.streaks.current_days), `Longest ever: ${days(s.streaks.longest_days)}`],
+    ["First played", fmtDate(s.first_session.date, { month: "short", day: "numeric", year: "numeric" }), s.first_session.game],
+    ["Last played", fmtAgo(s.last_session.end), s.last_session.game],
+  ];
+  const box = document.getElementById("playFigures");
+  while (box.children.length < figures.length) { const tile = make("div"); tile.append(make("dt"), make("dd"), make("small")); box.append(tile); }
+  figures.forEach((texts, i) => texts.forEach((text, n) => { const el = box.children[i].children[n]; if (el.textContent !== text) el.textContent = text; }));
+}
+
+/* The frame around a chart: its title, and the same numbers as a table. "draw" is only called when there is something new. */
+function playChart(name, title, about, data, draw, head, rows) {
+  const card = document.getElementById(`playChart-${name}`);
+  if (!card.children.length) {
+    const table = make("details", "play-table");
+    table.append(make("summary", "", "Show as table"));
+    const wrap = make("div", "table-wrapper");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.append(make("table"));
+    table.append(wrap);
+    card.append(make("h2", "play-title"), make("p", "muted play-about"), make("div", "play-body"), table);
+  }
+  const now = JSON.stringify([title, about, data, card.clientWidth]);
+  if (playDrawn.get(name) === now) return;
+  playDrawn.set(name, now);
+  const [heading, text, body, details] = card.children;
+  heading.textContent = title;
+  text.textContent = about;
+  text.hidden = !about;
+  draw(body);
+  details.querySelector(".table-wrapper").setAttribute("aria-label", title);
+  const tr = (cells, tag) => { const row = make("tr"); row.append(...cells.map((cell, i) => { const el = make(i ? tag : "th", "", String(cell)); if (tag === "th" || !i) el.scope = tag === "th" ? "col" : "row"; return el; })); return row; };
+  const thead = make("thead"); thead.append(tr(head, "th"));
+  const tbody = make("tbody"); tbody.append(...rows().map((cells) => tr(cells, "td")));
+  details.querySelector("table").replaceChildren(thead, tbody);
+}
+
+/* Keeps the elements that are there, so that nothing flickers and the focus stays. */
+function keepChildren(box, count, create) {
+  while (box.children.length > count) box.lastElementChild.remove();
+  while (box.children.length < count) box.append(create());
+  return [...box.children];
+}
+function playMark(el, tip, focusable) {
+  playTips.set(el, tip);
+  el.setAttribute("role", "img");
+  el.setAttribute("aria-label", [tip.label, tip.value, ...(tip.more || [])].join(", "));
+  if (focusable && !el.hasAttribute("tabindex")) el.tabIndex = -1;
+}
+/* One stop for the Tab key in each chart. The arrow keys go from bar to bar. */
+function oneTabStop(marks) {
+  if (marks.length && !marks.some((m) => m.tabIndex === 0)) marks[0].tabIndex = 0;
+}
+
+/* Round steps, at most four of them. */
+function playScale(most, counts) {
+  const H = 3600;
+  const steps = counts ? [1, 2, 5] : [300, 600, 900, 1800, H, 2 * H, 3 * H, 5 * H, 10 * H, 20 * H, 50 * H];
+  let step = steps.find((one) => most <= one * 4);
+  for (let by = 10 * (counts ? 1 : 10 * H); !step; by *= 10) step = [1, 2, 5].map((n) => n * by).find((one) => most <= one * 4);
+  const parts = Math.max(1, Math.ceil(most / step));
+  const text = (v) => (counts || !v ? v.toLocaleString() : step < H ? `${v / 60} min` : `${(v / H).toLocaleString()} h`);
+  return { top: step * parts, texts: Array.from({ length: parts + 1 }, (_, i) => text(i * step)) };
+}
+
+function drawColumns(name, title, about, items, first, { counts = false } = {}) {
+  const say = (v) => (counts ? times(v) : fmtPlay(v));
+  playChart(name, title, about, items, (body) => {
+    if (!body.children.length) {
+      const plot = make("div", "play-plot");
+      const bars = make("div", "play-bars");
+      bars.append(make("div", "play-lines"), Object.assign(make("div"), { style: "display:flex; flex:1; min-inline-size:0; position:relative;" }));
+      plot.append(make("div", "play-axis"), bars, make("div", "play-ticks"));
+      plot.firstChild.setAttribute("aria-hidden", "true");
+      plot.lastChild.setAttribute("aria-hidden", "true");
+      body.append(plot);
+    }
+    const [axis, bars, ticks] = body.firstChild.children;
+    const scale = playScale(Math.max(...items.map((i) => i.value)), counts);
+    axis.replaceChildren(...scale.texts.map((text) => make("span", "", text)));
+    keepChildren(bars.firstChild, scale.texts.length, () => make("i"));
+    bars.lastChild.setAttribute("role", "group");
+    bars.lastChild.setAttribute("aria-label", title);
+    const marks = keepChildren(bars.lastChild, items.length, () => { const col = make("span", "play-col"); col.append(make("i")); return col; });
+    marks.forEach((col, i) => {
+      col.classList.toggle("some", items[i].value > 0);
+      col.style.setProperty("--v", `${(100 * items[i].value) / scale.top}%`);
+      playMark(col, { label: items[i].label, value: say(items[i].value) }, true);
+    });
+    oneTabStop(marks);
+    // Few names stand below each bar, on two lines if they have to. Of many days only as many are named as fit.
+    const words = items.length <= 7;
+    let every = words ? 1 : Math.ceil(items.length / Math.max(2, Math.floor((bars.clientWidth || 600) / 62)));
+    if (name === "hours") every = [1, 2, 3, 6, 12].find((n) => n >= every);
+    ticks.classList.toggle("words", words);
+    ticks.replaceChildren(...items.map((item, i) => make("span", "", i % every === 0 && (words || i <= items.length - every / 2) ? item.tick : "")));
+  }, [first, counts ? "How often" : "Played"], () => items.map((i) => [i.label, say(i.value)]));
+}
+
+function drawDays(s) {
+  const card = document.getElementById("playChart-days");
+  card.hidden = s.by_day.length < 2;
+  if (card.hidden) return;
+  const n = s.by_day.length;
+  const [unit, keyOf] = n <= 31 ? ["day", (d) => d] : n <= 183 ? ["week", (d) => { const at = dayOf(d); at.setDate(at.getDate() - ((at.getDay() + 6) % 7)); return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`; }]
+    : n <= 1100 ? ["month", (d) => `${d.slice(0, 7)}-01`] : ["year", (d) => `${d.slice(0, 4)}-01-01`];
+  const sums = new Map();
+  for (const { date, seconds } of s.by_day) sums.set(keyOf(date), (sums.get(keyOf(date)) || 0) + seconds);
+  const tick = { day: { month: "short", day: "numeric" }, week: { month: "short", day: "numeric" }, month: { month: "short", year: "2-digit" }, year: { year: "numeric" } }[unit];
+  const label = { day: (d) => fmtDate(d), week: (d) => `Week from ${fmtDate(d, { month: "short", day: "numeric", year: "numeric" })}`, month: (d) => fmtDate(d, { month: "long", year: "numeric" }), year: (d) => d.slice(0, 4) }[unit];
+  drawColumns("days", `Play Time per ${unit[0].toUpperCase()}${unit.slice(1)}`, "", [...sums].map(([d, value]) => ({ value, tick: fmtDate(d, tick), label: label(d) })), unit[0].toUpperCase() + unit.slice(1));
+}
+
+function drawGames(s) {
+  const shown = s.games.slice(0, 8);
+  const most = shown[0].seconds;
+  playChart("games", "Most Played Games", s.games.length > shown.length ? `The first ${shown.length} of ${s.games.length}. The table has all of them.` : "Choose a game to see only that one.", s.games, (body) => {
+    if (!body.children.length) body.append(make("ol", "play-list"));
+    const rows = keepChildren(body.firstChild, shown.length, () => {
+      const li = make("li");
+      const track = make("div", "play-track");
+      track.append(make("i"));
+      li.append(make("span", "cover"), Object.assign(make("button", "name-btn"), { type: "button" }), make("span"), track);
+      return li;
+    });
+    rows.forEach((li, i) => {
+      const g = shown[i];
+      const [cover, name, value, track] = li.children;
+      const box = make("div");
+      box.innerHTML = coverBox({ store: g.store, id: g.store_id, name: g.game });
+      if (cover.dataset.cover !== box.firstChild.dataset.cover) cover.replaceWith(box.firstChild);
+      name.textContent = g.game;
+      name.dataset.playGame = g.key;
+      value.textContent = fmtPlay(g.seconds);
+      track.style.setProperty("--v", `${(100 * g.seconds) / most}%`);
+      const tip = { label: g.game, value: fmtPlay(g.seconds), more: [`${Math.round(g.share * 100)}% of your play time`, `Played ${times(g.sessions)}, ${fmtPlay(g.average_seconds)} on average`, `Longest: ${fmtPlay(g.longest.seconds)}`, `Last played ${fmtAgo(g.last_played)}`] };
+      playTips.set(li, tip);
+      name.setAttribute("aria-label", [tip.label, tip.value, ...tip.more].join(", "));
+    });
+    showCovers();
+  }, ["Game", "Played", "Share", "How often", "Average", "Longest", "Last played"], () => s.games.map((g) => [g.game, fmtPlay(g.seconds), `${Math.round(g.share * 100)}%`, g.sessions.toLocaleString(), fmtPlay(g.average_seconds), fmtPlay(g.longest.seconds), fmtDay(g.last_played)]));
+}
+
+function drawWeek(s) {
+  const grid = s.by_weekday_hour;
+  const most = Math.max(...grid.flat());
+  const shade = (v) => (v ? 0.18 + (0.82 * v) / most : 0);
+  playChart("week", "When You Play", "The stronger the color, the more play time.", grid, (body) => {
+    if (!body.children.length) {
+      const heat = make("div", "play-heat");
+      heat.setAttribute("role", "group");
+      heat.setAttribute("aria-label", "Play time for each day of the week and hour");
+      const cell = () => { const el = make("span", "play-cell"); el.append(make("i")); return el; };
+      PLAY_DAYS.forEach((day) => { const b = make("b", "", day.slice(0, 3)); b.setAttribute("aria-hidden", "true"); heat.append(b, ...Array.from({ length: 24 }, cell)); });
+      const corner = make("b"); corner.setAttribute("aria-hidden", "true");
+      heat.append(corner, ...[0, 6, 12, 18].map((h) => { const el = make("small", "", fmtHour(h)); el.setAttribute("aria-hidden", "true"); return el; }));
+      const scale = make("div", "play-scale");
+      scale.setAttribute("aria-hidden", "true");
+      scale.append(make("span", "", "0"), ...[0, 0.18, 0.45, 0.72, 1].map((v) => { const el = cell(); el.style.setProperty("--v", v); return el; }), make("span"));
+      body.append(heat, scale);
+    }
+    const marks = [...body.querySelectorAll(".play-heat .play-cell")];
+    marks.forEach((el, i) => {
+      const [d, h] = [Math.floor(i / 24), i % 24];
+      el.style.setProperty("--v", shade(grid[d][h]));
+      playMark(el, { label: `${PLAY_DAYS[d]}, ${fmtHour(h)} to ${fmtHour(h + 1)}`, value: fmtPlay(grid[d][h]) }, true);
+    });
+    oneTabStop(marks);
+    body.lastChild.lastChild.textContent = fmtPlay(most);
+  }, ["Time", ...PLAY_DAYS], () => Array.from({ length: 24 }, (_, h) => [fmtHour(h), ...grid.map((row) => (row[h] ? fmtPlay(row[h]) : "–"))]));
+}
+
+function drawFavorites(s) {
+  const rows = [...PLAY_TIMES.map((name, i) => [name, s.favorite_by_time[i]]), ...PLAY_DAYS.map((name, i) => [name, s.favorite_by_weekday[i]])];
+  const texts = rows.map(([name, g]) => [name, g ? g.game : "Nothing", g ? fmtPlay(g.seconds) : ""]);
+  const card = document.getElementById("playChart-favorites");
+  const now = JSON.stringify(texts);
+  if (playDrawn.get("favorites") === now) return;
+  playDrawn.set("favorites", now);
+  const lists = make("div", "play-whens");
+  for (const part of [texts.slice(0, 4), texts.slice(4)]) {
+    const list = make("dl", "play-when");
+    part.forEach(([name, game, time]) => list.append(make("dt", "", name), make("dd", "", game), make("dd", "", time)));
+    lists.append(list);
+  }
+  card.replaceChildren(make("h2", "play-title", "What You Play When"), make("p", "muted play-about", "The most played game at each time of day and on each day of the week"), lists);
+}
+
+/* The small window next to a bar, for the mouse, the finger and the keyboard. */
+const playTip = document.getElementById("playTip");
+const tipFor = (el) => { const mark = el.closest && el.closest("#playCharts .play-col, #playCharts .play-heat .play-cell, #playCharts .play-list > li"); return mark && playTips.has(mark) ? mark : null; };
+function showPlayTip(mark) {
+  if (!mark) { playTip.hidden = true; return; }
+  const { label, value, more = [] } = playTips.get(mark);
+  playTip.replaceChildren(make("strong", "", value), make("span", "", label), ...more.map((line) => make("span", "", line)));
+  playTip.hidden = false;
+  const at = mark.getBoundingClientRect();
+  const x = Math.min(Math.max(8, at.left + at.width / 2 - playTip.offsetWidth / 2), innerWidth - playTip.offsetWidth - 8);
+  const above = at.top - playTip.offsetHeight - 8;
+  playTip.style.translate = `${x}px ${above > 8 ? above : at.bottom + 8}px`;
+}
+const playCharts = document.getElementById("playCharts");
+playCharts.addEventListener("pointerover", (e) => showPlayTip(tipFor(e.target)));
+playCharts.addEventListener("pointerleave", () => showPlayTip(null));
+playCharts.addEventListener("focusin", (e) => showPlayTip(tipFor(e.target)));
+playCharts.addEventListener("focusout", () => showPlayTip(null));
+window.addEventListener("scroll", () => showPlayTip(null), { passive: true });
+playCharts.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") showPlayTip(null);
+  const mark = e.target.matches(".play-col, .play-cell") && e.target;
+  if (!mark) return;
+  const marks = [...mark.parentElement.querySelectorAll(".play-col, .play-cell")];
+  const row = mark.matches(".play-cell") ? 24 : 0;
+  const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: row, ArrowUp: -row, Home: -marks.indexOf(mark), End: marks.length - 1 - marks.indexOf(mark) }[e.key];
+  const next = by && marks[marks.indexOf(mark) + by];
+  if (by) e.preventDefault();
+  if (!next) return;
+  mark.tabIndex = -1;
+  next.tabIndex = 0;
+  next.focus();
+});
+playCharts.addEventListener("click", (e) => {
+  const name = e.target.closest("[data-play-game]");
+  if (!name) return;
+  document.getElementById("playGame").value = name.dataset.playGame;
+  choosePlaytime({ game: name.dataset.playGame });
+});
+document.getElementById("playRanges").addEventListener("click", (e) => { const b = e.target.closest("[data-play-range]"); if (b) choosePlaytime({ preset: b.dataset.playRange }); });
+document.getElementById("playGame").addEventListener("change", (e) => choosePlaytime({ game: e.target.value }));
+document.getElementById("playStore").addEventListener("change", (e) => choosePlaytime({ store: e.target.value }));
+/* The day that was not touched moves along, so that the first day is never after the last. */
+document.getElementById("playFrom").addEventListener("change", (e) => { if (e.target.value) choosePlaytime({ start: e.target.value, end: playPick.end < e.target.value ? e.target.value : playPick.end }); });
+document.getElementById("playTo").addEventListener("change", (e) => { if (e.target.value) choosePlaytime({ end: e.target.value, start: playPick.start > e.target.value ? e.target.value : playPick.start }); });
+let playResize = null;
+window.addEventListener("resize", () => { clearTimeout(playResize); playResize = setTimeout(() => { if (play && play.stats && playOpen()) drawPlaytime(play.stats); }, 150); });
+
+async function switchPlaytime(on, deleteData = false) {
+  const { job } = await api(`/api/playtime/${on ? "on" : "off"}`, { method: "POST", body: { delete_data: deleteData } });
+  play.working = true;
+  renderPlaytime();
+  try {
+    await followJob(job.job_id, () => {});
+  } finally {
+    await loadPlaytime("fresh=1&now=1");
+  }
+}
+document.getElementById("playOnBtn").addEventListener("click", async () => {
+  try {
+    await turn("playOnBtn", () => switchPlaytime(true));
+    showBanner(play && play.on && play.running ? "Playtime is on. The first numbers show after you have played for a few minutes." : "");
+  } catch (err) {
+    showBanner(err.message, true);
+  }
+});
+document.getElementById("playOffBtn").addEventListener("click", () => openConfirm(
+  "Turn Playtime off?", "Turn Off",
+  "The helper is removed from the handheld and nothing is counted any more. What was counted so far stays, unless you choose to delete it.",
+  () => switchPlaytime(false, document.getElementById("confirmExtraChk").checked),
+  "Also delete the play time counted so far, on the handheld and on this computer. This can't be undone",
+));
+document.getElementById("playDeleteBtn").addEventListener("click", () => openConfirm(
+  "Delete the play time?", "Delete",
+  "Everything counted so far is deleted on the handheld and on this computer. This can't be undone. Other computers that manage this handheld keep their copy until you delete it there too.",
+  () => switchPlaytime(false, true),
+));
+
 const BACKUP_KINDS = { automatic: "Automatic backup", ludusavi: "Your games", chosen_saves: "Single saves you picked", native_folders: "Your save folders", emudeck_zip: "Emulator saves", zip_archive: "Backup file", pre_restore: "Safety copy from before a restore" };
 
 const COPY_WORDS = { yes: "Yes", different: "A different one", no: "No" };
@@ -6578,6 +7407,7 @@ function autoKeepText(s) {
 }
 
 async function loadSnapshots(quiet = false) {
+  gameFactsAt = 0; // the list of games says which saves are backed up
   if (getCapState("saves") !== "ready") return;
   const asked = savesOf;
   try {
@@ -8747,7 +9577,7 @@ document.getElementById("mobilePairedDevicesBox").addEventListener("click", asyn
 });
 
 function resolveUrlRequestedTab() {
-  const validTabs = new Set(["overview", "storage", "saves", "mods", "emulation", "streaming", "safety", "help"]);
+  const validTabs = new Set(["overview", "storage", "saves", "playtime", "mods", "emulation", "streaming", "safety", "help"]);
   try {
     if (typeof location === "undefined" || !location) return "";
     const params = new URLSearchParams(location.search || "");

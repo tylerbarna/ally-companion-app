@@ -286,7 +286,7 @@ FONTS = {
     "serif": "ui-serif, Charter, Georgia, Cambria, serif",
     "round": "ui-rounded, 'Arial Rounded MT Bold', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif",
 }
-TABS = ("overview", "storage", "saves", "mods", "emulation", "streaming", "safety", "help")
+TABS = ("overview", "storage", "saves", "playtime", "mods", "emulation", "streaming", "safety", "help")
 _OWN_COLORS = ("bg", "surface", "text", "accent", "ok", "warn", "danger")
 MAX_OWN_THEMES = 24
 
@@ -322,6 +322,9 @@ def clean_appearance(raw: Any) -> dict[str, Any]:
             own[checked["id"]] = checked
     order = [t for t in raw["tab_order"] if t in TABS] if isinstance(raw.get("tab_order"), list) else []
     order = list(dict.fromkeys(order))
+    for at, tab in enumerate(TABS if order else ()):
+        if tab not in order:  # a page from a newer version of the app stands behind the one it usually follows
+            order.insert(order.index(TABS[at - 1]) + 1 if at else len(order), tab)
     size = raw.get("text_size")
     return {
         "theme": _one_of(raw.get("theme"), {**_BY_ID, **own}, "standard"),
@@ -331,7 +334,7 @@ def clean_appearance(raw: Any) -> dict[str, Any]:
         "spacing": _one_of(raw.get("spacing"), SPACING, "normal"),
         "decorations": raw.get("decorations") is not False,
         "start_tab": _one_of(raw.get("start_tab"), TABS, "overview"),
-        "tab_order": [*order, *(t for t in TABS if t not in order)] if order else [],
+        "tab_order": order,
         "own_themes": list(own.values()),
     }
 

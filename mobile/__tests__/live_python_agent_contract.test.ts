@@ -348,7 +348,15 @@ describe('Live Python TLS Agent <-> TypeScript Mobile Client End-to-End Contract
     // Wave A-C endpoints: capabilities, battery, hung game rescue, media, and travel readiness
     const caps = await client.fetchCapabilities();
     expect(caps.ok).toBe(true);
-    expect(caps.ordered.length).toBe(6);
+    expect(caps.ordered.map((c) => c.id)).toEqual([
+      'saves',
+      'playtime',
+      'mods',
+      'emulation',
+      'streaming',
+      'phone_companion',
+      'remote_tailscale',
+    ]);
     expect(caps.capabilities.saves?.id).toBe('saves');
 
     const capSetup = await client.runCapabilitySetup('mods', 'enable_mods_workspace');

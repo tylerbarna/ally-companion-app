@@ -89,6 +89,7 @@ _PLAIN_NAMES = (
     ("setup.", "installing the app"),
     ("app.update", "updating Ally Companion"),
     ("computers.", "removing a computer"),
+    ("playtime.", "turning play time on or off"),
     ("rescue.", "closing a stuck game"),
     ("power.", "changing the power state"),
     ("agent.", "shutting down"),

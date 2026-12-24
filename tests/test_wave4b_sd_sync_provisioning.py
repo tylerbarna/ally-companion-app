@@ -6,6 +6,7 @@ import ast
 import atexit
 import hashlib
 import io
+import itertools
 import json
 import os
 import re
@@ -762,8 +763,9 @@ class TestSdFormatterSafetyAndMigration(unittest.TestCase):
             self.assertEqual(f1.read_bytes(), b1)
             self.assertEqual(f2.read_bytes(), b2)
             self.assertTrue((d_dir / "Emulation" / "roms" / "ps2_empty").is_dir())
+            # A stage that takes longer than _WATCH_SECONDS is told again, with how far it is.
             self.assertEqual(
-                stages_seen,
+                [stage for stage, _ in itertools.groupby(stages_seen)],
                 [
                     "preflight",
                     "stage1_backup",

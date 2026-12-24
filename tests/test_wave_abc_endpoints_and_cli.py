@@ -272,7 +272,7 @@ class TestWaveAbcEndpointsAndCli(unittest.TestCase):
                     ov = json.loads(raw_ov.decode("utf-8"))
                     self.assertIn("handheld_profile", ov)
                     self.assertIn("capabilities", ov)
-                    self.assertEqual(len(ov["capabilities"]["ordered"]), 6)
+                    self.assertEqual(len(ov["capabilities"]["ordered"]), 7)
 
                     # 2. /api/capabilities and /api/capabilities/setup persist config + sync state
                     code_cap, _, raw_cap = _req("GET", "/api/capabilities")
@@ -469,7 +469,7 @@ class TestWaveAbcEndpointsAndCli(unittest.TestCase):
 
                     st_cap, cap_b = client.request_json("GET", "/api/v1/h/ally-main/capabilities")
                     self.assertEqual(st_cap, 200, cap_b)
-                    self.assertEqual(len(cap_b["ordered"]), 6)
+                    self.assertEqual(len(cap_b["ordered"]), 7)
 
                     st_cs, cs_b = client.request_json(
                         "POST",

@@ -38,7 +38,11 @@ The [install guide](https://ally-companion.readthedocs.io) is a website that Rea
 
 ## What stays on your devices
 
+If you turn on **Playtime**, the handheld notes the names of the games you play and when you played them. It is off until you turn it on. The list stays on the handheld, with a copy on each computer that manages it. You can delete it on the **Playtime** page: on the handheld and on that computer. Other computers keep their copy until you delete it there too.
+
 Settings, keys for pairing, backups and lists of games are kept on your own computer and handheld. To delete them, [remove the app](TROUBLESHOOTING.md#remove-ally-companion) and then the folder `.ally-companion` in your user folder. Backups are in the folder you chose for them.
+
+For **Last Played** and **Time Played**, the app reads Steam's own notes on the handheld. Steam also keeps your friends and other settings in that file. Only the date and the minutes of each game are taken from it.
 
 **Details for a Problem Report** makes a text that you can read first. Nothing is sent unless you copy it somewhere yourself.
 

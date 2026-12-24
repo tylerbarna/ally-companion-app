@@ -207,10 +207,10 @@ class TestCapabilitiesEngine(unittest.TestCase):
             self.assertEqual(len(tp.python_scripts), 0, "Snapshot path must add zero remote round-trips")
             self.assertEqual(set(out["capabilities"].keys()), set(capabilities.CAPABILITY_IDS))
             self.assertEqual(out["summary"]["needs_setup_count"], 6)
-            self.assertEqual(out["summary"]["ready_count"], 0)
-            self.assertEqual(out["summary"]["auto_detected_count"], 0)
+            self.assertEqual(out["summary"]["ready_count"], 1)
+            self.assertEqual(out["capabilities"]["playtime"]["state"], "ready")  # it only needs a click on its own page
 
-            for cap_id in capabilities.CAPABILITY_IDS:
+            for cap_id in (c for c in capabilities.CAPABILITY_IDS if c != "playtime"):
                 cap = out["capabilities"][cap_id]
                 self.assertEqual(cap["state"], "needs_setup", cap_id)
                 self.assertFalse(cap["auto_detected"], cap_id)
@@ -303,8 +303,8 @@ class TestCapabilitiesEngine(unittest.TestCase):
             serialized = json.dumps(out)
             self.assertNotIn(secret_nexus, serialized, "Nexus API key must never appear in capability output")
 
-            self.assertEqual(out["summary"]["ready_count"], 6)
-            self.assertEqual(out["summary"]["auto_detected_count"], 6)
+            self.assertEqual(out["summary"]["ready_count"], 7)
+            self.assertEqual(out["summary"]["auto_detected_count"], 7)
             for cap_id in capabilities.CAPABILITY_IDS:
                 cap = out["capabilities"][cap_id]
                 self.assertEqual(cap["state"], "ready", cap_id)
