@@ -92,7 +92,7 @@ def _require_free_space(folder, needed):
     free = shutil.disk_usage(folder).free
     if free < needed + FREE_SPACE_MARGIN_BYTES:
         raise OSError(
-            f"Not enough free space for the save backup: {needed} bytes needed plus a safety margin, {free} free."
+            f"Not enough free space for the save backup: {needed / 1e6:,.0f} MB needed plus a safety margin, {free / 1e6:,.0f} MB free."
         )
 
 def _unique_stamp_name(parent_dir, prefix, suffix=""):
@@ -586,7 +586,10 @@ print(json.dumps({
     )
 
     res = transport.run_python(py, timeout=timeout if timeout is not None else SAVE_BACKUP_TIMEOUT_SECONDS)
-    out = parse_remote_json_result(res, "EmuDeck save backup failed.")
+    out = parse_remote_json_result(
+        res, "EmuDeck save backup failed.",
+        if_lost="The backup may still be running. Look in the list of backups in a few minutes.",
+    )
     if not out.get("ok"):
         return out
     json_int(out.get("files"), "file count")

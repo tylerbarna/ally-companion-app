@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import atexit
 import hashlib
 import io
 import json
@@ -117,6 +118,10 @@ def _find_fstring_backslash_expressions(py_source: str) -> list[tuple[int, str]]
     return violations
 
 
+_LOCK_DIR = tempfile.mkdtemp(prefix="ally_test_lock_")  # the stand-in handheld keeps its lock here, not in a real home folder
+atexit.register(shutil.rmtree, _LOCK_DIR, True)
+
+
 class _SimulatedHandheldTransport:
     """Executes real Python scripts and staged SHA-256 transfers against isolated temp directories."""
 
@@ -138,7 +143,7 @@ class _SimulatedHandheldTransport:
         self.fail_format_volume = fail_format_volume
         self.format_wrong_fs = format_wrong_fs
         self.corrupt_download_once = corrupt_download_once
-        self.extra_env = dict(extra_env or {})
+        self.extra_env = {"ALLY_COMPANION_DEVICE_LOCK_DIR": _LOCK_DIR, **(extra_env or {})}
         self.ps_calls: list[str] = []
         self.python_calls: list[str] = []
         self.format_calls: int = 0

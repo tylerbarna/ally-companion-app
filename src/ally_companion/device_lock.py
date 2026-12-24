@@ -60,7 +60,11 @@ def write_lock(cur):
     os.replace(tmp, path)
 
 def public(cur):
-    return {k: str(cur.get(k) or "") for k in ("operation", "holder", "host", "started_at")}
+    try:
+        left = float(cur["expires_at"]) - time.time()
+    except (KeyError, TypeError, ValueError):
+        left = 0
+    return {**{k: str(cur.get(k) or "") for k in ("operation", "holder", "host", "started_at")}, "seconds_left": max(0, left)}
 
 os.makedirs(root, exist_ok=True)
 with open(os.path.join(root, "device-operation.guard"), "a+b") as guard:
@@ -129,10 +133,13 @@ def _raise_busy(lock: Any) -> None:
     info = lock if isinstance(lock, dict) else {}
     holder = str(info.get("holder") or "another companion")
     host = str(info.get("host") or "")
+    left = float(info.get("seconds_left") or 0)
     raise OperationLockedError(
         holder=f"{holder} on {host}" if host else holder,
         operation=str(info.get("operation") or "operation"),
         started_at=str(info.get("started_at") or ""),
+        # Whoever is still there renews in time, so a shorter rest means that nobody has for a while.
+        clears_in=left if left < DEVICE_LEASE_SECONDS - DEVICE_LEASE_RENEW_SECONDS - 60 else 0,
     )
 
 

@@ -9,6 +9,7 @@ from ..discovery.paths import discover_environment
 from ..safety import (
     SafetyViolationError,
     assert_safe_windows_target,
+    lost_connection,
     parse_remote_json_result,
     validate_single_folder_name,
 )
@@ -325,7 +326,8 @@ while os.path.exists(os.path.join(backups_dir, arc_name)):
 arc_path = os.path.join(backups_dir, arc_name)
 
 manifest_sources = []
-with zipfile.ZipFile(arc_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+part_path = arc_path + ".part"  # so that a backup that was cut off never looks like a finished one
+with zipfile.ZipFile(part_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
     for s_idx, src in enumerate(sources):
         safe_slug = re.sub(r"[^A-Za-z0-9._-]+", "_", src["label"]).strip("_") or f"source_{s_idx}"
         folder_key = f"{s_idx}_{safe_slug}"
@@ -359,6 +361,7 @@ with zipfile.ZipFile(arc_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         "sources": manifest_sources,
     }
     zf.writestr("manifest.json", json.dumps(manifest, indent=2) + "\n")
+os.replace(part_path, arc_path)
 
 print(json.dumps({
     "ok": True,
@@ -381,7 +384,8 @@ print(json.dumps({
 
     res = transport.run_python(py, timeout=timeout)
     if not res.ok or not res.stdout.strip():
-        raise SafetyViolationError((res.stderr or "Controller profile backup failed.").strip())
+        lost = lost_connection(res, "The backup may be there already. Look in the list before you make another.")
+        raise SafetyViolationError(lost or (res.stderr or "Controller profile backup failed.").strip())
     return json.loads(res.stdout)
 
 
@@ -664,7 +668,7 @@ try:
     pre_sources = []
     pre_files_total = 0
     pre_bytes_total = 0
-    with zipfile.ZipFile(pre_path, "w", compression=zipfile.ZIP_DEFLATED) as pzf:
+    with zipfile.ZipFile(pre_path + ".part", "w", compression=zipfile.ZIP_DEFLATED) as pzf:
         for fkey, label, troot in source_roots:
             f_records = []
             t_bytes = 0
@@ -708,6 +712,7 @@ try:
             "total_bytes": pre_bytes_total,
             "sources": pre_sources,
         }, indent=2) + "\n")
+    os.replace(pre_path + ".part", pre_path)
 
     import stat as _stat
     pid = os.getpid()
@@ -791,4 +796,7 @@ except Exception as exc:
     )
 
     res = transport.run_python(py, timeout=timeout)
-    return parse_remote_json_result(res, "Controller profile restore failed.", require_ok=True)
+    return parse_remote_json_result(
+        res, "Controller profile restore failed.", require_ok=True,
+        if_lost="Some of the profiles may already be back. Restore the same backup again to be sure.",
+    )

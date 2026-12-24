@@ -347,6 +347,25 @@ time.sleep(60)
 """
 
 
+class TestCutOffTask(unittest.TestCase):
+    def test_a_task_that_stopped_reporting_says_when_the_handheld_is_free(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {"ALLY_COMPANION_DEVICE_LOCK_DIR": tmp}):
+            handheld = mock.Mock(run_python=_run_local)
+            lock = Path(tmp) / "device-operation.lock"
+            with device_operation(handheld, "saves.restore"):
+                held = json.loads(lock.read_text(encoding="utf-8"))
+                for left, expected in ((590, ""), (440, ""), (290, "free again in about 5 minutes."), (20, "free again in about 1 minute.")):
+                    lock.write_text(json.dumps({**held, "expires_at": time.time() + left}), encoding="utf-8")
+                    with self.subTest(left=left), self.assertRaises(OperationLockedError) as caught, device_operation(handheld, "storage.move"):
+                        pass
+                    said = str(caught.exception)
+                    self.assertIn("Another task is still running", said)
+                    self.assertTrue(said.endswith(expected or "then try again."), said)
+                lock.write_text(json.dumps({**held, "expires_at": time.time() - 1}), encoding="utf-8")
+                with device_operation(handheld, "storage.move"):
+                    pass  # nobody has to clear it by hand
+
+
 class TestHostLock(unittest.TestCase):
     def test_a_clash_is_explained_in_plain_words(self) -> None:
         for operation, holder, said in (

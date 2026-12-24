@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import copy
 import hashlib
+import http.client
 import json
 import os
 import queue
@@ -152,6 +153,7 @@ from ..safety import (
     assert_safe_windows_target,
     bind_exclusive_http_server,
     pairing_part_missing,
+    plain_error,
     sanitize_ssh_field,
     send_http_json_response,
     sha256_file,
@@ -212,6 +214,8 @@ POWER_ACTIONS = ("hibernate", "sleep", "restart")
 POWER_OFFLINE_WAIT_SECONDS = 30.0
 POWER_POLL_INTERVAL_SECONDS = 2.0
 POWER_FAILURE_SETTLE_SECONDS = 6.0
+# What a task may raise when the handheld or a website stops answering, or when it refuses. Anything else is a bug.
+_PLAIN_ERRORS = (ValueError, OSError, RuntimeError, subprocess.SubprocessError, http.client.HTTPException)
 STILL_AWAKE_MESSAGE = "The handheld is still awake. Do not put it in a bag or case."
 # Shown for a moment before the app's page. It has the same background, and the link appears only if it stays.
 _LAUNCH_PAGE = (
@@ -2075,8 +2079,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Unknown endpoint."})
         except FileNotFoundError as exc:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
-        except (SafetyViolationError, ValueError, OSError, json.JSONDecodeError) as exc:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        except _PLAIN_ERRORS as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": plain_error(exc)})
 
     def _handle_update_post(self, path: str, body: dict[str, Any]) -> None:
         state = self.state
@@ -4412,8 +4416,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.CONFLICT, {"error": str(exc), **exc.to_dict()})
         except FileNotFoundError as exc:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
-        except (SafetyViolationError, ValueError, UnicodeDecodeError, OSError) as exc:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        except _PLAIN_ERRORS as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": plain_error(exc)})
 
     def _handle_demo_post(self, path: str, body: dict[str, Any]) -> None:
         default_dry = path not in (

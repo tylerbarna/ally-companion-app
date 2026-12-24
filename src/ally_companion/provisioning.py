@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import ally_companion
+from ally_companion.device_lock import device_operation
 from ally_companion.safety import (
     SafetyViolationError,
     assert_safe_archive_member,
@@ -493,7 +494,7 @@ print(json.dumps({
             raise SafetyViolationError("The app did not reach the handheld complete. Try again.")
 
     install_py = """
-import datetime, hashlib, json, os, posixpath, secrets, shutil, stat, sys, zipfile
+import datetime, hashlib, json, os, posixpath, re, secrets, shutil, stat, subprocess, sys, time, zipfile
 
 install_dir = %s
 cfg_dir = %s
@@ -564,8 +565,63 @@ for _lbl, _p in (("install_dir", install_dir), ("config_dir", cfg_dir), ("stagin
 
 stage_dir = f"{os.path.normpath(install_dir)}._staging_{os.getpid()}"
 prev_dir = f"{os.path.normpath(install_dir)}._prev_{os.getpid()}"
+on_windows = os.name == "nt"
 
+def main_of(folder):
+    return os.path.join(folder, "src", "ally_companion", "__main__.py")
+
+def left_from_before():
+    # Folders of an update that was cut off. Only one computer at a time gets here, so nobody is using them.
+    parent, name = os.path.split(os.path.normpath(install_dir))
+    mark = re.compile(re.escape(name) + r"[.]_(staging|prev)_[0-9]+")
+    return [os.path.join(parent, n) for n in sorted(os.listdir(parent)) if mark.fullmatch(n)] if os.path.isdir(parent) else []
+
+def refuse_during_own_update():
+    try:
+        with open(os.path.join(install_dir, ".ally-companion-update", "plan.json"), "r", encoding="utf-8-sig") as fh:
+            plan = json.load(fh)
+        if plan.get("state") in ("done", "failed") or not 0 <= time.time() - float(plan["at"]) < 3600:
+            return
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return
+    raise RuntimeError("Ally Companion on the handheld is updating itself. Wait until it is open again, then look whether an update is still needed.")
+
+def phone_service(what):
+    # It runs inside the app's folder, and Windows does not let go of a folder that a program runs in.
+    if not on_windows:
+        return False
+    here = os.path.normpath(install_dir).replace("'", "''") + os.sep
+    script = "$t = Get-ScheduledTask -TaskName 'AllyCompanion-Mobile-Agent' -ErrorAction SilentlyContinue; "
+    if what == "stop":
+        script += ("if ($t -and $t.State -eq 'Running' -and ($t.Actions[0].WorkingDirectory + '" + os.sep + "').StartsWith('" + here
+                   + "', 'OrdinalIgnoreCase')) { $t | Stop-ScheduledTask; 'stopped' }")
+    else:
+        script += "if ($t) { $t | Start-ScheduledTask }"
+    try:
+        said = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                              capture_output=True, text=True, timeout=40, check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "stopped" in (said or "")
+
+def move(source, target, seconds):
+    # A virus scanner or a program that is just closing can hold a folder for a moment.
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.25)
+
+service_stopped = False
 try:
+    refuse_during_own_update()
+    for old in left_from_before():
+        if "._prev_" in os.path.basename(old) and not os.path.exists(install_dir) and os.path.isfile(main_of(old)):
+            os.replace(old, install_dir)  # the version that was there before the cut
     if not os.path.isfile(staging_zip):
         raise RuntimeError("Uploaded application bundle zip is missing on handheld.")
     actual_sha = sha256_disk(staging_zip)
@@ -629,13 +685,23 @@ try:
         shutil.rmtree(prev_dir, onerror=_clear_ro)
     had_existing = os.path.exists(install_dir)
     if had_existing:
-        os.replace(install_dir, prev_dir)
+        service_stopped = phone_service("stop")
+        try:
+            move(install_dir, prev_dir, 8)
+        except PermissionError:
+            raise RuntimeError(
+                "Ally Companion is still open on the handheld, so it could not be updated. Close it there, then try again."
+                " The version on the handheld still works."
+            )
     try:
-        os.replace(stage_dir, install_dir)
+        move(stage_dir, install_dir, 8)
     except BaseException:
         if had_existing and os.path.exists(prev_dir) and not os.path.exists(install_dir):
-            os.replace(prev_dir, install_dir)
+            move(prev_dir, install_dir, 8)
         raise
+    for old in left_from_before():
+        if old != prev_dir:
+            shutil.rmtree(old, onerror=_clear_ro)
     if os.path.exists(prev_dir):
         shutil.rmtree(prev_dir, onerror=_clear_ro)
         if os.path.exists(prev_dir):
@@ -674,6 +740,8 @@ except Exception as exc:
         shutil.rmtree(stage_dir, onerror=_clear_ro)
     print(json.dumps({"ok": False, "error": str(exc)}))
 finally:
+    if service_stopped:
+        phone_service("start")
     if os.path.exists(staging_zip):
         try:
             os.remove(staging_zip)
@@ -687,11 +755,13 @@ finally:
         json.dumps(app_version),
     )
 
-    inst_res = transport.run_python(install_py, timeout=timeout)
+    with device_operation(transport, "setup.app"):  # not beside a task of another computer, or another update
+        inst_res = transport.run_python(install_py, timeout=timeout)
     inst_data = parse_remote_json_result(
         inst_res,
-        "Handheld local app extraction failed.",
+        "The app on the handheld could not be updated.",
         require_ok=True,
+        if_lost="The new version may already be there. Look at the version on the Overview, then try again.",
     )
 
     shortcut_paths: list[str] = []

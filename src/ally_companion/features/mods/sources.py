@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import http.client
 import json
 import re
 import urllib.error
@@ -239,10 +240,10 @@ def download_mod_file(
                 on_progress(done, size)
     except BaseException as exc:
         target.unlink(missing_ok=True)
-        if isinstance(exc, OSError):
+        if isinstance(exc, (OSError, http.client.HTTPException)):
             raise SafetyViolationError("The download stopped before it finished. Try again.") from exc
         raise
-    if size and done != size:
+    if not done or (size and done != size):  # an answer that is cut in its head looks like an empty file
         target.unlink(missing_ok=True)
         raise SafetyViolationError("The download stopped before it finished. Try again.")
 

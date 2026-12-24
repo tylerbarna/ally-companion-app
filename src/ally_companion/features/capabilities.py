@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import hashlib
+import http.client
 import io
 import ipaddress
 import json
@@ -1386,9 +1387,9 @@ def _install_ludusavi_with_fallback(
     try:
         with urlopen_fn(req_meta, timeout=min(timeout, 30)) as resp:
             release_raw = resp.read(2 * 1024 * 1024)
-    except (OSError, urllib.error.URLError) as exc:
+    except (OSError, http.client.HTTPException) as exc:
         raise SafetyViolationError(
-            f"Ludusavi could not be installed, because GitHub did not answer ({exc}). Check the internet connection, then try again."
+            "Ludusavi could not be installed, because GitHub did not answer. Check the internet connection, then try again."
         ) from exc
 
     try:
@@ -1410,8 +1411,8 @@ def _install_ludusavi_with_fallback(
     try:
         with urlopen_fn(req_zip, timeout=min(timeout, 90)) as zresp:
             zip_bytes = zresp.read(cap_bytes + 1)
-    except (OSError, urllib.error.URLError) as exc:
-        raise SafetyViolationError(f"Ludusavi could not be downloaded ({exc}). Check the internet connection, then try again.") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise SafetyViolationError("Ludusavi could not be downloaded. Check the internet connection, then try again.") from exc
     if len(zip_bytes) > cap_bytes:
         raise SafetyViolationError("Ludusavi release archive exceeded maximum download size.")
     if hashlib.sha256(zip_bytes).hexdigest() != expected_sha256:

@@ -10,7 +10,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ally_companion.safety import SafetyViolationError, epoch_to_local_iso, local_iso_now
+from ally_companion.safety import (
+    SafetyViolationError,
+    epoch_to_local_iso,
+    local_iso_now,
+    lost_connection,
+)
 from ally_companion.transport.base import HandheldTransport
 
 HKCU_RUN_SUBKEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -1136,7 +1141,10 @@ def set_user_startup_app_enabled(
 
     if not res.ok or not raw.get("ok"):
         err_msg = str(
-            raw.get("error") or res.stderr or f"Could not update startup setting for {cleaned_name!r}."
+            raw.get("error")
+            or lost_connection(res, "The change may already be made. Refresh the list to see.")
+            or res.stderr
+            or f"Could not update startup setting for {cleaned_name!r}."
         ).strip()
         return {
             "ok": False,
@@ -1212,7 +1220,10 @@ def restore_user_startup_defaults(
 
     if not res.ok or not raw.get("ok"):
         err_msg = str(
-            raw.get("error") or res.stderr or "Could not restore user startup defaults."
+            raw.get("error")
+            or lost_connection(res, "Some entries may already be back. Refresh the list, then try again.")
+            or res.stderr
+            or "Could not restore user startup defaults."
         ).strip()
         return {
             "ok": False,

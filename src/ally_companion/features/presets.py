@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from ..safety import lost_connection
 from ..transport.base import HandheldTransport
 from .battery import (
     HIBERNATE_AVAILABLE_PS_FUNCTION,
@@ -385,6 +386,8 @@ def apply_preset(
         "dry_run": False,
         "ok": res.ok,
         "preset_id": preset_id,
-        "output": (DONE_MESSAGES.get(preset_id) if res.ok else None) or (res.stdout or res.stderr).strip(),
+        "output": (DONE_MESSAGES.get(preset_id) if res.ok else None)
+        or lost_connection(res, "Some of the settings may already be changed. Choose the same preset again to be sure.")
+        or (res.stdout or res.stderr).strip(),
         "backup_note": backup_dir,
     }

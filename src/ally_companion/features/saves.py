@@ -18,6 +18,7 @@ from ..safety import (
     assert_safe_windows_target,
     join_remote_target_path,
     json_int,
+    lost_connection,
     parse_remote_json_result,
     validate_single_folder_name,
 )
@@ -527,7 +528,8 @@ else:
         return {
             "ok": False,
             "dry_run": dry_run,
-            "error": (res.stderr or "Save backup check failed").strip(),
+            "error": lost_connection(res, "The backup may still be running. Look in the list of backups in a few minutes.")
+            or (res.stderr or "Save backup check failed").strip(),
             "backup_dir": backup_target,
         }
     try:
@@ -932,7 +934,10 @@ print(json.dumps({"ok": True, "left": left}))
     )
     with device_operation(transport, "saves.delete"):
         res = transport.run_python(py, timeout=timeout)
-    done = parse_remote_json_result(res, "The handheld did not say whether the backup was deleted. Choose Refresh to see.")
+    done = parse_remote_json_result(
+        res, "The handheld did not say whether the backup was deleted. Choose Refresh to see.",
+        if_lost="The backup may already be deleted. Choose Refresh to see.",
+    )
     if not done.get("ok"):
         raise SafetyViolationError(str(done.get("error") or "The backup could not be deleted."))
     if done.get("left"):
@@ -1040,7 +1045,7 @@ def _write_pre_manifest(pre_dir, payload):
 def _require_free_space(folder, needed):
     free = shutil.disk_usage(folder).free
     if free < needed + 256 * 1024 * 1024:
-        raise RuntimeError(f"Not enough free space to restore safely: {needed} bytes needed plus a margin, {free} free.")
+        raise RuntimeError(f"Not enough free space to restore safely: {needed / 1e6:,.0f} MB needed plus a margin, {free / 1e6:,.0f} MB free.")
 
 def _ignore_walk_err(_err):
     return None

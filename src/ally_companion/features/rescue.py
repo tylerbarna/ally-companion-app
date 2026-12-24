@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from pathlib import PureWindowsPath
 from typing import Any
 
-from ally_companion.safety import SafetyViolationError, local_iso_now
+from ally_companion.safety import SafetyViolationError, local_iso_now, lost_connection
 from ally_companion.transport.base import HandheldTransport
 
 # Windows reserves PIDs 0..4 for System Idle Process and kernel System process.
@@ -811,7 +811,10 @@ def close_hung_application(
 
     if not res.ok or not raw.get("ok"):
         err_msg = str(
-            raw.get("error") or res.stderr or f"Could not close {process_name!r} (PID {pid})."
+            raw.get("error")
+            or lost_connection(res, "The program may already be closed. Refresh the list to see.")
+            or res.stderr
+            or f"Could not close {process_name!r} (PID {pid})."
         ).strip()
         return {
             "ok": False,

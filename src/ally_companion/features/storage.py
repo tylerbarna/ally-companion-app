@@ -745,7 +745,10 @@ def _read_existing_lf_meta(lf_file):
 
 
 def _parse_move_command_result(res: Any, default_error: str = "Transfer failed") -> dict:
-    out = parse_remote_json_result(res, default_error)
+    out = parse_remote_json_result(
+        res, default_error,
+        if_lost="It may still be copying, and the original stays until the copy is complete. Look at the list of games in a few minutes.",
+    )
     if out.get("ok") is False:
         raise SafetyViolationError(str(out.get("error") or default_error))
     return out

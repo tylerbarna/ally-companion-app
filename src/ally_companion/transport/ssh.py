@@ -21,9 +21,12 @@ from pathlib import Path
 from typing import Any
 
 from ..safety import (
+    LOOK_THEN_RETRY,
     REMOTE_WIN_LONG_PATH_PREAMBLE,
     SafetyViolationError,
     encode_powershell_command,
+    lost_connection,
+    plain_handheld_text,
     sanitize_ssh_field,
     sha256_file,
     strip_powershell_clixml,
@@ -469,6 +472,9 @@ class _TransferWatchdog:
             )
 
 
+_WHOLE_FILES_ONLY = "Only whole files are kept, so nothing is half there. " + LOOK_THEN_RETRY
+
+
 def _close_pipes(proc: subprocess.Popen[bytes]) -> None:
     for pipe in (proc.stdin, proc.stdout, proc.stderr):
         if pipe is not None:
@@ -766,7 +772,9 @@ class SshTransport:
             clean_out = strip_powershell_clixml(proc.stdout)
             clean_err = strip_powershell_clixml(_strip_openssh_pq_warning(proc.stderr))
             return CommandResult(proc.returncode, clean_out, clean_err)
-        except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        except subprocess.TimeoutExpired:
+            return CommandResult(255, "", f"There was no answer within {timeout} seconds.")
+        except (OSError, ValueError) as exc:
             return CommandResult(1, "", str(exc))
 
     def _resolve_remote_python(self, timeout: int = 15) -> str:
@@ -791,7 +799,7 @@ class SshTransport:
             )
             clean_err = _strip_openssh_pq_warning(proc.stderr)
             if not is_missing_or_store_stub_python(proc.returncode, proc.stdout, clean_err):
-                return CommandResult(proc.returncode, proc.stdout, clean_err)
+                return CommandResult(proc.returncode, proc.stdout, plain_handheld_text(clean_err))
 
             if cached_exe:
                 self._set_cached_python("")
@@ -813,9 +821,11 @@ class SshTransport:
             return CommandResult(
                 retry_proc.returncode,
                 retry_proc.stdout,
-                _strip_openssh_pq_warning(retry_proc.stderr),
+                plain_handheld_text(_strip_openssh_pq_warning(retry_proc.stderr)),
             )
-        except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        except subprocess.TimeoutExpired:
+            return CommandResult(255, "", f"There was no answer within {timeout} seconds.")
+        except (OSError, ValueError) as exc:
             return CommandResult(1, "", str(exc))
 
     def upload_file(
@@ -912,6 +922,8 @@ class SshTransport:
 
             try:
                 out_bytes, err_bytes = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                raise RuntimeError(lost_connection(CommandResult(255, "", ""), _WHOLE_FILES_ONLY)) from None
             finally:
                 _close_pipes(proc)
                 if proc.poll() is None:
@@ -942,7 +954,9 @@ class SshTransport:
                         detail = str(parsed_err["error"])
                 except json.JSONDecodeError:
                     pass
-                raise RuntimeError(detail)
+                raise RuntimeError(
+                    lost_connection(CommandResult(proc.returncode, out_txt, err_txt), _WHOLE_FILES_ONLY) or plain_handheld_text(detail)
+                )
 
             resp = json.loads(out_txt)
             if not resp.get("ok"):
@@ -1033,7 +1047,10 @@ class SshTransport:
                         and self._resolve_remote_python(timeout=15)
                     ):
                         continue
-                    raise RuntimeError(err_txt or "Remote download stream closed unexpectedly.")
+                    raise RuntimeError(
+                        lost_connection(CommandResult(rc, "", err_txt), _WHOLE_FILES_ONLY)
+                        or err_txt or "Remote download stream closed unexpectedly."
+                    )
 
                 if first_line.startswith(b"ERR "):
                     err_obj = json.loads(first_line[4:].decode("utf-8", errors="replace"))
@@ -1067,7 +1084,7 @@ class SshTransport:
                     while True:
                         line = proc.stdout.readline()
                         if not line:
-                            raise RuntimeError("Download stream terminated before EOF verification frame.")
+                            raise RuntimeError(lost_connection(CommandResult(255, "", ""), _WHOLE_FILES_ONLY))
                         if line.startswith(b"D "):
                             chunk = base64.b64decode(line[2:].strip())
                             wfh.write(chunk)

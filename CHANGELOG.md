@@ -2,6 +2,17 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.1.4
+
+Clearer answers when a connection breaks or something goes wrong.
+
+- **When the connection breaks off,** the app says whether nothing was changed or the task may already be done, and where to look before you try again.
+- **Update on Handheld** works while the phone service runs. If the app is still open on the handheld, it asks you to close it. An update that was cut off is put right the next time.
+- **After a task that was cut off,** the app says in about how many minutes the handheld is free again.
+- **A full drive or a problem on the handheld** is explained in one sentence, not in lines of code.
+- **A download that stops halfway** is never mistaken for a whole file.
+- **Settings from a newer version** are kept if you use this one again. Earlier versions removed the ones they did not know.
+
 ## 1.1.3
 
 Manage one handheld from several computers.

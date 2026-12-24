@@ -189,9 +189,32 @@ jobs:
     needs: version
     runs-on: windows-latest
     timeout-minutes: 50
+    permissions:
+      actions: read
+      contents: read
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
+      # It takes about 15 minutes. A tag comes after a run by hand, so the same test has often passed for this very commit.
+      # Anything but a clear yes, such as no answer from GitHub, means that it is tried again.
+      - name: Look whether this commit has already passed
+        id: before
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=0
+          for run in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch main --event workflow_dispatch --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[].databaseId' || true); do
+            found=$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json jobs --jq '[.jobs[] | select(.name == "Pair, connect and undo it for real" and .conclusion == "success")] | length' || true)
+            if [ "$found" = "1" ]; then
+              passed=1
+              echo "Passed for $GITHUB_SHA in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+          done
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -201,12 +224,15 @@ jobs:
           python-version: "3.12"
 
       - name: Install optional mobile TLS crypto dependency
+        if: steps.before.outputs.passed != '1'
         run: python -m pip install --require-hashes -r packaging/requirements/ci.txt
 
       - name: Pair, connect and undo it for real
+        if: steps.before.outputs.passed != '1'
         run: python packaging/try_pairing.py
 
       - name: Pair for real with the file for handhelds
+        if: steps.before.outputs.passed != '1'
         timeout-minutes: 25
         run: |
           python packaging/build_pair_file.py .

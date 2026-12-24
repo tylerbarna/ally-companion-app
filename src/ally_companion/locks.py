@@ -111,7 +111,9 @@ class OperationLockedError(RuntimeError):
         operation: str = "",
         job_id: str = "",
         started_at: str = "",
+        clears_in: float = 0,
     ) -> None:
+        """``clears_in`` is given in seconds when whoever started the task has stopped reporting."""
         self.holder = holder
         self.operation = operation
         self.job_id = job_id
@@ -124,6 +126,12 @@ class OperationLockedError(RuntimeError):
                 f"Another task is still running{f': {doing}' if doing else ''}"
                 f"{f' (started on {where})' if where else ''}. Wait for it to finish, then try again."
             )
+            if clears_in > 0:
+                minutes = max(1, round(clears_in / 60))
+                message += (
+                    " It has not reported for a while. If it was cut off, for example by a lost connection, "
+                    f"the handheld is free again in about {minutes} minute{'' if minutes == 1 else 's'}."
+                )
         super().__init__(message)
 
     def to_dict(self) -> dict[str, str]:

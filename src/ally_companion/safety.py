@@ -888,13 +888,69 @@ def join_remote_target_path(base: str, *parts: str) -> str:
     return f"{trimmed}\\{rel_win}" if rel_win else trimmed
 
 
+HANDHELD_PROBLEM = "The handheld reported a problem: "
+_DRIVE_FULL = re.compile(r"\[(Errno 28|WinError (39|112))\]")
+
+
+def plain_handheld_text(text: str) -> str:
+    """Turn what a script on the handheld printed when it failed into one sentence, without Python's list of code lines."""
+    said = (text or "").strip()
+    if "Traceback (most recent call last)" in said:
+        last = next((line.strip() for line in reversed(said.splitlines()) if line.strip()), "")
+        said = HANDHELD_PROBLEM + re.sub(r"^(OSError|PermissionError|FileNotFoundError|RuntimeError|ValueError): ", "", last)
+    if _DRIVE_FULL.search(said):
+        said = f"The drive is full. Free up some space, then try again. ({said})"
+    return said
+
+
+LOOK_THEN_RETRY = "Check that it is awake and connected, then try again."
+
+
+def lost_connection(res: Any, after: str = LOOK_THEN_RETRY) -> str:
+    """Say what a missing answer means for the person, or return "" if the handheld did answer.
+
+    ``after`` tells what may have happened on the handheld already, and where to look. SSH itself ends with 255.
+    """
+    if res.returncode != 255:
+        return ""
+    with contextlib.suppress(json.JSONDecodeError):
+        answer = json.loads(res.stdout or "")
+        if isinstance(answer, dict) and (answer.get("error") or answer.get("ok") is False):
+            return ""
+    said = str(res.stderr or "").lower()
+    if "permission denied" in said or "host key" in said or "identification has changed" in said:
+        return ""  # it answered, and its own words say more
+    if "connect to host" in said or "could not resolve" in said:
+        return "The handheld could not be reached, so nothing was changed. " + LOOK_THEN_RETRY
+    return "The handheld stopped answering before it was done. " + after
+
+
+def plain_error(exc: BaseException) -> str:
+    """Say what went wrong in words for a person. Python's own text for a broken connection helps nobody."""
+    import http.client
+    import subprocess
+    import urllib.error
+
+    if isinstance(exc, urllib.error.HTTPError):
+        return f"The website answered with an error ({exc.code}). Try again later."
+    if isinstance(exc, (urllib.error.URLError, http.client.HTTPException)):
+        return "The connection to the website was lost. Check the internet connection, then try again."
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"There was no answer within {int(exc.timeout)} seconds. Try again."
+    return str(exc) or exc.__class__.__name__
+
+
 def parse_remote_json_result(
     res: Any,
     error_default: str,
     *,
     require_ok: bool = False,
+    if_lost: str = LOOK_THEN_RETRY,
 ) -> dict[str, Any]:
     """Parse a JSON object from a transport CommandResult or raise SafetyViolationError."""
+    lost = lost_connection(res, if_lost)
+    if lost:
+        raise SafetyViolationError(lost)
     raw_out = (res.stdout or "").strip()
     if not res.ok:
         err = ((res.stderr or "") or raw_out or error_default).strip()
@@ -903,7 +959,7 @@ def parse_remote_json_result(
                 eobj = json.loads(raw_out)
                 if isinstance(eobj, dict) and eobj.get("error"):
                     err = str(eobj["error"])
-        raise SafetyViolationError(err)
+        raise SafetyViolationError(plain_handheld_text(err))
     if not raw_out:
         raise SafetyViolationError(((res.stderr or "") or error_default).strip())
     try:
@@ -913,15 +969,17 @@ def parse_remote_json_result(
     if not isinstance(parsed, dict):
         raise SafetyViolationError(error_default)
     if require_ok and not parsed.get("ok"):
-        raise SafetyViolationError(str(parsed.get("error") or error_default))
+        raise SafetyViolationError(plain_handheld_text(str(parsed.get("error") or error_default)))
     return parsed
 
 
 def assert_remote_answer(res: Any, action: str, recovery_hint: str) -> None:
     """Explain a dropped or timed-out call: the script may have finished, stopped partway, or still be running."""
     stderr = str(res.stderr or "").strip()
-    if (res.stdout or "").strip() or "Traceback (most recent call last)" in stderr:
+    if (res.stdout or "").strip() or "Traceback (most recent call last)" in stderr or HANDHELD_PROBLEM in stderr:
         return
+    if lost_connection(res).startswith("The handheld could not be reached"):
+        raise SafetyViolationError(lost_connection(res))
     raise SafetyViolationError(
         f"The handheld did not confirm the {action}: {(stderr or 'no answer')[:300]} "
         f"It may have finished, stopped partway, or still be running. {recovery_hint}"

@@ -11,9 +11,11 @@ from pathlib import Path
 
 from ..discovery.paths import discover_environment
 from ..safety import (
+    LOOK_THEN_RETRY,
     REMOTE_WIN_LONG_PATH_PREAMBLE,
     SafetyViolationError,
     assert_safe_windows_target,
+    lost_connection,
 )
 from ..transport.base import HandheldTransport
 
@@ -399,7 +401,10 @@ print(json.dumps({
         return {
             "ok": False,
             "dry_run": bool(dry_run),
-            "error": (res.stderr or "Orphaned cache scan failed.").strip(),
+            "error": lost_connection(
+                res, LOOK_THEN_RETRY if dry_run else "Some of the leftovers may already be gone. Scan again to see."
+            )
+            or (res.stderr or "Orphaned cache scan failed.").strip(),
             "items": [],
             "candidates": [],
             "reclaimable_bytes": 0,

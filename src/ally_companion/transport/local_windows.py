@@ -15,6 +15,7 @@ from typing import Any
 from ..safety import (
     SafetyViolationError,
     build_encoded_powershell_argv,
+    plain_handheld_text,
     sha256_file,
     strip_powershell_clixml,
     win_long_path,
@@ -121,7 +122,9 @@ class LocalWindowsTransport:
                 strip_powershell_clixml(proc.stdout),
                 strip_powershell_clixml(proc.stderr),
             )
-        except (OSError, subprocess.TimeoutExpired) as exc:
+        except subprocess.TimeoutExpired:
+            return CommandResult(1, "", f"Windows did not finish this within {timeout} seconds. It may still be running.")
+        except OSError as exc:
             return CommandResult(1, "", str(exc))
 
     def run_python(self, script: str, timeout: int = 30) -> CommandResult:
@@ -147,8 +150,10 @@ class LocalWindowsTransport:
                 check=False,
                 creationflags=CREATE_NO_WINDOW,
             )
-            return CommandResult(proc.returncode, proc.stdout, proc.stderr)
-        except (OSError, subprocess.TimeoutExpired) as exc:
+            return CommandResult(proc.returncode, proc.stdout, plain_handheld_text(proc.stderr))
+        except subprocess.TimeoutExpired:
+            return CommandResult(1, "", f"Windows did not finish this within {timeout} seconds. It may still be running.")
+        except OSError as exc:
             return CommandResult(1, "", str(exc))
 
     def upload_file(

@@ -847,13 +847,15 @@ def save_config(cfg: CompanionConfig, path: Path | None = None) -> Path:
 
     A config from ``load_config`` (or one saved before) first adopts what other writers stored in the meantime.
     A freshly constructed config replaces the file. An unreadable or damaged file is never overwritten.
+    Settings that this version does not know stay as they are: a newer version may have written them.
     """
     target = Path(path) if path is not None else (config_dir() / "config.json")
     if cfg.practice:
         return target
     with config_write_lock(target.parent):
+        on_disk: dict[str, Any] | None = None
         if target.exists():
-            _, problem = _read_raw_config(target)
+            on_disk, problem = _read_raw_config(target)
             blocked = getattr(cfg, "_blocked_path", "") == os.path.abspath(target)
             if blocked or problem == "unreadable" or (problem == "corrupt" and _quarantine_config(target) is None):
                 raise SafetyViolationError(
@@ -862,6 +864,7 @@ def save_config(cfg: CompanionConfig, path: Path | None = None) -> Path:
                 )
             _merge_with_disk(cfg, target)
         stored = asdict(cfg)
-        written = write_json_atomic(target, stored, mode=0o600)
+        unknown = {key: value for key, value in (on_disk or {}).items() if key not in stored}
+        written = write_json_atomic(target, {**stored, **unknown}, mode=0o600)
         _remember_baseline(cfg, target, stored)
     return written

@@ -14,6 +14,7 @@ from typing import Any
 
 from .locks import LockLease, OperationLockedError, OperationLockManager
 from .safety import local_iso_now as _now_local_iso
+from .safety import plain_error
 
 TERMINAL_JOB_STATUSES = frozenset({"completed", "failed", "cancelled"})
 
@@ -299,7 +300,7 @@ class JobManager:
                     rec.finished_at = _now_local_iso()
                     rec.status = "failed"
                     rec.stage = "failed"
-                    rec.error = str(exc) or exc.__class__.__name__
+                    rec.error = plain_error(exc)
                     self._publish_unlocked("failed", replace(rec))
         finally:
             _release_lease()
