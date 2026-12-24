@@ -36,7 +36,7 @@ from .locks import (
     _release_os_lock,
     _try_os_lock,
 )
-from .safety import write_bytes_atomic, write_json_atomic
+from .safety import sha256_file, write_bytes_atomic, write_json_atomic
 from .updates import (
     INSTALLER_ASSET,
     UNINSTALL_KEY,
@@ -189,8 +189,13 @@ def _helper_command(work: Path) -> list[str]:
     return [_python(), str(helper / "ally_companion" / "__main__.py"), HELPER_ARGUMENT]
 
 
-def start_helper(install: Install, version: str) -> int:
-    """Start the copy that will replace the files once this process has ended. Returns its process number."""
+def start_helper(
+    install: Install, version: str, *, quiet: bool = False, start: Callable[..., int] | None = None
+) -> int:
+    """Start the copy that will replace the files once this process has ended. Returns its process number.
+
+    ``quiet`` is for an update that a computer asked for: no window opens, and running the new version once is the test.
+    """
     work = install.work_dir
     helper = work / "helper"
     skip = shutil.ignore_patterns("__pycache__")
@@ -203,10 +208,66 @@ def start_helper(install: Install, version: str) -> int:
     plan_path = work / "plan.json"
     plan = {
         "kind": install.kind, "root": str(install.root), "old": __version__, "new": version,
-        "app_pid": os.getpid(), "helper_pid": os.getpid(), "state": "ready", "at": time.time(),
+        "app_pid": os.getpid(), "helper_pid": os.getpid(), "state": "ready", "at": time.time(), "quiet": quiet,
     }
     write_json_atomic(plan_path, plan)
+    if start is not None:
+        return start(_helper_command(work), helper)
     return _spawn(_helper_command(work), cwd=helper, env=_clean_env()).pid
+
+
+def _start_beside(command: list[str], folder: Path) -> int:
+    """Have Windows itself start a program. What this one starts would end together with the connection of the computer."""
+    line, place = (text.replace("'", "''") for text in (subprocess.list2cmdline(command), str(folder)))
+    script = (
+        "$p = Invoke-CimMethod -ClassName Win32_Process -MethodName Create"
+        f" -Arguments @{{ CommandLine = '{line}'; CurrentDirectory = '{place}' }};"
+        " if ($p.ReturnValue -ne 0) { exit 1 }; $p.ProcessId"
+    )
+    done = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True, text=True, check=False, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        env={name: value for name, value in os.environ.items() if name.upper() != "PSMODULEPATH"},
+    )
+    number = done.stdout.strip()
+    if done.returncode != 0 or not number.isdigit():
+        raise UpdateError("Windows on the handheld did not start the update. Nothing was changed there.")
+    return int(number)
+
+
+def take_installer(installer: Path, sha256: str, version: str) -> None:
+    """On the handheld: begin the update that a computer sent. It goes on after this has ended.
+
+    The computer has checked where the file comes from. This makes sure that the same file arrived.
+    """
+    install = find_install()
+    if install.kind != "windows_installer" or install.problem:
+        raise UpdateError(install.problem or "The app on the handheld was not installed with its installer.")
+    work = install.work_dir
+    if not _wait(lambda: not work_is_in_use(work), 10) or has_old_files(work):
+        raise UpdateError("Another update is still being finished on the handheld. Open Ally Companion there once, then try again.")
+    # A computer may just be reading something with this app, so look more than once.
+    if not _wait(lambda: not other_windows() and not _programs_in(install.root), 10):
+        raise UpdateError("Ally Companion is open on the handheld. Close it there, then try again. The version there still works.")
+    ready = False
+    try:
+        def cleared() -> bool:
+            shutil.rmtree(work, ignore_errors=True)  # Windows may hold on to the last helper for a moment
+            return not work.exists()
+
+        _wait(cleared, 20)
+        (work / "new").mkdir(parents=True)
+        target = work / "new" / INSTALLER_ASSET
+        shutil.copy2(installer, target)
+        if sha256_file(target) != sha256:
+            raise UpdateError("The app did not reach the handheld complete. Try again.")
+        start_helper(install, version, quiet=True, start=_start_beside)
+        ready = True
+    except OSError as exc:
+        raise UpdateError(f"The update could not be prepared on the handheld: {exc.strerror or exc}. Nothing was changed there.") from exc
+    finally:
+        if not ready:
+            shutil.rmtree(work, ignore_errors=True)
 
 
 def note_starting() -> None:
@@ -622,6 +683,19 @@ def _settings_back(work: Path) -> None:
     write_bytes_atomic(settings, before)
 
 
+def _answers(root: Path, version: str) -> bool:
+    """Return True when the app in this folder runs and says that it is this version."""
+    question = "import ally_companion, ally_companion.web.server; print(ally_companion.__version__)"
+    try:
+        done = subprocess.run(
+            [str(root / _FROZEN_PARTS[0]), "-I", "-c", question], capture_output=True, text=True, check=False, timeout=90,
+            env=_clean_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0 and done.stdout.strip() == version
+
+
 class _Helper:
     """One run of the helper, with what it writes down for the app and for a next run."""
 
@@ -630,6 +704,12 @@ class _Helper:
         self.plan = read_json(plan_path)
         self.old, self.new, self.kind = (str(self.plan[k]) for k in ("old", "new", "kind"))
         self.root = Path(str(self.plan["root"]))
+        self.quiet = self.plan.get("quiet") is True
+
+    def works(self, seconds: float) -> bool:
+        if self.quiet:
+            return _answers(self.root, self.new)
+        return _opens_well(self.work, self.plan, self.open_it, seconds)
 
     def note(self, state: str) -> None:
         self.plan.update(state=state, helper_pid=os.getpid())
@@ -668,7 +748,7 @@ class _Helper:
             with contextlib.suppress(OSError):
                 self.note("done")
             _set_run_once(None)
-        if reopen:
+        if reopen and not self.quiet:
             with contextlib.suppress(OSError):
                 self.open_it(self.kind, self.root)
         return 0 if ok else 1
@@ -678,6 +758,8 @@ class _Helper:
         # Only now, because settings that are put back after a failure must not lose or keep this by mistake.
         remember_left_version(self.old, self.new)
         code = self.finish(ok=True, message=f"Ally Companion {did} from {self.old} to {self.new}.", reopen=False)
+        if self.quiet:  # else the app does this when it opens, which may be long after the next update
+            shutil.rmtree(self.work / "previous", ignore_errors=True)
         if self.kind == "handheld":
             _restart_phone_server()
         return code
@@ -730,9 +812,7 @@ class _Helper:
             _set_run_once(None)
             return 0
         if self.plan.get("state") == "starting":
-            if read_json(self.work / "confirmed.json").get("version") == self.new or _opens_well(
-                self.work, self.plan, self.open_it, seconds
-            ):
+            if read_json(self.work / "confirmed.json").get("version") == self.new or self.works(seconds):
                 return self.went_well()
             return self.go_back(f"Version {self.new} did not start properly", self.put_back_from_folder)
         return self.go_back(f"The update to version {self.new} was interrupted", self.put_back_from_folder)
@@ -750,7 +830,7 @@ class _Helper:
             _set_run_once(_helper_command(self.work))
             replacement.put_new_in()
             self.note_opening()
-            if _opens_well(self.work, self.plan, self.open_it, seconds):
+            if self.works(seconds):
                 return self.went_well()
         except Exception as exc:  # noqa: BLE001 - whatever went wrong, the old version has to come back
             problem = f"The new files could not be put in place ({getattr(exc, 'strerror', None) or exc})"

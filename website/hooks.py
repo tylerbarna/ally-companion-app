@@ -27,6 +27,7 @@ def on_files(files: Any, config: Any) -> Any:
 
 
 def on_page_markdown(markdown: str, **_kw: Any) -> str:
+    markdown = markdown.replace("](../.github/images/", "](images/")
     # The same text as in the app.
     markdown = markdown.replace("<!-- EMUDECK_STEPS -->", render_emudeck_steps("steps"))
     markdown = markdown.replace("<!-- EMULATORS -->", render_emulator_table())

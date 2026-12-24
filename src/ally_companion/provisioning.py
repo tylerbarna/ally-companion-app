@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
 import re
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -21,7 +23,13 @@ from ally_companion.safety import (
     parse_remote_json_result,
 )
 from ally_companion.transport.base import DEFAULT_TRANSFER_CHUNK_SIZE, HandheldTransport
-from ally_companion.updates import OLDEST_TO_GO_BACK_TO, is_newer
+from ally_companion.updates import (
+    FIRST_WITHOUT_PYTHON,
+    INSTALLER_ASSET,
+    OLDEST_TO_GO_BACK_TO,
+    fetch_installer,
+    is_newer,
+)
 
 _SKIP_DIR_NAMES = frozenset({
     ".git",
@@ -59,6 +67,32 @@ _SKIP_FILE_SUFFIXES = (
 )
 
 _DETERMINISTIC_ZIP_DATETIME = (2026, 1, 1, 0, 0, 0)
+
+_FIND_PROGRAM = """
+def find_program():
+    # The app from Ally-Companion-Setup.exe. It comes first, because it is the one the person installed on purpose.
+    places = [os.path.join(local_appdata, "Programs", "Ally Companion")] if local_appdata else []
+    try:
+        import winreg
+        key = r"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{8E3D5D2F-6B2C-4F18-9A74-4D6A1F0B8C21}_is1"
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(hive, key, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as found:
+                    places.append(str(winreg.QueryValueEx(found, "InstallLocation")[0]).rstrip("\\\\"))
+            except OSError:
+                pass
+    except ImportError:
+        pass
+    for place in places:
+        try:
+            with open(os.path.join(place, "_internal", "src", "ally_companion", "__init__.py"), "r", encoding="utf-8") as fh:
+                version = re.search(r'(?m)^__version__\\s*=\\s*"([^"]+)"', fh.read())
+        except OSError:
+            continue
+        if version and os.path.isfile(os.path.join(place, "AllyCompanion.exe")):
+            return {"folder": place, "version": version[1]}
+    return None
+"""
 
 _EMBEDDED_LAUNCH_CMD = r"""@echo off
 setlocal EnableDelayedExpansion
@@ -390,6 +424,7 @@ def build_clean_handheld_app_zip_bytes(
         for setup_script in (
             "Setup-Handheld-Remote.ps1",
             "Undo-Handheld-Remote.ps1",
+            "Connect-This-Handheld.ps1",
             "Setup-Handheld-Mobile.ps1",
             "Undo-Handheld-Mobile.ps1",
         ):
@@ -413,6 +448,98 @@ def build_clean_handheld_app_zip_bytes(
             info.external_attr = 0o100644 << 16
             zf.writestr(info, staged_entries[arcname])
     return buf.getvalue()
+
+
+_BEGIN_PROGRAM_UPDATE = """
+import json, sys
+from pathlib import Path
+try:
+    from ally_companion.update_helper import take_installer
+    take_installer(Path(%s), %s, %s)
+    print(json.dumps({"ok": True}))
+except Exception as exc:
+    print(json.dumps({"ok": False, "error": str(exc)}))
+"""
+
+_PS_HOW_IT_WENT = r"""
+$file = Join-Path $env:USERPROFILE '.ally-companion\last-update.json'
+if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) } else { '{}' }
+"""
+PROGRAM_UPDATE_SECONDS = 240.0
+
+
+def _how_it_went(transport: HandheldTransport) -> dict[str, Any]:
+    said = transport.run_powershell(_PS_HOW_IT_WENT, timeout=20)
+    try:
+        result = json.loads(said.stdout) if said.ok else {}
+    except json.JSONDecodeError:
+        return {}
+    return result if isinstance(result, dict) else {}
+
+
+def _update_program(
+    transport: HandheldTransport, program: dict[str, Any], version: str, *, progress: Any | None = None, allow_older: bool = False
+) -> dict[str, Any]:
+    """Bring the installed app on the handheld to ``version`` with the published installer.
+
+    This computer downloads and checks the file, so the handheld needs no internet for it. The app's own update helper
+    there puts it in place, tries it, and goes back by itself if it does not work.
+    """
+    there, folder = str(program["version"]), assert_safe_windows_target(str(program["folder"]))
+    done = {
+        "ok": True, "version": version, "install_dir": folder, "installed_by": "setup", "mode": "local_handheld", "warnings": [],
+        "shortcuts_requested": True, "shortcuts_created": True, "shortcut_paths": [],
+    }
+    if there == version:
+        return done
+    if is_newer(there, version):
+        if is_newer(FIRST_WITHOUT_PYTHON, version):
+            raise SafetyViolationError(
+                f"The handheld cannot go back to version {version}, because versions before {FIRST_WITHOUT_PYTHON} cannot"
+                " work with the app that is installed on it. Nothing was changed."
+            )
+        if not allow_older:
+            raise SafetyViolationError(
+                f"The handheld already has version {there}, which is newer than version {version} here."
+                " Update Ally Companion on this computer first."
+            )
+    if is_newer(FIRST_WITHOUT_PYTHON, there):
+        raise SafetyViolationError(
+            f"The app on the handheld is version {there}, which cannot be updated from here. Open Ally Companion on the"
+            " handheld once and choose Get Updates there."
+        )
+    before = _how_it_went(transport).get("at")
+    place = transport.run_powershell("Join-Path $env:LOCALAPPDATA 'AllyCompanion'", timeout=20).stdout.strip()
+    remote_file = assert_safe_windows_target(f"{place}\\Ally-Companion-Setup-{version}.exe")
+    with tempfile.TemporaryDirectory() as tmp:
+        local_file = Path(tmp) / INSTALLER_ASSET
+        sha256 = fetch_installer(version, local_file)
+        transport.upload_file(local_file, remote_file, progress_cb=progress)
+    script = _BEGIN_PROGRAM_UPDATE % (json.dumps(remote_file), json.dumps(sha256), json.dumps(version))
+    packed = base64.b64encode(script.encode("utf-8")).decode("ascii")
+    exe = f"{folder}\\AllyCompanion.exe".replace("'", "''")
+    # PowerShell puts one more pair of quotes around this, and cmd.exe takes exactly that pair away again.
+    begin = f"""
+$said = & "$env:SystemRoot\\System32\\cmd.exe" /d /s /c ('"{exe}" -I -c "exec(__import__(''base64'').b64decode(''{packed}'').decode())"')
+Remove-Item -LiteralPath '{remote_file.replace("'", "''")}' -Force -ErrorAction SilentlyContinue
+$said
+"""
+    with device_operation(transport, "setup.app"):  # not beside a task of another computer, or another update
+        parse_remote_json_result(
+            transport.run_powershell(begin, timeout=180), "The app on the handheld could not be updated.", require_ok=True,
+            if_lost="The new version may already be there. Look at the version on the Overview, then try again.",
+        )
+        end = time.monotonic() + PROGRAM_UPDATE_SECONDS
+        while time.monotonic() < end:
+            time.sleep(2)
+            result = _how_it_went(transport)
+            if result.get("at") not in (None, before) and result.get("to") == version:
+                if result.get("ok") is True:
+                    return done
+                raise SafetyViolationError(f"On the handheld: {result.get('message') or 'the update did not work.'}")
+    raise SafetyViolationError(
+        "The handheld is still busy with the update. Wait a few minutes, then look at the version on the Overview."
+    )
 
 
 def deploy_local_app_to_handheld(
@@ -439,7 +566,7 @@ def deploy_local_app_to_handheld(
     app_version = _extract_version_from_zip_bytes(zip_bytes)
 
     resolve_remote_py = """
-import json, os
+import json, os, re
 
 inst_override = %s
 cfg_override = %s
@@ -465,6 +592,12 @@ for _lbl, _p in (("install_dir", install_dir), ("config_dir", cfg_dir)):
     if os.name == "nt" and (not _ps or _ps.startswith(("/", "\\\\")) or ":" not in _ps[:3]):
         raise RuntimeError(f"Drive-less {_lbl} blocked on Windows: {_p!r}")
 
+%s
+program = None if inst_override else find_program()
+if program and not os.path.isfile(os.path.join(install_dir, "src", "ally_companion", "__main__.py")):
+    print(json.dumps({"ok": True, "program": program}))
+    raise SystemExit(0)
+
 parent_dir = os.path.dirname(os.path.normpath(install_dir))
 os.makedirs(parent_dir, exist_ok=True)
 installed_version = ""
@@ -481,14 +614,21 @@ print(json.dumps({
     "config_dir": cfg_dir,
     "staging_zip": staging_zip,
     "installed_version": installed_version,
+    "program": program,
 }))
-""" % (json.dumps(safe_install_override), json.dumps(safe_config_override))  # noqa: UP031
+""" % (json.dumps(safe_install_override), json.dumps(safe_config_override), _FIND_PROGRAM)  # noqa: UP031
 
     res_paths = transport.run_python(resolve_remote_py, timeout=min(30, timeout))
     paths_info = parse_remote_json_result(
         res_paths,
         "Could not resolve handheld local application install paths.",
     )
+    if isinstance(program := paths_info.get("program"), dict):
+        done = _update_program(transport, program, app_version, progress=progress, allow_older=allow_older)
+        if "install_dir" not in paths_info:
+            return done
+        # The phone service may use the copy that a computer put there earlier, so that stays up to date too.
+        create_shortcuts = False
     remote_install_dir = _validate_override_path_allow_posix(str(paths_info["install_dir"]))
     remote_config_dir = _validate_override_path_allow_posix(str(paths_info["config_dir"]))
     remote_staging_zip = _validate_override_path_allow_posix(str(paths_info["staging_zip"]))
@@ -807,6 +947,8 @@ if (Test-Path -LiteralPath $ScriptPath) {{
                     shortcut_paths.append(cleaned.split(":", 1)[1].strip())
             shortcuts_created = bool(shortcut_paths)
 
+    if isinstance(program, dict):
+        return {**done, "warnings": [str(w) for w in inst_data.get("warnings") or []]}
     return {
         "ok": True,
         "version": app_version,
@@ -883,6 +1025,8 @@ ver_json = os.path.join(install_dir, "installed_version.json")
 cfg_path = os.path.join(cfg_dir, "config.json")
 
 has_core_files = os.path.isfile(main_py) and os.path.isfile(launcher_cmd)
+%s
+program = None if inst_override else find_program()
 ver_meta = {}
 if os.path.isfile(ver_json) and not os.path.islink(ver_json):
     try:
@@ -902,6 +1046,11 @@ if not installed_version and os.path.isfile(init_py):
                 installed_version = m.group(1).strip()
     except OSError:
         pass
+
+other_version = installed_version if program and has_core_files else ""
+if program:
+    has_core_files, install_dir, installed_version = True, program["folder"], program["version"]
+    launcher_cmd, ver_meta = os.path.join(program["folder"], "AllyCompanion.exe"), {}
 
 cfg_exists = os.path.isfile(cfg_path) and not os.path.islink(cfg_path)
 configured_mode = ""
@@ -939,10 +1088,12 @@ start_menu_lnk = (
 print(json.dumps({
     "ok": True,
     "installed": bool(has_core_files),
+    "installed_by": "setup" if program else "computer",
     "install_dir": install_dir,
     "launcher_path": launcher_cmd,
     "installed_version_path": ver_json,
     "installed_version": installed_version,
+    "other_version": other_version,
     "installed_bundle_sha256": str(ver_meta.get("bundle_sha256") or "").lower(),
     "installed_at": str(ver_meta.get("installed_at") or ""),
     "file_count": int(ver_meta.get("file_count") or 0),
@@ -956,7 +1107,7 @@ print(json.dumps({
     },
     "python_version": platform.python_version(),
 }))
-""" % (json.dumps(safe_install_override), json.dumps(safe_config_override))  # noqa: UP031
+""" % (json.dumps(safe_install_override), json.dumps(safe_config_override), _FIND_PROGRAM)  # noqa: UP031
 
     res = transport.run_python(inspect_py, timeout=timeout)
     if not res.ok or not res.stdout.strip():
@@ -978,9 +1129,12 @@ print(json.dumps({
     inst_ver = str(status.get("installed_version") or "")
     inst_sha = str(status.get("installed_bundle_sha256") or "").lower()
 
-    sha_matches = (not expected_sha) or (bool(inst_sha) and inst_sha == expected_sha)
+    # The installed app has no record of its files. Its version says it all, because only published ones get there.
+    sha_matches = (not expected_sha) or status.get("installed_by") == "setup" or (bool(inst_sha) and inst_sha == expected_sha)
     newer_there = installed and is_newer(inst_ver, expected_version)
-    up_to_date = bool(installed and inst_ver == expected_version and sha_matches)
+    # A copy that a computer put there earlier, which the phone service may still use.
+    other_behind = is_newer(expected_version, str(status.get("other_version") or expected_version))
+    up_to_date = bool(installed and inst_ver == expected_version and sha_matches and not other_behind)
 
     status["expected_version"] = expected_version
     status["expected_bundle_sha256"] = expected_sha

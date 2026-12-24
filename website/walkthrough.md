@@ -8,11 +8,11 @@ hide: [toc]
 <div id="guide">
 
 <div id="choose" class="step">
-<p>This guide shows one step at a time. You can stop and come back later, because this browser remembers your place. Allow about 20 minutes.</p>
+<p>This guide shows one step at a time. You can stop and come back later, because this browser remembers your place. Allow about 20 minutes, or 30 with a Mac.</p>
 <h2 tabindex="-1">What do you want to use it on?</h2>
 <div class="choices">
 <button type="button" data-path="windows"><strong>My Windows PC</strong><span>Look after the handheld from a desktop or laptop.</span></button>
-<button type="button" data-path="mac"><strong>My Mac</strong><span>Look after the handheld from a Mac.</span></button>
+<button type="button" data-path="mac"><strong>My Mac</strong><span>Look after the handheld from a Mac. Slightly harder to set up.</span></button>
 <button type="button" data-path="handheld"><strong>Only the handheld</strong><span>The shortest way. You need no other computer.</span></button>
 </div>
 <p>Not sure? If you have a computer, choose it. A full screen and keyboard make everything easier, and the handheld gets its own copy too. The app doesn't run on a phone, but you can read along on one.</p>
@@ -24,43 +24,22 @@ hide: [toc]
 <button id="change" type="button">Change setup</button>
 </div>
 
-<section class="step" data-paths="windows mac">
-<p class="where">On your handheld</p>
-<h2 tabindex="-1">Get your handheld ready</h2>
-<ol>
-<li>Plug in the charger and turn the handheld on.</li>
-<li>If it starts in the full-screen Xbox view, hold the Xbox button and choose <strong>Windows Desktop</strong>.</li>
-<li>Connect it to the <strong>same Wi-Fi</strong> as your computer. Use your home Wi-Fi, not a guest network.</li>
-<li>Open <strong>Settings</strong>, <strong>Network &amp; internet</strong>, <strong>Wi-Fi</strong>, and then the properties of the network you're connected to.</li>
-<li>Under <strong>Network profile type</strong>, choose <strong>Private network</strong>. This lets your own computer reach the handheld. On hotel or café Wi-Fi, keep it on Public.</li>
-</ol>
-<p class="see"><strong>You should see:</strong> Private network is selected for your home Wi-Fi.</p>
-<details><summary>Something went wrong?</summary>
-<dl>
-<dt>The keyboard doesn't appear on the handheld</dt><dd>Tap the keyboard icon near the clock, or press the Windows key + Ctrl + O.</dd>
-<dt>I can't find Network profile type</dt><dd>Choose <strong>Wi-Fi</strong>, then the line with your network's name followed by "properties". It's near the top of that page.</dd>
-</dl></details>
-</section>
-
-<section class="step" data-paths="windows handheld">
-<p class="where" data-device>On the Windows device you chose</p>
+<section class="step" data-paths="windows">
+<p class="where">On your Windows PC</p>
 <h2 tabindex="-1">Install Ally Companion</h2>
-<p data-only="handheld">Open this page in the browser <strong>on the handheld</strong> and download the app there.</p>
 <p><a class="md-button md-button--primary" href="https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-Setup.exe">Download for Windows</a></p>
 <ol>
-<li>Open <strong>Ally-Companion-Setup</strong> from your <strong>Downloads</strong> folder.</li>
-<li>Windows will probably show a blue box saying <strong>Windows protected your PC</strong>. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
-<li>If it asks who to install it for, choose <strong>Install for me only</strong>. The app can then update itself.</li>
-<li>Keep choosing <strong>Next</strong>, then <strong>Install</strong>. Leave the last box ticked and choose <strong>Finish</strong>.</li>
+<li>Open your <strong>Downloads</strong> folder and double-click <strong>Ally-Companion-Setup</strong>.</li>
+<li>Windows will probably show a blue window that says <strong>Windows protected your PC</strong>. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+<li>The installer opens. Click <strong>Next</strong>, then <strong>Install</strong>.</li>
+<li>At the end, leave the box ticked and click <strong>Finish</strong>.</li>
 </ol>
-<p class="see"><strong>You should see:</strong> Ally Companion opens and shows the <strong>Setup Wizard</strong>.</p>
+<p class="see"><strong>You should see:</strong> Ally Companion opens and asks <strong>Which device is this?</strong></p>
 <details><summary>Something went wrong?</summary>
 <dl>
 <dt>Why does Windows warn me?</dt><dd>It warns about every app whose maker hasn't paid for a certificate. This app is free and has none yet. The warning says nothing about what is in the file, so only go on with the file from this page.</dd>
-<dt>The browser says the file isn't commonly downloaded</dt><dd>Open the <strong>⋯</strong> menu next to the download and choose <strong>Keep</strong>.</dd>
-<dt>There's no "Run anyway"</dt><dd>Some newer PCs use <strong>Smart App Control</strong>, which blocks every app without a certificate. Don't turn that protection off for this. Use another device instead. On a work or school computer, someone else may have blocked it.</dd>
-<dt data-only="handheld">I only see the full-screen Xbox view</dt><dd data-only="handheld">Hold the Xbox button, then choose <strong>Windows Desktop</strong>.</dd>
-<dt data-only="handheld">The keyboard doesn't appear</dt><dd data-only="handheld">Tap the keyboard icon near the clock, or press the Windows key + Ctrl + O.</dd>
+<dt>The browser says the file isn't commonly downloaded</dt><dd>In the list of downloads, open the <strong>⋯</strong> menu next to the file and choose <strong>Keep</strong>. If it asks again, choose <strong>Show more</strong>, then <strong>Keep anyway</strong>.</dd>
+<dt>There's no "Run anyway"</dt><dd>Some newer PCs use <strong>Smart App Control</strong>, which blocks every app without a certificate. Don't turn that protection off for this. Use another computer instead. On a work or school computer, someone else may have blocked it.</dd>
 <dt>Ally Companion didn't open</dt><dd>Open <strong>Ally Companion</strong> from the Start menu.</dd>
 </dl></details>
 </section>
@@ -68,6 +47,7 @@ hide: [toc]
 <section class="step" data-paths="mac">
 <p class="where">On your Mac</p>
 <h2 tabindex="-1">Install Python</h2>
+<p><strong>A Mac is slightly harder to set up than a Windows PC.</strong> You install one more free program, and your Mac has to be told once that it may open the app. The next three steps take you through it. The <a href="../SETUP_ON_A_MAC/">page for Macs</a> has every click.</p>
 <p>Python is the free software Ally Companion runs on. The version that comes with macOS is too old.</p>
 <ol>
 <li>Open <a href="https://www.python.org/downloads/">python.org/downloads</a> and choose the big <strong>Download Python</strong> button.</li>
@@ -103,7 +83,7 @@ hide: [toc]
 <li>The app asks to download a few parts. Choose <strong>Download</strong>. It usually takes less than a minute.</li>
 <li>If your Mac asks to find devices on your local network, choose <strong>Allow</strong>. Ally Companion needs this to reach the handheld.</li>
 </ol>
-<p class="see"><strong>You should see:</strong> a window titled <strong>Setup Wizard</strong>. If it doesn't open by itself, choose <strong>Setup Wizard</strong> at the top.</p>
+<p class="see"><strong>You should see:</strong> Ally Companion asks <strong>Which device is this?</strong></p>
 <details><summary>Something went wrong?</summary>
 <dl>
 <dt>Why does my Mac refuse?</dt><dd>It does this for every app whose maker hasn't paid for a certificate. This app is free and has none yet. The message says nothing about what is in the file, so only go on with the file from this page.</dd>
@@ -115,24 +95,72 @@ hide: [toc]
 </section>
 
 <section class="step" data-paths="windows mac">
-<p class="where">On your handheld</p>
-<h2 tabindex="-1">Open the pairing file</h2>
-<p>Open this page in the browser <strong>on the handheld</strong>, or go to <strong>github.com/tylerbarna/ally-companion-app/releases/latest</strong> there.</p>
-<p><a class="md-button md-button--primary" href="https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Pair-This-Handheld.zip">Download Pair-This-Handheld.zip</a></p>
+<p class="where" data-device>On your computer</p>
+<h2 tabindex="-1">Choose "This is my computer"</h2>
 <ol>
-<li>Press and hold the file (or right-click it), choose <strong>Extract All...</strong>, then <strong>Extract</strong>.</li>
-<li>In the folder that opens, double-click <strong>1-Double-Click-To-Pair-Handheld</strong>.</li>
-<li>When Windows asks for permission, choose <strong>Yes</strong>.</li>
-<li>Wait. The first time, Windows may need several minutes to download what it needs.</li>
+<li>Ally Companion asks <strong>Which device is this?</strong> Click <strong>This is my computer</strong>.</li>
+<li>Leave the window open. Your computer now looks for your handheld by itself.</li>
 </ol>
-<p class="see"><strong>You should see:</strong> a <strong>Handheld address</strong> and a <strong>PIN</strong>. Leave that window open.</p>
+<p class="see"><strong>You should see:</strong> "Looking for your handheld".</p>
 <details><summary>Something went wrong?</summary>
 <dl>
-<dt>Windows shows a blue box saying "Windows protected your PC"</dt><dd>Choose <strong>More info</strong>, then <strong>Run anyway</strong>. Only do it for the file from this page.</dd>
-<dt>It says to extract the zip first</dt><dd>You opened the file from inside the zip. Go back and use <strong>Extract All...</strong></dd>
-<dt>It says my network is Public</dt><dd>If this is your own network at home, type <strong>yes</strong> and press Enter. The file then makes it a Private network. On any other network, such as in a hotel, close the window.</dd>
-<dt>The PIN has run out</dt><dd>It works for 5 minutes. Press Enter in that window for a new one.</dd>
-<dt>The handheld has no internet</dt><dd>In the Setup Wizard on your computer, open <strong>Use a USB drive</strong> and follow the steps there.</dd>
+<dt>It doesn't ask me anything</dt><dd>Click <strong>Setup Wizard</strong> at the top of Ally Companion.</dd>
+</dl></details>
+</section>
+
+<section class="step" data-paths="windows mac handheld">
+<p class="where">On your handheld</p>
+<h2 tabindex="-1">Get your handheld ready</h2>
+<ol>
+<li>Plug in the charger and turn the handheld on.</li>
+<li>If it starts in the full-screen Xbox view, hold the <strong>Xbox button</strong> and choose <strong>Windows Desktop</strong>.</li>
+<li>Tap the network icon near the clock and connect it to your home Wi-Fi.<span data-only="windows mac"> Use the <strong>same Wi-Fi</strong> as your computer, not a guest network.</span></li>
+</ol>
+<p class="see"><strong>You should see:</strong> the normal Windows desktop, and the handheld is online.</p>
+<details><summary>Something went wrong?</summary>
+<dl>
+<dt>The keyboard doesn't appear</dt><dd>Tap the keyboard icon near the clock, or press the Windows key + Ctrl + O.</dd>
+<dt data-only="windows mac">My computer uses a cable</dt><dd data-only="windows mac">That's fine, as long as the cable goes to the same router that makes your Wi-Fi.</dd>
+</dl></details>
+</section>
+
+<section class="step" data-paths="windows mac handheld">
+<p class="where">On your handheld</p>
+<h2 tabindex="-1">Install Ally Companion on the handheld</h2>
+<p>Open this page in a browser <strong>on the handheld</strong>, such as Edge. The address is <strong>ally-companion.readthedocs.io</strong>. Then tap the button <strong>Download for Windows</strong>.</p>
+<p><a class="md-button md-button--primary" href="https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-Setup.exe">Download for Windows</a></p>
+<ol>
+<li>Tap the downloaded file, <strong>Ally-Companion-Setup</strong>. You also find it in the <strong>Downloads</strong> folder.</li>
+<li>If a blue window says <strong>Windows protected your PC</strong>, tap <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+<li>Tap <strong>Next</strong>, then <strong>Install</strong>.</li>
+<li>Leave the box ticked and tap <strong>Finish</strong>.</li>
+</ol>
+<p class="see"><strong>You should see:</strong> Ally Companion opens on the handheld and asks <strong>Which device is this?</strong></p>
+<details><summary>Something went wrong?</summary>
+<dl>
+<dt>Why does Windows warn me?</dt><dd>It warns about every app whose maker hasn't paid for a certificate. This app is free and has none yet. The warning says nothing about what is in the file, so only go on with the file from this page.</dd>
+<dt>The browser says the file isn't commonly downloaded</dt><dd>In the list of downloads, open the <strong>⋯</strong> menu next to the file and choose <strong>Keep</strong>. If it asks again, choose <strong>Show more</strong>, then <strong>Keep anyway</strong>.</dd>
+<dt>There's no "Run anyway"</dt><dd>The handheld may use <strong>Smart App Control</strong>, which blocks every app without a certificate. Don't turn that protection off for this.<span data-only="windows mac"> You can try the <a href="../GETTING_STARTED/#other-ways-to-connect-the-handheld">pairing file</a> instead.</span></dd>
+<dt>Ally Companion didn't open</dt><dd>Open <strong>Ally Companion</strong> from the Start menu.</dd>
+</dl></details>
+</section>
+
+<section class="step" data-paths="windows mac">
+<p class="where">On your handheld</p>
+<h2 tabindex="-1">Let your computer connect</h2>
+<ol>
+<li>Tap <strong>This is my handheld</strong>.</li>
+<li>Tap <strong>Connect It to My Computer</strong>.</li>
+<li>If it asks <strong>Are you at home?</strong>, tap <strong>Yes, This Is My Home</strong>. Only do this on your own network.</li>
+<li>Windows asks whether <strong>Windows PowerShell</strong> may make changes. That is the part of Windows that sets up the connection. Tap <strong>Yes</strong>.</li>
+</ol>
+<p class="see"><strong>You should see:</strong> <strong>Waiting for your computer</strong>. Leave this open and keep the screen on.</p>
+<p><img src="../images/connect-waiting.png" alt="The Setup Wizard on the handheld says: Waiting for your computer" loading="lazy" width="520"></p>
+<details><summary>Something went wrong?</summary>
+<dl>
+<dt>Windows doesn't ask me anything</dt><dd>Look at the bottom of the screen for a blinking shield and tap it.</dd>
+<dt>I tapped No by mistake</dt><dd>Tap <strong>Try Again</strong>.</dd>
+<dt>It asks for a password</dt><dd>This Windows account isn't an administrator. Sign in to Windows with the account that you set the handheld up with, then try again.</dd>
 </dl></details>
 </section>
 
@@ -140,33 +168,34 @@ hide: [toc]
 <p class="where" data-device>On your computer</p>
 <h2 tabindex="-1">Connect the two</h2>
 <ol>
-<li>In the <strong>Setup Wizard</strong>, leave the first choice selected and choose <strong>Next Step</strong>.</li>
-<li>Type the <strong>Handheld address</strong> and the <strong>PIN</strong> from the handheld's screen, and choose <strong>Connect</strong>.</li>
-<li>Both screens now show a code. If they're <strong>exactly the same</strong>, choose <strong>Codes Match</strong> here.</li>
-<li>On the handheld, type <strong>yes</strong> and press Enter. Choose <strong>Yes</strong> when Windows asks once more, and wait.</li>
+<li>On your computer, the name of your handheld has appeared. Click <strong>Connect</strong> next to it.<img src="../images/connect-found.png" alt="The Setup Wizard on the computer shows ROG-ALLY with a Connect button next to it" loading="lazy" width="520"></li>
+<li>Your computer now shows a code.<img src="../images/connect-code.png" alt="The computer shows the code K7QM-3XFP" loading="lazy" width="520"> Your handheld shows three codes. On the <strong>handheld</strong>, tap the one that is <strong>exactly the same</strong>. Both screens count down three minutes. For a new code, click <strong>New Code</strong> on the computer. You can do that at any time.<img src="../images/connect-tap.png" alt="The window on the handheld with three codes to choose from, and a button None of these" loading="lazy" width="520"></li>
+<li>On your computer, click <strong>I Tapped It</strong>.</li>
+<li>Wait. The first time, Windows on the handheld may need several minutes to download a part.</li>
 </ol>
-<p class="see"><strong>You should see:</strong> <strong>Paired with</strong> and your handheld's name. Choose <strong>Next Step</strong>.</p>
+<p class="see"><strong>You should see:</strong> <strong>Paired with</strong> and your handheld's name. Click <strong>Next Step</strong>.</p>
 <details><summary>Something went wrong?</summary>
 <dl>
-<dt>The codes are different</dt><dd>Choose <strong>Cancel Pairing</strong> on the computer and press Enter on the handheld. Something else answered. Make sure that you typed the address from the handheld's own screen, and try again.</dd>
-<dt>Nothing answered</dt><dd>Check these in order: the pairing window on the handheld is still open, both devices are on the same Wi-Fi and not on a guest network, the handheld's Wi-Fi is set to <strong>Private network</strong>, and VPNs are off on both.</dd>
-<dt>It asks me to type REPLACE</dt><dd>This handheld already has its own remote access settings. If you didn't set those up, ask whoever did. Typing REPLACE keeps a copy of the old settings and then replaces them. Pressing Enter stops without changing anything.</dd>
+<dt>My handheld doesn't appear</dt><dd>Check these in order: the handheld still says <strong>Waiting for your computer</strong>, both are on the same Wi-Fi and not on a guest network, and VPNs are off on both. If it still doesn't appear, open <strong>Other ways to connect</strong>, then <strong>Type the address of the handheld</strong>. The handheld shows its address while it waits.</dd>
+<dt>None of the three codes is the same</dt><dd>Tap <strong>None of these</strong> on the handheld and click <strong>Cancel</strong> on the computer. Then try again. If it happens again, something else on your network answered. Don't go on.</dd>
+<dt>It asks whether to replace the settings for remote access</dt><dd>Someone has already set up remote access on this handheld. If that wasn't you, ask whoever did it. Choosing <strong>Stop</strong> changes nothing.</dd>
+<dt>"It is paired, but did not answer yet"</dt><dd>Wait a minute, then click <strong>Try Again</strong>.</dd>
 </dl></details>
 </section>
 
 <section class="step" data-paths="handheld">
 <p class="where">On your handheld</p>
-<h2 tabindex="-1">Choose "Right on This Windows Handheld"</h2>
+<h2 tabindex="-1">Choose "Use It on Its Own"</h2>
 <ol>
-<li>In the <strong>Setup Wizard</strong>, choose <strong>Right on This Windows Handheld</strong>. Nothing on your network can connect to the handheld this way.</li>
-<li>Choose <strong>Next Step</strong> and wait for the test to finish.</li>
-<li>Choose <strong>Next Step</strong> again.</li>
+<li>Tap <strong>This is my handheld</strong>.</li>
+<li>Tap <strong>Use It on Its Own</strong>. Nothing on your network can connect to the handheld this way.</li>
+<li>Wait for the test to finish, then tap <strong>Next Step</strong>.</li>
 </ol>
 <p class="see"><strong>You should see:</strong> <strong>Back up your saves</strong>.</p>
 <details><summary>Something went wrong?</summary>
 <dl>
-<dt>The Setup Wizard isn't showing</dt><dd>Choose <strong>Setup Wizard</strong> at the top of Ally Companion.</dd>
-<dt>It says "Not connected yet"</dt><dd>Choose <strong>Try Again</strong>. If it fails again, close Ally Companion and open it once more.</dd>
+<dt>It doesn't ask which device this is</dt><dd>Tap <strong>Setup Wizard</strong> at the top of Ally Companion.</dd>
+<dt>It says "Not connected yet"</dt><dd>Tap <strong>Try Again</strong>. If it fails again, close Ally Companion and open it once more.</dd>
 </dl></details>
 </section>
 

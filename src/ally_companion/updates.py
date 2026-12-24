@@ -38,6 +38,7 @@ REPO = "tylerbarna/ally-companion-app"
 DOWNLOAD_PAGE = f"https://github.com/{REPO}/releases/latest"
 # What someone types into the browser of a handheld to get Pair-This-Handheld.zip. Short is good, https comes by itself.
 PAIR_PAGE = f"github.com/{REPO}/releases/latest"
+GUIDE_PAGE = "ally-companion.readthedocs.io"  # short enough to type on a handheld; it begins with the download
 WORK_DIR_NAME = ".ally-companion-update"
 CHECK_EVERY_SECONDS = 24 * 3600
 END_OF_NEWS = "<!-- end of changes -->"  # release.yml puts the technical part of the notes after this line
@@ -54,6 +55,9 @@ OLDEST_TO_GO_BACK_TO = "1.1.4"
 SETTINGS_COPIES = 5
 # In config.json, because every version since OLDEST_TO_GO_BACK_TO keeps what it does not know there.
 LEFT_VERSION_KEY = "left_version"
+# The first version that can work with a handheld that has the installed app instead of Python, and the note about one.
+FIRST_WITHOUT_PYTHON = "1.3.2"
+OLDEST_FOR_HANDHELD_KEY = "oldest_version_for_handheld"
 
 _MAX_DOWNLOAD_BYTES = 500 * 1024**2
 _MAX_UNPACKED_BYTES = 2 * 1024**3
@@ -271,8 +275,24 @@ def _file_for(install: Install, release: dict[str, Any]) -> dict[str, Any] | Non
     return asset
 
 
+def oldest_to_go_back_to() -> str:
+    """Return the oldest version that keeps everything working that was set up here."""
+    needed = str(read_json(config_path()).get(OLDEST_FOR_HANDHELD_KEY) or "")
+    return needed if is_newer(needed, OLDEST_TO_GO_BACK_TO) else OLDEST_TO_GO_BACK_TO
+
+
+def note_handheld_without_python() -> None:
+    """Remember that a handheld was connected which an older version of this app could not talk to."""
+    path = config_path()
+    with contextlib.suppress(OSError, SafetyViolationError), config_write_lock():
+        settings, _problem = _read_raw_config(path)
+        if settings is not None and settings.get(OLDEST_FOR_HANDHELD_KEY) != FIRST_WITHOUT_PYTHON:
+            write_json_atomic(path, {**settings, OLDEST_FOR_HANDHELD_KEY: FIRST_WITHOUT_PYTHON})
+
+
 def _earlier_releases(install: Install, *, timeout: float = 15) -> list[dict[str, Any]]:
     """Return the releases this copy can go back to, newest first."""
+    oldest = oldest_to_go_back_to()
     data = _ask_github("releases?per_page=50", timeout=timeout)
     if not isinstance(data, list):
         if data is None:
@@ -283,7 +303,7 @@ def _earlier_releases(install: Install, *, timeout: float = 15) -> list[dict[str
         for release in map(_read_release, data)
         if release is not None
         and is_newer(__version__, release["version"])
-        and not is_newer(OLDEST_TO_GO_BACK_TO, release["version"])
+        and not is_newer(oldest, release["version"])
         and _file_for(install, release) is not None
         and (PROOF_ASSET in release["files"] or _test_server())  # without it the download would be refused
     ]
@@ -507,6 +527,22 @@ def _check_build_proof(release: dict[str, Any], sha256: str) -> None:
             "This version could not prove that it comes from Ally Companion's makers, so it was not installed."
             " Open the download page to see whether there is news about it."
         )
+
+
+def fetch_installer(version: str, target: Path, progress: Callable[[int, int], None] = lambda _done, _all: None) -> str:
+    """Download the published Windows installer of one version for a handheld, check it, and return its SHA-256."""
+    data = _ask_github(f"releases/tags/v{version}", timeout=20)
+    release = _read_release(data) if data else None
+    asset = _file_for(Install("windows_installer", target.parent, INSTALLER_ASSET), release) if release else None
+    if release is None or asset is None:
+        raise UpdateError(f"Version {version} is not published, so it cannot be installed on the handheld.")
+    expected = _published_checksum(version, INSTALLER_ASSET)
+    got = _download(_file_url(version, INSTALLER_ASSET), target, asset["size"], lambda done: progress(done, asset["size"]), lambda: None)
+    listed = asset["digest"].lower()
+    if got != expected or (listed.startswith("sha256:") and listed != f"sha256:{got}"):
+        raise UpdateError(f"The download is damaged or is not the file that was published. {_TRY_AGAIN}")
+    _check_build_proof(release, got)
+    return got
 
 
 def _safe_member(name: str) -> PurePosixPath | None:

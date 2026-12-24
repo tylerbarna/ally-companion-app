@@ -61,7 +61,7 @@ class UnfinishedSetupTests(unittest.TestCase):
             """
 const els = {};
 const document = {getElementById: (id) => els[id] ||= {}, querySelectorAll: () => []};
-const setupDlg = {showModal() {}}; const syncHostPlatformModeControls = () => {}; const renderWizardStep = () => {};
+const setupDlg = {showModal() {}}; const syncHostPlatformModeControls = () => {}; const showHandheldPart = () => {}; const renderWizardStep = () => {};
 const loadPreflightIntoWizard = () => {}; const preflightCache = null; const hostCanRunLocalHandheld = true;
 let wizardStep = 0, wizardChosenMode = "", stateCache = null;
 """

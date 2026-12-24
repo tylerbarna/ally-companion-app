@@ -460,7 +460,7 @@ if __name__ == "__main__":
 '''
 
 _REMOTE = r"""
-import glob, re, time
+import glob, hashlib, re, shutil, time
 helper = {"__name__": "ally_playtime"}
 exec(compile(req["helper"], "helper.py", "exec"), helper)
 home = os.environ.get("ALLY_COMPANION_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".ally-companion")
@@ -472,6 +472,45 @@ def forget_copies():
     for copy in glob.glob(os.path.join(glob.escape(home), "synced", "*", "playtime.*json")):
         if re.fullmatch(r"playtime\.(damaged-\d+\.)?json", os.path.basename(copy)):
             os.remove(copy)
+
+def own_program():
+    # The installed app can do what Python does. A copy of it does this, because Windows would not let the app be
+    # updated while a program from its own folder runs.
+    base = os.environ.get("LOCALAPPDATA", "")
+    return os.path.join(base, "AllyCompanion", "playtime-program") if base else ""
+
+def remove_programs(keep=""):
+    place = own_program()
+    for name in os.listdir(place) if place and os.path.isdir(place) else ():
+        for attempt in range(1 if keep else 20):
+            old = os.path.join(place, name)
+            if name == keep or not os.path.isdir(old):
+                break
+            shutil.rmtree(old, ignore_errors=True)  # Windows holds the files for a moment after the helper has ended
+            time.sleep(0.25)
+    if place and not keep:
+        try:
+            os.rmdir(place)
+        except OSError:
+            pass
+
+def copy_program(exe):
+    place, source = own_program(), os.path.dirname(exe)
+    if not place or not os.path.isdir(os.path.join(source, "_internal")):
+        answer(ok=False, no_python=True)
+    with open(exe, "rb") as fh:
+        name = hashlib.sha256(fh.read()).hexdigest()[:12]  # one folder for each version, because the old one may still run
+    target = os.path.join(place, name)
+    if not os.path.isdir(target):
+        fresh = target + "-" + str(os.getpid())
+        os.makedirs(fresh)
+        shutil.copy2(exe, fresh)
+        leave_out = {"src", "docs", "setup", "launchers"}  # the app's own pages and texts
+        shutil.copytree(os.path.join(source, "_internal"), os.path.join(fresh, "_internal"),
+                        ignore=lambda here, names: leave_out & set(names) if os.path.basename(here) == "_internal" else ())
+        os.replace(fresh, target)
+    remove_programs(keep=name)
+    return os.path.join(target, os.path.basename(exe))
 
 def answer(**more):
     print(json.dumps({"playtime_answer": True, **more}))
@@ -521,7 +560,10 @@ def write_games():
 act = req["action"]
 try:
     if act == "install":
-        pythonw = os.path.join(os.path.dirname(req["python"]), "pythonw.exe" if os.name == "nt" else os.path.basename(req["python"]))
+        if os.path.basename(req["python"]).lower() == "allycompanion.exe":
+            pythonw = copy_program(req["python"])
+        else:
+            pythonw = os.path.join(os.path.dirname(req["python"]), "pythonw.exe" if os.name == "nt" else os.path.basename(req["python"]))
         if not os.path.isfile(pythonw):
             answer(ok=False, no_python=True)
         os.makedirs(folder, exist_ok=True)
@@ -557,6 +599,7 @@ try:
         lock = helper["hold_lock"](folder, req["wait"])
         if lock is None:
             answer(ok=False, still_running=True)
+        remove_programs()
         with lock:
             try:
                 helper["finish"](folder)
@@ -710,7 +753,8 @@ def turn_on(transport: HandheldTransport, installed: Iterable[dict[str, Any]]) -
         ready = _ask(transport, "install", games=games, python=python) if python else {"no_python": True}
         if ready.get("no_python"):
             raise SafetyViolationError(
-                "Python is missing on the handheld. Run the pairing file on the handheld again. It installs Python."
+                "The handheld is missing a part that Ally Companion needs. Install Ally Companion on the handheld again, with"
+                " Ally-Companion-Setup.exe or with the pairing file."
             )
         try:
             made = _powershell(transport, _PS_REGISTER, pythonw=ready["pythonw"], helper=ready["path"])

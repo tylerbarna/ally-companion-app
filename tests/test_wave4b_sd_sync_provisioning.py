@@ -739,7 +739,7 @@ class TestSdFormatterSafetyAndMigration(unittest.TestCase):
                 )
 
             submitted = jm.submit("sd_format_ntfs", _job_fn)
-            for _ in range(100):
+            for _ in range(600):
                 rec = jm.get(submitted.job_id)
                 if rec and rec.status in ("completed", "failed", "cancelled"):
                     break

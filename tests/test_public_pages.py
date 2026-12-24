@@ -45,7 +45,7 @@ class PublicPagesTests(unittest.TestCase):
         self.assertEqual(named, {updates.INSTALLER_ASSET, updates.MAC_ASSET, updates.PORTABLE_ASSET})
         for name in named:
             self.assertIn(f"dist/release/{name}", workflow)
-        guide = (REPO_ROOT / "docs" / "GETTING_STARTED.md").read_text(encoding="utf-8")
+        guide = "".join((REPO_ROOT / "docs" / n).read_text(encoding="utf-8") for n in ("GETTING_STARTED.md", "SETUP_ON_A_MAC.md"))
         for name in named:
             self.assertIn(DOWNLOAD + name, guide)
 
@@ -81,8 +81,10 @@ class WalkthroughSiteTests(unittest.TestCase):
         guide = (REPO_ROOT / "website" / "walkthrough.md").read_text(encoding="utf-8")
         page = ui.render_console_html("t")
         for words in (
-            "Setup Wizard", "Next Step", "Connect", "Codes Match", "Cancel Pairing", "Handheld address", "PIN", "Try Again",
-            "Right on This Windows Handheld", "Find My Saves", "Finish Setup", "Paired with", "Use a USB drive",
+            "Setup Wizard", "Next Step", "Which device is this?", "This is my computer", "This is my handheld", "Connect It to My Computer",
+            "Are you at home?", "Yes, This Is My Home", "Waiting for your computer", "Looking for your handheld", "I Tapped It", "Try Again",
+            "Other ways to connect", "Type the address of the handheld", "did not answer yet", "Use It on Its Own", "Find My Saves",
+            "Finish Setup", "Paired with",
         ):
             self.assertIn(words, guide)
             self.assertIn(words, page)
@@ -92,6 +94,24 @@ class WalkthroughSiteTests(unittest.TestCase):
             self.assertIn(name, workflow + builder)
         script = (REPO_ROOT / "website" / "walkthrough.js").read_text(encoding="utf-8")
         self.assertNotRegex(script, r"fetch\(|XMLHttpRequest|innerHTML|https?://")
+
+    def test_getting_started_uses_the_words_of_the_app_and_its_installer(self) -> None:
+        guide = (REPO_ROOT / "docs" / "GETTING_STARTED.md").read_text(encoding="utf-8")
+        shown = ui.render_console_html("t") + "".join(
+            (REPO_ROOT / name).read_text(encoding="utf-8")
+            for name in ("setup/Connect-This-Handheld.ps1", "packaging/windows_installer.iss", "src/ally_companion/pairing_wizard.py")
+        )
+        steps, _, _rest = guide.partition("## Optional extras")
+        for words in (
+            "Open Ally Companion now", "Which device is this?", "This is my computer", "This is my handheld", "Connect It to My Computer",
+            "Are you at home?", "Yes, This Is My Home", "Waiting for your computer", "None of these", "I Tapped It", "Paired with",
+            "Use It on Its Own", "Find My Saves",
+        ):
+            self.assertIn(words, steps)
+            self.assertIn(words, shown)
+        for words in ("Type the address of the handheld", "Use a USB drive", "Codes Match", "1-Double-Click-To-Pair-Handheld"):
+            self.assertIn(words, guide)
+            self.assertIn(words, shown)
 
     def test_the_site_says_that_games_have_to_be_legal(self) -> None:
         for name in ("index.md", "RETRO_GAMES.md"):

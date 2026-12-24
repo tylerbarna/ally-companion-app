@@ -2,6 +2,22 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.3.2
+
+Connecting a handheld to your computer is much easier.
+
+- **The same installer for both:** put **Ally-Companion-Setup.exe** on your Windows PC and on your handheld. The app then asks which device it is on.
+- **Your computer finds the handheld by itself.** You no longer type an address, an account name or a PIN.
+- **One code to compare:** your computer shows a code, and you tap the same one on the handheld. Both screens show how much time is left, and **New Code** gives you a fresh one at any time. No more black window in which you type "yes".
+- **Your Wi-Fi is taken care of:** the app asks whether you are at home and then sets what Windows needs.
+- **The handheld needs no Python any more** if you install the app there. **Update on Handheld** updates that copy too.
+- **The installer asks less.**
+- **New instructions** that name every click, and a page of its own for Macs, which are slightly harder to set up.
+
+Handhelds you connected before stay connected, and you don't have to do anything. The earlier ways are still there, under **Other ways to connect**: typing the address, the pairing file with a PIN, and a USB drive.
+
+If you connect a handheld the new way, you can't go back to a version before 1.3.2 on that computer, because earlier versions can't work with it.
+
 ## 1.3.1
 
 - **Import from Playnite:** if you used Playnite, you can add the sessions of its GameActivity add-on to **Playtime**. You choose the exported files, see what they hold, and answer what is not clear. Nothing is counted twice, and **Undo** takes a whole import out again.

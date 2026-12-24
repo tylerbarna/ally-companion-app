@@ -322,7 +322,8 @@ class GuideWordingTests(unittest.TestCase):
         "Windows Desktop", "Settings > Network & internet > Wi-Fi", "Network profile type", "Private network", "Properties",
         "Unblock", "OK", "Extract All...", "Y", "Done", "System Settings > Privacy & Security", "Open Anyway", "Allow", "Yes",
         "Run with PowerShell", "Start", "Terminal (Admin)", "Settings > Apps", "Settings > Apps > Installed apps",
-        "Windows protected your PC", "More info", "Run anyway", "IPv4 address",
+        "Windows protected your PC", "More info", "Run anyway", "IPv4 address", "isn't commonly downloaded", "Show more", "Keep anyway",
+        "Xbox button", "System Settings > Privacy & Security > Local Network",
         "Add python.exe to PATH", "Control Mode", "Auto", "Desktop", "Gamepad", "Launch Options", "Manual Download",
         "Mod Manager Download", "Code", "Download ZIP", "SMAPI", "Steamodded", "Mods", "Ally Companion",
         # Names in Sunshine, Moonlight, Greenlight, and on the consoles themselves.
@@ -339,7 +340,8 @@ class GuideWordingTests(unittest.TestCase):
 
     def test_the_help_documents_match_the_app(self) -> None:
         root = Path(__file__).resolve().parents[1]
-        scripts = [*(root / "launchers").iterdir(), *(root / "setup").glob("*.ps1"), root / "src/ally_companion/pairing_wizard.py"]
+        scripts = [*(root / "launchers").iterdir(), *(root / "setup").glob("*.ps1"), root / "src/ally_companion/pairing_wizard.py",
+                   root / "packaging/windows_installer.iss"]
         shown = html.unescape(re.sub(r"<[^>]+>", " ", render_console_html("t"))) + "".join(
             f"{p.name} {p.read_text(encoding='utf-8')}" for p in scripts)
         shown = " ".join(shown.split())

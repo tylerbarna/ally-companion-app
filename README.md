@@ -8,18 +8,18 @@ It's free and open source. You need no account, and your files stay on your own 
 
 ## Get it
 
-**[Getting Started](docs/GETTING_STARTED.md) takes you through it step by step.** Allow about 20 minutes. Or use the [interactive guide](https://ally-companion.readthedocs.io), where you tick off each step.
+**[Getting Started](docs/GETTING_STARTED.md) takes you through it step by step.** You install the same app on your computer and on your handheld, and the two find each other. Allow about 20 minutes. Or use the [interactive guide](https://ally-companion.readthedocs.io), where you tick off each step.
 
 | Where you want to use it | Download |
 | :--- | :--- |
-| Windows PC, or the handheld itself | [Ally-Companion-Setup.exe](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-Setup.exe) |
-| Mac | [Ally-Companion-macOS.app.zip](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-macOS.app.zip), and [Python](https://www.python.org/downloads/) |
+| Windows PC, and the handheld itself | [Ally-Companion-Setup.exe](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-Setup.exe) |
+| Mac | [Ally-Companion-macOS.app.zip](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-macOS.app.zip), and [Python](https://www.python.org/downloads/). A Mac is slightly harder to set up: [every step for the Mac](docs/SETUP_ON_A_MAC.md) |
 
 Windows and macOS will warn you the first time, because the app has no paid certificate yet. [What the warnings mean, and what to choose](docs/GETTING_STARTED.md#why-windows-and-macos-warn-you).
 
 After that, the app tells you when there is a new version, and installs it when you say yes. All versions, and what changed in them, are under [Releases](https://github.com/tylerbarna/ally-companion-app/releases/latest).
 
-You can look around before you connect anything: choose **Preview Mode** in the **Setup Wizard**.
+You can look around before you connect anything: choose **Just look around** in the **Setup Wizard**.
 
 ## What you can do
 

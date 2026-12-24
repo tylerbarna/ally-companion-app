@@ -9,7 +9,7 @@ from typing import Any
 from ..guides import get_help_reference, get_mod_guides
 from ..guides.emudeck import render_emudeck_steps, render_emulator_table
 from ..themes import clean_appearance, css
-from ..updates import PAIR_PAGE
+from ..updates import GUIDE_PAGE, PAIR_PAGE
 from .icons import icon_css
 
 
@@ -906,6 +906,13 @@ __ICON_CSS__
     background: color-mix(in srgb, var(--ok) 10%, var(--surface));
   }
 
+  .big-code {
+    font-size: clamp(1.6rem, 7vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+  }
+  .steps-list { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
   .wizard-steps {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -938,7 +945,12 @@ __ICON_CSS__
     display: grid;
     gap: 6px;
     cursor: pointer;
+    inline-size: 100%;
+    font: inherit;
+    color: inherit;
+    text-align: start;
   }
+  button.choice-card:hover:not(.is-disabled) { border-color: var(--accent); }
   .choice-card.selected {
     border: 2px solid var(--accent);
     background: var(--accent-soft);
@@ -1870,12 +1882,12 @@ __ICON_CSS__
             <strong style="margin-top:8px;">Remove remote access</strong>
             <span class="muted">After this, no computer you paired can connect to the handheld until you pair it again. Your games and saves stay. To remove only one of several, use <strong>Your Computers</strong> on this page.</span>
             <ol class="step-list" style="margin:0;">
-              <li>On the handheld, open Ally Companion, find this same page and copy the line below. Or type it in step 3.</li>
+              <li>On the handheld, open Ally Companion, find this same page and copy the line below.</li>
               <li>Press and hold the handheld's Start button (or right-click it) and choose <strong>Terminal (Admin)</strong>.</li>
               <li>Paste the line there and press Enter.</li>
             </ol>
             <div class="row-between" style="align-items:center;">
-              <code id="removeRemoteLine" style="overflow-wrap:anywhere; user-select:all; flex:1 1 220px;">powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\AllyCompanion\app\setup\Undo-Handheld-Remote.ps1"</code>
+              <code id="removeRemoteLine" style="overflow-wrap:anywhere; user-select:all; flex:1 1 220px;">foreach ($f in "AllyCompanion\app", "Programs\Ally Companion\_internal") { $s = "$env:LOCALAPPDATA\$f\setup\Undo-Handheld-Remote.ps1"; if (Test-Path $s) { powershell -ExecutionPolicy Bypass -File $s; break } }</code>
               <button class="btn compact" id="copyRemoveRemoteBtn" type="button">Copy</button>
             </div>
             <span class="muted">Did you let phones connect to the handheld directly, with Setup-Handheld-Mobile? Then also run Undo-Handheld-Mobile.ps1 from the same folder.</span>
@@ -2043,30 +2055,30 @@ __ICON_CSS__
     </div>
 
     <div class="wizard-steps" aria-label="Setup Wizard Progress">
-      <div class="wiz-step-pill active" data-wiz-pill="1">1. Choose Setup</div>
-      <div class="wiz-step-pill" data-wiz-pill="2">2. Pair Handheld</div>
-      <div class="wiz-step-pill" data-wiz-pill="3">3. Test Connection</div>
+      <div class="wiz-step-pill active" data-wiz-pill="1">1. This Device</div>
+      <div class="wiz-step-pill" data-wiz-pill="2">2. Connect</div>
+      <div class="wiz-step-pill" data-wiz-pill="3">3. Check</div>
       <div class="wiz-step-pill" data-wiz-pill="4">4. First Backup</div>
     </div>
 
     <div id="wizStep1" class="stack">
-      <p class="muted" style="margin:0;">How do you want to use Ally Companion? You can change this later.</p>
+      <strong>Which device is this?</strong>
       <div class="stack" id="wizModeChoices">
-        <div class="choice-card selected" data-choice-mode="remote_ssh">
-          <strong>Control Handheld from This Windows PC or Mac (Recommended)</strong>
-          <span class="muted">Use this computer's keyboard and screen, over your home Wi-Fi.</span>
-        </div>
-        <div class="choice-card" id="wizChoiceLocalCard" data-choice-mode="local_handheld">
-          <div class="row-between">
-            <strong>Right on This Windows Handheld (Local Mode)</strong>
+        <button class="choice-card" type="button" data-choice-mode="remote_ssh">
+          <strong>This is my computer</strong>
+          <span class="muted">A Windows PC or a Mac. You look after your handheld from here, over your home Wi-Fi.</span>
+        </button>
+        <button class="choice-card" type="button" id="wizChoiceLocalCard" data-choice-mode="local_handheld">
+          <span class="row-between">
+            <strong>This is my handheld</strong>
             <span class="pill" id="wizChoiceLocalBadge" hidden>Windows Handheld Only</span>
-          </div>
-          <span class="muted" id="wizChoiceLocalSub">Use Ally Companion on the handheld itself, with no second computer.</span>
-        </div>
-        <div class="choice-card" data-choice-mode="demo">
-          <strong>Preview Mode</strong>
-          <span class="muted">Look around with made-up data before connecting anything.</span>
-        </div>
+          </span>
+          <span class="muted" id="wizChoiceLocalSub">For example a ROG Ally, a Legion Go or an MSI Claw. You can connect it to your computer or use it on its own.</span>
+        </button>
+        <button class="choice-card" type="button" data-choice-mode="demo">
+          <strong>Just look around</strong>
+          <span class="muted">See the app with made-up data. Nothing is connected or changed.</span>
+        </button>
       </div>
       <div id="wizMacAppBox" class="card" style="padding:12px; background:var(--surface-2);" hidden>
         <div class="row-between">
@@ -2090,37 +2102,59 @@ __ICON_CSS__
       <div id="preflightSummaryBox" class="card" style="padding:12px; background:var(--surface-2);">Checking this computer...</div>
 
       <div id="remoteFields" class="stack">
-        <div id="pinPairing" class="stack">
-        <strong>On your handheld</strong>
-        <ol class="muted" style="margin:0; padding-left:20px;">
-          <li>Open a browser there and go to <strong style="overflow-wrap:anywhere;">__PAIR_PAGE__</strong></li>
-          <li>Download <strong>Pair-This-Handheld.zip</strong>. Right-click it (or press and hold it) and choose <strong>Extract All...</strong></li>
-          <li>In the new folder, double-click <strong><code>1-Double-Click-To-Pair-Handheld.cmd</code></strong> and choose <strong>Yes</strong> when Windows asks for permission.</li>
-          <li>Wait until it shows an address and a PIN. The first time can take several minutes.</li>
-        </ol>
-        <strong>Back on this computer</strong>
-        <span class="muted">Type both, then choose Connect.</span>
-        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
-          <label class="field">Handheld address
-            <input id="pinPairHostInput" type="text" placeholder="192.168.1.45" autocomplete="off">
-          </label>
-          <label class="field">PIN
-            <input id="pinPairCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="6 numbers" autocomplete="off">
-          </label>
+        <div id="findHandheld" class="stack">
+          <strong>Do this on your handheld</strong>
+          <ol class="muted steps-list">
+            <li>Turn it on and connect it to the same home Wi-Fi as this computer.</li>
+            <li>Open a browser there, such as Edge, and go to <strong style="overflow-wrap:anywhere;">__GUIDE_PAGE__</strong>. Choose <strong>Download for Windows</strong>.</li>
+            <li>Open the file you downloaded, <strong>Ally-Companion-Setup.exe</strong>. If a blue window says <strong>Windows protected your PC</strong>, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+            <li>Go through the installer. At the end, Ally Companion opens on the handheld.</li>
+            <li>There, choose <strong>This is my handheld</strong>, then <strong>Connect It to My Computer</strong>.</li>
+          </ol>
+          <div class="card stack" id="foundHandhelds" style="padding:12px;" role="status" aria-live="polite"></div>
+          <details id="notFoundHelp" hidden>
+            <summary>My handheld doesn't show up</summary>
+            <ul class="muted" style="margin:8px 0 0; padding-left:20px; display:grid; gap:6px;">
+              <li>The handheld has to say <strong>Waiting for your computer</strong>. Look at its screen.</li>
+              <li>Both have to be on the same Wi-Fi at home, not on a guest network.</li>
+              <li>If you use a VPN on one of them, turn it off for now.</li>
+              <li>Some Wi-Fi routers don't let devices see each other. Then open <strong>Other ways to connect</strong> below and type the address that the handheld shows.</li>
+            </ul>
+          </details>
         </div>
-        <div class="card stack" id="pinPairVerifyBox" style="padding:12px;" tabindex="-1" hidden>
-          <span>Compare this code with the one on your handheld:</span>
-          <strong><code id="pinPairVerifyCode" style="font-size:1.4rem; letter-spacing:0.08em;"></code></strong>
-          <span class="muted" id="pinPairStatus" role="status">If they are the same, choose Codes Match here and type yes on the handheld. If they differ, cancel.</span>
-          <div class="row">
-            <button class="btn primary compact" id="pinPairMatchBtn" type="button">Codes Match</button>
-            <button class="btn compact" id="pinPairCancelBtn" type="button">Cancel Pairing</button>
+        <div class="card stack" id="pinPairVerifyBox" style="padding:16px; justify-items:center; text-align:center;" tabindex="-1" hidden>
+          <span id="pinPairAsk">Your handheld now shows three codes. Tap this one there:</span>
+          <code class="big-code" id="pinPairVerifyCode"></code>
+          <span class="muted" id="pinPairStatus" role="status">If the handheld doesn't show this code, choose Cancel here and None of these there.</span>
+          <strong id="pinPairTimeLeft" role="timer"></strong>
+          <div class="row" style="justify-content:center;">
+            <button class="btn primary" id="pinPairMatchBtn" type="button">I Tapped It</button>
+            <button class="btn" id="pinPairAgainBtn" type="button">New Code</button>
+            <button class="btn" id="pinPairCancelBtn" type="button">Cancel</button>
           </div>
         </div>
-        </div>
+
+        <details id="otherWays">
+          <summary>Other ways to connect</summary>
+          <div class="stack" style="margin-top:8px;">
+        <details id="pinPairing">
+          <summary>Type the address of the handheld</summary>
+          <div class="stack" style="margin-top:8px;">
+            <span class="muted">The handheld shows its address while it waits for your computer. The PIN is only for the older pairing file, <strong>Pair-This-Handheld.zip</strong> from <span style="overflow-wrap:anywhere;">__PAIR_PAGE__</span>, which shows one.</span>
+            <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+              <label class="field">Handheld address
+                <input id="pinPairHostInput" type="text" placeholder="192.168.1.45" autocomplete="off">
+              </label>
+              <label class="field">PIN, if it shows one
+                <input id="pinPairCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="6 numbers" autocomplete="off">
+              </label>
+            </div>
+            <div><button class="btn compact" id="connectByAddressBtn" type="button">Connect</button></div>
+          </div>
+        </details>
 
         <details id="usbPairing">
-          <summary>Already paired, or no internet on the handheld? Use a USB drive</summary>
+          <summary>No internet on the handheld, or connected before? Use a USB drive</summary>
           <div class="stack" style="margin-top:8px;">
             <ol class="muted" style="margin:0; padding-left:20px;">
               <li>Download the pairing file made for this computer: <button class="btn compact" id="wizDownloadZipBtn" type="button">Download Pair-This-Handheld.zip</button></li>
@@ -2152,6 +2186,35 @@ __ICON_CSS__
             <div class="muted" id="keyFingerprintLabel">The private key never leaves this computer.</div>
           </div>
         </details>
+          </div>
+        </details>
+      </div>
+
+      <div id="handheldFields" class="stack" hidden>
+        <div id="handheldChoice" class="stack">
+          <strong>How do you want to use this handheld?</strong>
+          <button class="choice-card" type="button" id="connectToComputerBtn">
+            <strong>Connect It to My Computer</strong>
+            <span class="muted">Back up saves, add mods and get screenshots from your Windows PC or Mac. You can still use the app here too.</span>
+          </button>
+          <button class="choice-card" type="button" id="useOnItsOwnBtn">
+            <strong>Use It on Its Own</strong>
+            <span class="muted">No computer needed, and nothing can connect to this handheld. You can still connect a computer later.</span>
+          </button>
+        </div>
+        <div id="handheldHome" class="stack" hidden>
+          <strong>Are you at home?</strong>
+          <span>Windows treats your network <strong id="handheldHomeName"></strong> as a public one, so your computer can't reach this handheld. If it is your own network at home, Ally Companion can tell Windows so.</span>
+          <span class="muted">Choose No in a hotel, a café, at school or at work, because others there could try to reach this handheld.</span>
+          <div class="row">
+            <button class="btn primary" id="handheldHomeYesBtn" type="button">Yes, This Is My Home</button>
+            <button class="btn" id="handheldHomeNoBtn" type="button">No</button>
+          </div>
+        </div>
+        <div id="handheldWaiting" class="card stack" style="padding:16px;" hidden>
+          <div role="status" aria-live="polite" class="stack" id="handheldStage"></div>
+          <div class="row"><button class="btn" id="handheldStopBtn" type="button">Cancel</button></div>
+        </div>
       </div>
     </div>
 
@@ -4091,6 +4154,8 @@ async function refreshHandheldAppStatus() {
     if (st.installed && st.up_to_date) {
       txt.innerHTML = `App on the handheld: <strong>v${esc(st.installed_version || st.expected_version || "")}</strong> <span class="pill ok">Up to date</span>`;
       btn.textContent = "Reinstall";
+      btn.hidden = st.installed_by === "setup"; // its own installer repairs that one
+      return st;
     } else if (st.newer_on_handheld) {
       txt.innerHTML = `App on the handheld: <strong>v${esc(st.installed_version)}</strong> <span class="pill warn">Newer than this computer</span>`;
       btn.textContent = `Put v${st.expected_version} on Handheld`;
@@ -5296,8 +5361,8 @@ function syncHostPlatformModeControls(canLocal, hostOs = "", macAppInstalled = f
   }
   if (localSub) {
     localSub.textContent = hostCanRunLocalHandheld
-      ? "Use Ally Companion on the handheld itself, with no second computer."
-      : "Only available when Ally Companion is opened on the handheld itself.";
+      ? "For example a ROG Ally, a Legion Go or an MSI Claw. You can connect it to your computer or use it on its own."
+      : "Choose this in the app on the handheld. This is a Mac.";
   }
   ["cfgMode", "devModeSelect"].forEach((selId) => {
     const sel = document.getElementById(selId);
@@ -5334,24 +5399,254 @@ function renderWizardStep() {
     el.classList.toggle("active", Number(el.dataset.wizPill) === wizardStep);
   });
   document.getElementById("wizBackBtn").hidden = wizardStep === 1;
-  document.getElementById("wizNextBtn").textContent =
-    wizardStep === 4 ? "Finish Setup"
-      : wizardStep === 3 && !wizardConnected ? "Try Again"
-        : wizardStep === 2 ? "Connect" : "Next Step";
+  const next = document.getElementById("wizNextBtn");
+  next.textContent = wizardStep === 4 ? "Finish Setup"
+    : wizardStep === 3 && !wizardConnected ? "Try Again"
+      : wizardStep === 2 ? "Connect" : "Next Step";
+  // Step 1 goes on with the card that is chosen, and step 2 with the handheld that is found. Only the USB way needs a button.
+  next.hidden = wizardStep === 1 || (wizardStep === 2 && !(wizardChosenMode === "remote_ssh" && usbWayIsOpen()));
   document.getElementById("remoteFields").hidden = wizardChosenMode !== "remote_ssh";
+  document.getElementById("handheldFields").hidden = wizardChosenMode !== "local_handheld";
+  renderPreflightBox();
   document.getElementById("wizDeployLocalAppBtn").hidden = wizardChosenMode === "local_handheld";
+  if (wizardStep === 2 && wizardChosenMode === "remote_ssh") lookForHandheld();
 }
+
+function renderPreflightBox() {
+  document.getElementById("preflightSummaryBox").hidden = wizardChosenMode !== "remote_ssh" || preflightCache?.openssh?.ready !== false;
+}
+const usbWayIsOpen = () => document.getElementById("otherWays").open && document.getElementById("usbPairing").open;
+
+/* --- On the computer: find the handheld --- */
+let lookingForHandheld = 0;
+let connectingHandheld = false;
+const FINDING_HELP_AFTER = 25; // seconds without a handheld
+
+async function lookForHandheld() {
+  const mine = ++lookingForHandheld;
+  const box = document.getElementById("foundHandhelds");
+  const help = document.getElementById("notFoundHelp");
+  const began = Date.now();
+  let shown = "";
+  const show = (html) => { if (html !== shown) { shown = html; box.innerHTML = html; } };
+  help.hidden = true;
+  show(`<div><span class="spinner" aria-hidden="true"></span> Looking for your handheld. It appears here by itself.</div>`);
+  while (mine === lookingForHandheld && setupDlg.open && wizardStep === 2 && wizardChosenMode === "remote_ssh") {
+    if (!connectingHandheld) {
+      try {
+        const { found } = await api("/api/connect/look");
+        if (mine !== lookingForHandheld) return;
+        show(found.length
+          ? `<strong>Found:</strong>` + found.map((one) => `<div class="row-between"><span><strong>${esc(one.name)}</strong> <span class="muted">${esc(one.address)}</span></span>`
+            + `<button class="btn primary" type="button" data-found-address="${esc(one.address)}" data-found-pin="${one.needs_pin ? "1" : ""}">Connect</button></div>`).join("")
+          : `<div><span class="spinner" aria-hidden="true"></span> Looking for your handheld. It appears here by itself.</div>`);
+        help.hidden = found.length > 0 || Date.now() - began < FINDING_HELP_AFTER * 1000;
+      } catch (err) {
+        show(`<div>Could not look for your handheld. ${esc(err.message)}</div>`);
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+}
+
+document.getElementById("foundHandhelds").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-found-address]");
+  if (!btn) return;
+  if (btn.dataset.foundPin) {
+    // The older pairing file is open there. It wants the PIN it shows.
+    document.getElementById("otherWays").open = true;
+    document.getElementById("pinPairing").open = true;
+    document.getElementById("pinPairHostInput").value = btn.dataset.foundAddress;
+    document.getElementById("pinPairCodeInput").focus();
+    return;
+  }
+  connectToHandheld(btn.dataset.foundAddress, "", btn);
+});
+document.getElementById("connectByAddressBtn").addEventListener("click", (e) => {
+  const host = document.getElementById("pinPairHostInput").value.trim().replace(/^\w+:\/\//, "").replace(/\/+$/, "");
+  const problem = addressProblem(host);
+  if (problem) { showSetupError(problem); return; }
+  connectToHandheld(host, document.getElementById("pinPairCodeInput").value.replace(/\s/g, ""), e.currentTarget);
+});
+
+function showSetupError(text) {
+  const errEl = document.getElementById("setupError");
+  errEl.textContent = text;
+  errEl.hidden = !text;
+}
+
+async function connectToHandheld(host, pin, btn) {
+  const backBtn = document.getElementById("wizBackBtn");
+  showSetupError("");
+  connectingHandheld = btn.disabled = backBtn.disabled = true;
+  try {
+    await pairWithHandheld(host, pin);
+  } catch (err) {
+    if (wizardStep === 3) {
+      wizardStep = 2;
+      renderWizardStep();
+    }
+    showSetupError(err.message);
+  } finally {
+    connectingHandheld = btn.disabled = backBtn.disabled = false;
+  }
+}
+
+/* --- On the handheld: let a computer connect --- */
+let watchingHandheld = 0;
+let startingHandheld = false;
+let handheldNetworks = [];
+
+function showHandheldPart(part) {
+  for (const id of ["handheldChoice", "handheldHome", "handheldWaiting"]) document.getElementById(id).hidden = id !== part;
+  document.getElementById("wizBackBtn").hidden = wizardStep === 1 || part === "handheldWaiting"; // Cancel is there
+}
+
+function handheldStageHtml(now) {
+  const spin = `<span class="spinner" aria-hidden="true"></span> `;
+  const problem = now.problem ? `<div class="banner error">${esc(now.problem)}</div>` : "";
+  const address = (now.addresses || [])[0];
+  return {
+    permission: `<strong>${spin}Windows asks for your permission now. Choose Yes.</strong>
+      <span class="muted">Ally Companion needs it once, to let your computer in. The question names Windows PowerShell, the part of Windows that does the setup. If you don't see it, look for a blinking shield at the bottom of the screen and tap it.</span>`,
+    opening: `<strong>${spin}Getting this handheld ready...</strong>`,
+    waiting: `${problem}<strong>${spin}Waiting for your computer</strong>
+      <ol class="muted steps-list">
+        <li>Go to your computer and open Ally Companion. If it isn't installed there yet, get it from <strong style="overflow-wrap:anywhere;">__GUIDE_PAGE__</strong>.</li>
+        <li>In the <strong>Setup Wizard</strong> there, choose <strong>This is my computer</strong>.</li>
+        <li>After a moment it shows <strong>${esc(now.name || "this handheld")}</strong>. Choose <strong>Connect</strong> next to it.</li>
+      </ol>
+      <span class="muted">Leave this open, and keep the screen on.${address ? ` If your computer asks for an address, type ${esc(address)}.` : ""}</span>`,
+    choose: `<strong>Tap the code that your computer shows</strong><span class="muted">A window with three codes is open in front of this one.</span>`,
+    replace: `<strong>There is one more question</strong><span class="muted">Answer it in the window in front of this one.</span>`,
+    setting_up: `<strong>${spin}Setting up the connection...</strong>
+      <span class="muted">Windows may have to download its part for remote access first. That can take several minutes. Leave this window open, and keep the handheld plugged in and turned on.</span>`,
+    connected: `<strong>Connected</strong><span>Go on at your computer. You can close this window.</span>`,
+  }[now.stage] || `${problem || `<strong>Not connected yet</strong>`}<div><button class="btn primary" type="button" data-handheld-again>Try Again</button></div>`;
+}
+
+async function watchHandheld() {
+  const mine = ++watchingHandheld;
+  const box = document.getElementById("handheldStage");
+  const stop = document.getElementById("handheldStopBtn");
+  let shown = "";
+  showHandheldPart("handheldWaiting");
+  while (mine === watchingHandheld && setupDlg.open) {
+    let now;
+    try {
+      now = await api("/api/connect/handheld");
+    } catch (err) {
+      now = { stage: "stopped", problem: err.message };
+    }
+    if (mine !== watchingHandheld) return;
+    const html = handheldStageHtml(now);
+    if (html !== shown) { shown = html; box.innerHTML = html; }
+    stop.textContent = now.stage === "connected" ? "Finish" : "Cancel";
+    stop.hidden = now.stage === "setting_up"; // Windows is at work, and stopping halfway would leave it half done
+    if (now.stage === "connected" && setupUnfinished(stateCache)) {
+      // The app is of use here too, so it does not ask the same questions again the next time.
+      await api("/api/config", { method: "POST", body: { mode: "local_handheld" } }).catch(() => {});
+    }
+    if (now.stage === "connected" || now.stage === "stopped" || now.stage === "off") return;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  }
+}
+
+async function startHandheldSide(home) {
+  if (startingHandheld) return; // a second tap would make Windows ask twice
+  showSetupError("");
+  startingHandheld = true;
+  try {
+    await api("/api/connect/handheld/start", { method: "POST", body: { home } });
+  } catch (err) {
+    showHandheldPart("handheldChoice");
+    showSetupError(err.message);
+    return;
+  } finally {
+    startingHandheld = false;
+  }
+  if (stateCache && stateCache.mode === "demo") refreshAll(true).catch(() => {}); // the start has ended Preview Mode
+  await watchHandheld();
+}
+
+async function askAboutHomeThenStart(btn) {
+  showSetupError("");
+  btn.disabled = true;
+  try {
+    handheldNetworks = (await api("/api/connect/networks")).networks;
+  } catch (err) {
+    showSetupError(err.message);
+    return;
+  } finally {
+    btn.disabled = false;
+  }
+  if (!handheldNetworks.length) {
+    showSetupError("This handheld isn't connected to a network. Connect it to your home Wi-Fi, then try again.");
+    return;
+  }
+  const open = handheldNetworks.filter((n) => n.public);
+  if (open.length < handheldNetworks.length) {
+    startHandheldSide([]);
+    return;
+  }
+  document.getElementById("handheldHomeName").textContent = open[0].name;
+  showHandheldPart("handheldHome");
+}
+
+function stopHandheldSide() {
+  watchingHandheld++;
+  api("/api/connect/handheld/stop", { method: "POST", body: {} }).catch(() => {});
+}
+
+document.getElementById("connectToComputerBtn").addEventListener("click", (e) => askAboutHomeThenStart(e.currentTarget));
+document.getElementById("handheldHomeYesBtn").addEventListener("click", () => {
+  startHandheldSide(handheldNetworks.filter((n) => n.public).slice(0, 1).map((n) => n.index));
+});
+document.getElementById("handheldHomeNoBtn").addEventListener("click", () => {
+  showHandheldPart("handheldChoice");
+  showSetupError("Nothing was changed. Connect this handheld to your Wi-Fi at home, then try again.");
+});
+document.getElementById("handheldStage").addEventListener("click", (e) => {
+  if (e.target.closest("[data-handheld-again]")) askAboutHomeThenStart(e.target);
+});
+document.getElementById("handheldStopBtn").addEventListener("click", (e) => {
+  const finished = e.currentTarget.textContent === "Finish";
+  stopHandheldSide();
+  if (finished) { setupDlg.close(); refreshAll(true); } else showHandheldPart("handheldChoice");
+});
+setupDlg.addEventListener("close", () => {
+  lookingForHandheld++;
+  if (!document.getElementById("handheldWaiting").hidden) {
+    stopHandheldSide();
+    showHandheldPart("handheldChoice");
+  }
+});
+document.getElementById("useOnItsOwnBtn").addEventListener("click", async () => {
+  showSetupError("");
+  wizardStep = 3;
+  renderWizardStep();
+  try {
+    await saveWizardConfigAndTest();
+  } catch (err) {
+    showSetupError(err.message);
+  }
+});
 
 async function loadPreflightIntoWizard() {
   try {
     const pf = await api("/api/setup/preflight");
     preflightCache = pf;
     syncHostPlatformModeControls(pf.can_run_local_handheld_mode, pf.host_os || "", Boolean(pf.macos_app_installed));
+    // The likely answer is marked. Nothing is chosen for the person.
+    document.querySelectorAll("#wizModeChoices .choice-card").forEach((c) => {
+      c.classList.toggle("selected", c.dataset.choiceMode === (pf.looks_like_handheld ? "local_handheld" : "remote_ssh"));
+    });
     const keyInfo = pf.pairing_key || {};
     document.getElementById("preflightSummaryBox").innerHTML =
       pf.openssh?.ready
-        ? `<span class="pill ok">This computer is ready</span>`
+        ? ""
         : `<strong>This computer is missing a Windows part called OpenSSH Client.</strong><div class="muted">Open Settings, search for "Optional features", choose View features, and add OpenSSH Client. Then close and reopen Ally Companion.</div>`;
+    renderPreflightBox();
     if (keyInfo.fingerprint) {
       document.getElementById("keyFingerprintLabel").textContent = "Key Fingerprint: " + keyInfo.fingerprint;
     }
@@ -5396,14 +5691,14 @@ function openWizard() {
   document.getElementById("cfgUser").value = cfg.ssh_user || "";
   document.getElementById("cfgKey").value = cfg.ssh_key || "";
   document.getElementById("pinPairHostInput").value = cfg.host || "";
-  document.getElementById("usbPairing").open = Boolean(cfg.ssh_user); // paired before: only the address may be new
-  document.querySelectorAll("#wizModeChoices .choice-card").forEach((c) => {
-    c.classList.toggle("selected", c.dataset.choiceMode === wizardChosenMode);
-  });
+  document.getElementById("otherWays").open = false;
+  document.getElementById("pinPairing").open = false;
+  document.getElementById("usbPairing").open = false;
+  showHandheldPart("handheldChoice");
   // Someone who typed an address but never got connected goes on there.
   wizardStep = wizardChosenMode === "remote_ssh" && cfg.host && setupUnfinished(stateCache) ? 2 : 1;
+  setupDlg.showModal(); // first, because looking for the handheld ends when this is closed
   renderWizardStep();
-  setupDlg.showModal();
   loadPreflightIntoWizard();
 }
 
@@ -5426,21 +5721,40 @@ document.getElementById("leavePreviewBtn").addEventListener("click", async (e) =
 
 document.getElementById("wizModeChoices").addEventListener("click", (e) => {
   const card = e.target.closest(".choice-card[data-choice-mode]");
-  if (!card) return;
+  if (!card || card.disabled) return;
   if (card.dataset.choiceMode === "local_handheld" && !hostCanRunLocalHandheld) {
     const errEl = document.getElementById("setupError");
-    errEl.textContent = "That choice only works when Ally Companion is open on the handheld itself.";
+    errEl.textContent = "Open Ally Companion on the handheld and choose this there. Here, choose This is my computer.";
     errEl.hidden = false;
     return;
   }
   const errEl = document.getElementById("setupError");
   if (errEl) errEl.hidden = true;
   wizardChosenMode = card.dataset.choiceMode;
-  document.querySelectorAll("#wizModeChoices .choice-card").forEach((c) => c.classList.toggle("selected", c === card));
   if (wizardChosenMode !== "demo") {
     document.getElementById("cfgMode").value = wizardChosenMode;
   }
+  goOnFromFirstStep(card);
 });
+
+async function goOnFromFirstStep(card) {
+  card.disabled = true;
+  try {
+    if (wizardChosenMode === "demo") {
+      await api("/api/setup/demo-mode", { method: "POST", body: { enabled: true } });
+      setupDlg.close();
+      await refreshAll(true);
+      return;
+    }
+    wizardStep = 2;
+    renderWizardStep();
+    showHandheldPart("handheldChoice");
+  } catch (err) {
+    showSetupError(err.message);
+  } finally {
+    card.disabled = false;
+  }
+}
 
 const installMacAppBtn = document.getElementById("wizInstallMacAppBtn");
 if (installMacAppBtn) {
@@ -5510,7 +5824,7 @@ document.getElementById("wizDownloadZipBtn").addEventListener("click", async () 
 
 /* What is wrong with a typed address, or "" when it is worth trying. */
 function addressProblem(host) {
-  if (!host) return "Type the handheld's address. The pairing window on the handheld shows it.";
+  if (!host) return "Type the handheld's address. The handheld shows it while it waits for your computer.";
   if (/^[\d.]+$/.test(host) && !(/^\d+(\.\d+){3}$/.test(host) && host.split(".").every((n) => Number(n) <= 255))) {
     return "That address is not complete. It has four numbers with dots between them, like 192.168.1.45.";
   }
@@ -5553,65 +5867,125 @@ async function maybeProvisionLocalAppAndSyncFromWizard() {
   return notes.join("\n");
 }
 
-/* Shows the comparison code and resolves once both people approved, or with null if cancelled. */
+/* Shows the comparison code. Gives the result once both sides approved, null if cancelled, or "again" for a new code. */
 async function confirmPinPairing(started) {
+  const withPin = started.needs_pin;
   const box = document.getElementById("pinPairVerifyBox");
   const status = document.getElementById("pinPairStatus");
   const matchBtn = document.getElementById("pinPairMatchBtn");
   const cancelBtn = document.getElementById("pinPairCancelBtn");
+  const againBtn = document.getElementById("pinPairAgainBtn");
   const body = { pairing_id: started.pairing_id };
   const initialText = status.textContent;
+  const drop = () => api("/api/setup/pin-pair/cancel", { method: "POST", body }).catch(() => {}); // it may be over already
+  let tappedThere = false;
+  let over = false;
+  againBtn.hidden = withPin; // that window gives out new PINs itself
+  document.getElementById("pinPairAsk").textContent = withPin
+    ? "Does your handheld show exactly this code? If so, type yes there:"
+    : "Your handheld now shows three codes. Tap this one there:";
+  if (withPin) status.textContent = "If the codes differ, choose Cancel.";
+  matchBtn.textContent = withPin ? "Codes Match" : "I Tapped It";
+  document.getElementById("findHandheld").hidden = document.getElementById("otherWays").hidden = true;
   document.getElementById("pinPairVerifyCode").textContent = started.verification_code;
+  const timeLeft = document.getElementById("pinPairTimeLeft");
+  const until = Date.now() + started.seconds * 1000;
+  const showTimeLeft = () => {
+    const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    timeLeft.textContent = left
+      ? `Time left: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`
+      : withPin ? "This code has run out. Choose Cancel, then connect again." : "This code has run out. Choose New Code.";
+  };
+  showTimeLeft();
+  timeLeft.hidden = false;
+  const clock = setInterval(showTimeLeft, 500);
   matchBtn.disabled = false;
   box.hidden = false;
   box.scrollIntoView({ block: "nearest" });
   matchBtn.focus({ preventScroll: true });
   try {
-    const matched = await new Promise((resolve) => {
-      matchBtn.onclick = () => resolve(true);
-      cancelBtn.onclick = () => resolve(false);
+    const chosen = await new Promise((resolve, reject) => {
+      matchBtn.onclick = () => resolve("match");
+      cancelBtn.onclick = () => resolve("cancel");
+      againBtn.onclick = () => resolve("again");
+      // A no on the handheld is known here at once.
+      const ask = async () => {
+        while (true) {
+          await new Promise((next) => setTimeout(next, 1500));
+          if (over || matchBtn.disabled) return;
+          try {
+            const now = await api("/api/setup/pin-pair/status", { method: "POST", body });
+            tappedThere = now.status === "applying" || now.status === "done";
+            timeLeft.hidden = againBtn.hidden = tappedThere;
+            if (tappedThere) status.textContent = "Your handheld says that you tapped a code. If it was this one, choose the button here too.";
+          } catch (err) {
+            if (over || !/ in time/.test(err.message)) { reject(err); return; }
+            clearInterval(clock);
+            timeLeft.textContent = "This code has run out. Choose New Code.";
+            matchBtn.disabled = true;
+            againBtn.focus({ preventScroll: true });
+            return;
+          }
+        }
+      };
+      if (!withPin) ask();
     });
-    if (!matched) {
-      await api("/api/setup/pin-pair/cancel", { method: "POST", body });
+    if (chosen !== "match") {
+      matchBtn.disabled = againBtn.disabled = true;
+      await drop();
+      if (chosen === "again") return "again";
+      if (tappedThere) showSetupError("Cancelled on this computer. A code was tapped on the handheld already, so it may still let this computer in. To take that back, see \"How to undo anything\" in Troubleshooting.");
       return null;
     }
     matchBtn.disabled = true;
-    let cancelled = false;
-    cancelBtn.onclick = () => { cancelled = true; };
+    let instead = "";
+    cancelBtn.onclick = () => { instead = "cancel"; };
+    againBtn.onclick = () => { instead = "again"; };
     let out = await api("/api/setup/pin-pair/confirm", { method: "POST", body });
     const deadline = Date.now() + 10 * 60 * 1000;
     while (out.status !== "paired") {
-      if (cancelled) {
-        await api("/api/setup/pin-pair/cancel", { method: "POST", body });
-        return null;
+      if (instead) {
+        await drop();
+        return instead === "again" ? "again" : null;
       }
       if (Date.now() > deadline) throw new Error("The handheld did not finish pairing. Check its screen and try again.");
+      if (out.status === "applying") timeLeft.hidden = againBtn.hidden = true;
+      cancelBtn.hidden = out.status === "applying"; // the handheld finishes that in any case
       status.textContent = out.status === "applying"
         ? "Approved. The handheld is setting up secure access. This can take a few minutes."
-        : "Waiting for approval on the handheld...";
+        : withPin ? "Waiting for approval on the handheld..." : "Waiting for you to tap the code on the handheld...";
       await new Promise((resolve) => setTimeout(resolve, 1500));
       out = await api("/api/setup/pin-pair/status", { method: "POST", body });
     }
     return out;
   } finally {
-    box.hidden = true;
+    over = true;
+    clearInterval(clock);
     status.textContent = initialText;
-    matchBtn.onclick = null;
-    cancelBtn.onclick = null;
+    cancelBtn.hidden = againBtn.disabled = false;
+    matchBtn.onclick = cancelBtn.onclick = againBtn.onclick = null;
   }
 }
 
-/* Only one way to pair is shown at a time, so that it is clear what Connect does. */
-document.getElementById("usbPairing").addEventListener("toggle", (e) => {
-  document.getElementById("pinPairing").hidden = e.target.open;
-});
+/* The button at the bottom belongs to the USB way, so it is only there while that is open. */
+for (const id of ["usbPairing", "otherWays"]) {
+  document.getElementById(id).addEventListener("toggle", () => {
+    if (wizardStep === 2) document.getElementById("wizNextBtn").hidden = !usbWayIsOpen();
+    document.getElementById("findHandheld").hidden = usbWayIsOpen();
+  });
+}
 
-/* The person types what the handheld shows. The code on both screens proves that nobody is in between. */
-async function pairWithPin() {
-  const host = document.getElementById("pinPairHostInput").value.trim();
-  const pin = document.getElementById("pinPairCodeInput").value.replace(/\s/g, "");
-  if (!host || !pin) throw new Error("Type the address and the PIN that the handheld shows.");
-  const res = await confirmPinPairing(await api("/api/setup/pin-pair", { method: "POST", body: { host, pin } }));
+/* The code on both screens proves that nobody is in between. The older pairing file also wants its PIN. */
+async function pairWithHandheld(host, pin) {
+  let res;
+  try {
+    do {
+      res = await confirmPinPairing(await api("/api/setup/pin-pair", { method: "POST", body: { host, pin } }));
+    } while (res === "again");
+  } finally {
+    document.getElementById("pinPairVerifyBox").hidden = true;
+    document.getElementById("findHandheld").hidden = document.getElementById("otherWays").hidden = false;
+  }
   if (!res) return;
   document.getElementById("pinPairCodeInput").value = "";
   document.getElementById("cfgHost").value = res.host || host;
@@ -5623,7 +5997,7 @@ async function pairWithPin() {
   document.getElementById("wizTestResultBox").innerHTML =
     `<strong>Paired with ${esc(res.device_name || res.host)}</strong>` + (res.ok
       ? `<div class="muted" style="white-space:pre-line;">${esc(syncNote)}</div>`
-      : `<div class="muted">It is paired, but did not answer yet. On the handheld, set your Wi-Fi network to Private in Settings, then choose Try Again.</div>`);
+      : `<div class="muted">It is paired, but did not answer yet. Wait a minute, then choose Try Again. If it still does not answer, open Settings on the handheld, go to the properties of your Wi-Fi network, and choose Private network.</div>`);
   await refreshAll(true);
 }
 
@@ -5684,7 +6058,10 @@ async function saveWizardConfigAndTest() {
 
 document.getElementById("wizBackBtn").addEventListener("click", () => {
   if (wizardStep > 1) {
-    wizardStep = wizardStep === 3 && wizardChosenMode === "local_handheld" ? 1 : wizardStep - 1;
+    if (wizardStep === 2 && !document.getElementById("handheldWaiting").hidden) stopHandheldSide();
+    wizardStep -= 1;
+    showHandheldPart("handheldChoice");
+    showSetupError("");
     renderWizardStep();
   }
 });
@@ -5693,35 +6070,11 @@ document.getElementById("wizNextBtn").addEventListener("click", async () => {
   const btn = document.getElementById("wizNextBtn");
   const errEl = document.getElementById("setupError");
   errEl.hidden = true;
-  if (wizardStep === 1) {
-    btn.disabled = true;
-    try {
-      if (wizardChosenMode === "demo") {
-        await api("/api/setup/demo-mode", { method: "POST", body: { enabled: true } });
-        setupDlg.close();
-        await refreshAll(true);
-        return;
-      }
-      wizardStep = wizardChosenMode === "local_handheld" ? 3 : 2;
-      renderWizardStep();
-      if (wizardStep === 3) await saveWizardConfigAndTest();
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.hidden = false;
-    } finally {
-      btn.disabled = false;
-    }
-    return;
-  }
   const backBtn = document.getElementById("wizBackBtn");
   if (wizardStep === 2) {
     btn.disabled = true;
     backBtn.disabled = true;
     try {
-      if (!document.getElementById("usbPairing").open) {
-        await pairWithPin();
-        return;
-      }
       wizardConnected = false;
       wizardStep = 3;
       renderWizardStep();
@@ -9850,6 +10203,7 @@ def render_console_html(
         .replace("__EMU_GUIDE__", render_emudeck_steps("mods-guide"))
         .replace("__EMU_TABLE__", render_emulator_table())
         .replace("__PAIR_PAGE__", PAIR_PAGE)
+        .replace("__GUIDE_PAGE__", GUIDE_PAGE)
         .replace("__ICON_CSS__", icon_css())
         .replace("__THEME_CSS__", css(look))
         .replace("__APPEARANCE_JSON__", look_json)  # last, so that nothing in it is taken for a placeholder

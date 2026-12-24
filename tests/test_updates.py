@@ -129,7 +129,7 @@ class _GitHub:
             to.wfile.write(data)
 
         sums = "".join(f"{digest}  {name}\n" for name, digest in self.sums.items()).encode()
-        if to.path == f"/repos/{updates.REPO}/releases/latest":
+        if to.path in (f"/repos/{updates.REPO}/releases/latest", f"/repos/{updates.REPO}/releases/tags/{self.tag}"):
             if self.answer != 200:
                 send(self.answer, b"{}", self.headers)
                 return

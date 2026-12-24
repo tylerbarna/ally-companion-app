@@ -132,11 +132,10 @@ class LocalWindowsTransport:
             return CommandResult(1, "", "LocalWindowsTransport requires Windows.")
         is_frozen = bool(getattr(sys, "frozen", False))
         cmd = (
-            [sys.executable, "--internal-exec-stdin"]
+            [sys.executable, "-I", "-X", "utf8", "-u", "-"]
             if is_frozen
             else [sys.executable, "-X", "utf8", "-u", "-"]
         )
-        sub_env = {**os.environ, "PYTHONUTF8": "1"} if is_frozen else None
         try:
             proc = subprocess.run(
                 cmd,
@@ -146,7 +145,6 @@ class LocalWindowsTransport:
                 errors="replace",
                 capture_output=True,
                 timeout=timeout,
-                env=sub_env,
                 check=False,
                 creationflags=CREATE_NO_WINDOW,
             )

@@ -975,14 +975,15 @@ if (-not $IsSandboxed) {
     $SshdExe = Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe'
     if (Test-Path -LiteralPath $SshdExe) {
         # A fresh install has no host keys until sshd first starts, and "sshd -t" fails without them.
-        # -A only creates missing key types and never replaces an existing host key.
+        # -A only creates missing key types and never replaces an existing host key. Only the exit codes count: beside a
+        # window, a mere warning of these programs would end the setup without the 'Continue'.
         $KeygenExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
         if (Test-Path -LiteralPath $KeygenExe) {
-            & $KeygenExe -A | Out-Null
+            & { $ErrorActionPreference = 'Continue'; & $KeygenExe -A } | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not create SSH host keys (exit code $LASTEXITCODE)." }
             Protect-HostKeys $SshDir
         }
-        & $SshdExe -t
+        & { $ErrorActionPreference = 'Continue'; & $SshdExe -t }
         if ($LASTEXITCODE -ne 0) {
             throw "sshd_config validation failed (exit code $LASTEXITCODE)."
         }
@@ -1245,6 +1246,26 @@ def parse_tailscale_status_peers(raw_json: str) -> list[dict[str, Any]]:
     return candidates
 
 
+def looks_like_handheld() -> bool:
+    """Return True on a Windows device whose maker's name for it is one of the handhelds this app knows."""
+    if sys.platform != "win32":
+        return False
+    import winreg
+
+    from .discovery.handheld_profiles import classify_handheld_profile
+
+    said: dict[str, str] = {}
+    with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS") as key:
+        for name in ("SystemManufacturer", "SystemProductName", "BaseBoardProduct", "SystemFamily"):
+            with contextlib.suppress(OSError):
+                said[name] = str(winreg.QueryValueEx(key, name)[0])
+    profile = classify_handheld_profile(
+        said.get("SystemManufacturer", ""), said.get("SystemProductName", ""), said.get("BaseBoardProduct", ""),
+        system_family=said.get("SystemFamily", ""),
+    )
+    return profile.family_id != "generic_windows_handheld"
+
+
 def run_local_preflight(
     cfg: CompanionConfig | None = None,
     *,
@@ -1331,6 +1352,7 @@ def run_local_preflight(
         "ok": True,
         "host_os": host_os,
         "can_run_local_handheld_mode": host_os == "Windows",
+        "looks_like_handheld": looks_like_handheld(),
         "macos_app_installed": bool(host_os == "macOS" and macos_app_path.is_dir()),
         "running_as_mac_app": running_app_bundle() is not None,
         "macos_app_default_path": str(macos_app_path) if host_os == "macOS" else "",
@@ -1678,7 +1700,8 @@ $rules = 'HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\Firewa
 $python = ''
 while (-not $python) {
     $rule = [string](Get-ItemProperty -LiteralPath $rules -Name 'AllyCompanion-Pairing' -ErrorAction SilentlyContinue).'AllyCompanion-Pairing'
-    if ($rule -match '\|App=([^|]+)\|') { $python = [Environment]::ExpandEnvironmentVariables($Matches[1]) }
+    # A rule for the app itself is left over from the newer way to connect, and its program is not Python.
+    if ($rule -match '\|App=([^|]+)\|' -and $Matches[1] -notlike '*\AllyCompanion.exe') { $python = [Environment]::ExpandEnvironmentVariables($Matches[1]) }
     elseif ($helper.HasExited) { throw 'Python could not be installed. Check that this handheld is online.' }
     else { Start-Sleep -Seconds 1 }
 }
@@ -2071,6 +2094,7 @@ def _default_windows_apply_pubkey(
     }
 
 
+PAIR_SERVICE = "ally-companion-pair"
 PAIR_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PAIR_APPROVAL_SECONDS = 180
 PAIR_APPLY_TIMEOUT_SECONDS = 1000  # Windows may first have to download its remote access
@@ -2134,10 +2158,12 @@ def _decode_pair_nonce(raw: Any) -> bytes:
 
 
 class _PinPairingHandler(BaseHTTPRequestHandler):
+    """The four questions a computer asks while it pairs. ``pair_owner`` of the server answers them."""
+
     server_version = f"AllyCompanionPair/{__version__}"
 
     @property
-    def pair_server(self) -> TemporaryPinPairingServer:
+    def pair_server(self) -> Any:
         return self.server.pair_owner  # type: ignore[attr-defined]
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -2149,16 +2175,9 @@ class _PinPairingHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         owner = self.pair_server
         if self.path.split("?", 1)[0] == "/pair/info":
-            remaining = max(0, int(owner.expires_at - time.monotonic()))
             self._send_json(
                 HTTPStatus.OK,
-                {
-                    "ok": True,
-                    "service": "ally-companion-pair",
-                    "version": __version__,
-                    "expires_in": remaining,
-                    "locked": owner.is_locked_or_expired(),
-                },
+                {"ok": True, "service": PAIR_SERVICE, "version": __version__, "name": platform.node(), **owner.info()},
             )
             return
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Unknown pairing endpoint."})
@@ -2195,6 +2214,26 @@ class _PinPairingHandler(BaseHTTPRequestHandler):
 
         status_code, response_payload = route(body, str(self.client_address[0]))
         self._send_json(status_code, response_payload)
+
+
+def pairing_listener(owner: Any, context: ssl.SSLContext, bind_host: str, port: int) -> Any:
+    """Listen for a computer that wants to pair. ``owner`` answers it, see ``_PinPairingHandler``."""
+    from .api.tls import DeferredTlsServerMixin
+
+    class _PairingHTTPServer(DeferredTlsServerMixin, ThreadingHTTPServer):
+        daemon_threads = True
+        allow_reuse_address = os.name != "nt"
+
+        def server_bind(self) -> None:
+            bind_exclusive_http_server(self)
+
+        def handle_error(self, request: Any, client_address: Any) -> None:
+            return
+
+    httpd = _PairingHTTPServer((bind_host, port), _PinPairingHandler)
+    httpd.init_tls(context)
+    httpd.pair_owner = owner  # type: ignore[attr-defined]
+    return httpd
 
 
 @dataclass
@@ -2261,23 +2300,14 @@ class TemporaryPinPairingServer:
         self.expires_at = time.monotonic() + self.ttl_seconds
 
         ssl_context, self._cert_sha256 = _create_ephemeral_pair_tls_context()
-        from .api.tls import DeferredTlsServerMixin
-
-        class _PinPairingHTTPServer(DeferredTlsServerMixin, ThreadingHTTPServer):
-            daemon_threads = True
-            allow_reuse_address = os.name != "nt"
-
-            def server_bind(self) -> None:
-                bind_exclusive_http_server(self)
-
-            def handle_error(self, request: Any, client_address: Any) -> None:
-                return
-
-        self.httpd = _PinPairingHTTPServer((self.bind_host, int(port)), _PinPairingHandler)
-        self.httpd.init_tls(ssl_context)
-        self.httpd.pair_owner = self  # type: ignore[attr-defined]
+        self.httpd = pairing_listener(self, ssl_context, self.bind_host, int(port))
         self.port = int(self.httpd.server_address[1])
         self._thread: threading.Thread | None = None
+
+    def info(self) -> dict[str, Any]:
+        """What anyone on the home network may know: that a computer can be paired here, and how."""
+        remaining = max(0, int(self.expires_at - time.monotonic()))
+        return {"needs_pin": True, "expires_in": remaining, "locked": self.is_locked_or_expired()}
 
     def is_locked_or_expired(self) -> bool:
         with self._guard:
@@ -2564,10 +2594,12 @@ class PendingPinPairing:
         include_tailscale: bool = True,
         ssh_dir: str | Path | None = None,
         request_timeout: float = 15.0,
+        needs_pin: bool = True,
     ) -> None:
+        """Ask the handheld to pair. ``needs_pin`` is False for one that asks its user to choose the code instead."""
         self.host = sanitize_ssh_field(handheld_host, "Handheld IP or hostname", allow_empty=False)
         clean_pin = (pin or "").strip()
-        if not _PIN_RE.fullmatch(clean_pin):
+        if needs_pin and not _PIN_RE.fullmatch(clean_pin):
             raise SafetyViolationError("Enter the 6-digit numeric PIN displayed on your handheld.")
         self.pair_port = int(pair_port)
         if not (1 <= self.pair_port <= 65535):
@@ -2624,8 +2656,8 @@ class PendingPinPairing:
             raw = resp.read(65536)
         except (OSError, http.client.HTTPException) as exc:
             raise PairingConnectionError(
-                f"Nothing answered at {self.host}. Check that the PIN is still on the handheld's screen, that the "
-                "address is right, and that the handheld's home Wi-Fi is set to Private."
+                f"Nothing answered at {self.host}. Check that the handheld is awake and still waits for your computer, that "
+                "the address is right, and that both devices are on the same home Wi-Fi."
             ) from exc
         finally:
             conn.close()

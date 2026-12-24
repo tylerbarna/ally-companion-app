@@ -183,6 +183,10 @@ jobs:
             Where-Object { Test-Path $_ } | Select-Object -First 1
           python packaging/try_windows_installer.py $iscc dist/release/Ally-Companion-Setup.exe
 
+      - name: Connect a handheld with the installed app for real
+        timeout-minutes: 25
+        run: python packaging/try_connect.py dist/release/Ally-Companion-Setup.exe
+
   # Pairing changes Windows as administrator, which no other test can do.
   try-pairing:
     name: Pair, connect and undo it for real

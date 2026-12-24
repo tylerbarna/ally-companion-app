@@ -740,7 +740,7 @@ class SwitchTests(unittest.TestCase):
 
     def test_without_python_nothing_is_changed(self) -> None:
         self.handheld.python = ""
-        with self.assertRaisesRegex(SafetyViolationError, "Python is missing"):
+        with self.assertRaisesRegex(SafetyViolationError, "is missing a part"):
             tracker.turn_on(self.handheld, self.installed)
         self.assertFalse(self.handheld.data.exists())
 

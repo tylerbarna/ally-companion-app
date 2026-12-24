@@ -34,6 +34,7 @@ if str(_LOCAL_SRC) not in sys.path:
     sys.path.insert(0, str(_LOCAL_SRC))
 
 import ally_companion
+from ally_companion import provisioning
 from ally_companion.api.auth import sign_canonical_ed25519
 from ally_companion.api.server import create_mobile_server
 from ally_companion.api.tls import compute_spki_sha256_b64url
@@ -1077,6 +1078,8 @@ print("STDLIB_OK")
         self.assertIn("maybeProvisionLocalAppAndSyncFromWizard", overview_html)
         self.assertNotIn("Ludusavi CLI folder", overview_html)
 
+    # Not Windows' list of installed apps, because the computer that runs this can have Ally Companion.
+    @mock.patch.object(provisioning, "_FIND_PROGRAM", provisioning._FIND_PROGRAM.replace("import winreg", "import no_list_here"))
     def test_round3_web_ludusavi_restore_wizard_provisioning_and_live_mod_update_check(self) -> None:
         from ally_companion.config import CompanionConfig, save_config
         from ally_companion.safety import sha256_file

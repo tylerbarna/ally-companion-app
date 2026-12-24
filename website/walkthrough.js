@@ -1,7 +1,7 @@
 // One step at a time. Without this script the page shows every step, one below the other.
 (() => {
   "use strict";
-  const KEY = "ally_companion_walkthrough_1";
+  const KEY = "ally_companion_walkthrough_2";
   const DEVICE = { windows: "On your Windows PC", mac: "On your Mac", handheld: "On your handheld" };
   const $ = (id) => document.getElementById(id);
   const all = [...document.querySelectorAll("#guide section.step")];

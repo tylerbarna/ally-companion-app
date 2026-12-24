@@ -114,6 +114,20 @@ foreach ($cand in ($candidates | Select-Object -Unique)) {
     $ok = Test-RealPython $cand
     if ($ok) { Write-Output $ok; exit 0 }
 }
+
+# The installed app can do the same work, so a handheld that has it needs no Python.
+$places = @("$env:LOCALAPPDATA\Programs\Ally Companion")
+foreach ($hive in 'HKCU:', 'HKLM:') {
+    $key = "$hive\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E3D5D2F-6B2C-4F18-9A74-4D6A1F0B8C21}_is1"
+    $places += "$((Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).InstallLocation)".TrimEnd('\')
+}
+foreach ($place in ($places | Where-Object { $_ } | Select-Object -Unique)) {
+    $app = Join-Path $place 'AllyCompanion.exe'
+    if (-not (Test-Path -LiteralPath $app)) { continue }
+    # PowerShell does not wait for a program without a console window. cmd.exe does.
+    $said = & "$env:SystemRoot\System32\cmd.exe" /d /s /c "`"$app`" -I -c `"import sys; print(sys.executable)`"" 2>$null
+    if ($LASTEXITCODE -eq 0 -and "$said".Trim() -eq $app) { Write-Output $app; exit 0 }
+}
 exit 1
 """
 
@@ -342,21 +356,22 @@ def is_host_key_mismatch_output(stdout: str, stderr: str) -> bool:
 def explain_ssh_failure(output: str, host: str, user: str = "") -> dict[str, Any]:
     """Turn what OpenSSH printed into a message and next steps for someone who has never used it."""
     low = output.lower()
-    check_address = "Check the address. The pairing window on the handheld shows the right one."
+    connect_again = "Open Setup Wizard here and on the handheld, and connect them again."
+    check_address = "The address of the handheld may have changed. " + connect_again
     if "could not resolve hostname" in low:
         code, message = "name_not_found", f"No device called {host} was found."
-        tips = ["Check the address for typing mistakes. It usually looks like 192.168.1.45.", check_address]
+        tips = ["If you typed the address, check it for typing mistakes. It usually looks like 192.168.1.45.", check_address]
     elif "permission denied" in low or "too many authentication failures" in low:
         code, message = "not_accepted", f"A device answered at {host}, but it did not accept this computer."
         tips = [
-            "Check the account name. The pairing window on the handheld shows it."
-            if user else "Fill in the Windows account name. The pairing window on the handheld shows it.",
-            "Use a pairing file that you downloaded on this computer. If you are not sure, download it again and run it on the handheld.",
-            check_address,
+            connect_again,
+            "If you used a pairing file, it has to be one that you downloaded on this computer, and the account name has to be the one it showed.",
         ]
+        if not user:
+            tips = ["Fill in the Windows account name of the handheld. The pairing window there shows it.", connect_again]
     elif "connection refused" in low:
         code, message = "refused", f"A device answered at {host}, but it is not ready to connect."
-        tips = ["Run the pairing file on the handheld, and wait for Pairing setup succeeded!", check_address]
+        tips = ["Restart the handheld, then try again.", connect_again]
     elif any(word in low for word in ("timed out", "no route", "unreachable", "is down", "connection reset", "connection closed")):
         code, message = "no_answer", f"Nothing answered at {host}."
         tips = [
@@ -808,7 +823,8 @@ class SshTransport:
                 return CommandResult(
                     1,
                     "",
-                    "Python is missing on the handheld. Run the pairing file on the handheld again. It installs Python.",
+                    "The handheld is missing a part that Ally Companion needs. Install Ally Companion on the handheld again, with"
+                    " Ally-Companion-Setup.exe or with the pairing file.",
                 )
 
             retry_cmd = self._base_cmd(timeout=timeout) + _build_remote_python_tokens(resolved)

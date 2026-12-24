@@ -22,3 +22,4 @@
 #change { color: var(--md-typeset-a-color); cursor: pointer; min-height: 2.2rem; text-decoration: underline; }
 #steps-nav { display: flex; gap: .6rem; justify-content: space-between; margin: 1.5rem 0; }
 #steps-nav button { cursor: pointer; }
+#guide li img { display: block; margin: .6rem 0; }

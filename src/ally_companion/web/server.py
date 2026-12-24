@@ -37,6 +37,7 @@ from ..config import (
     sanitize_ssh_key_path,
     save_config,
 )
+from ..connect import Finder, HandheldSide, ask_who, connected_networks
 from ..discovery.handheld_profiles import classify_handheld_profile
 from ..features.battery import get_battery_and_sleep_diagnostics
 from ..features.capabilities import (
@@ -138,6 +139,7 @@ from ..guides import get_help_reference, get_mod_guides
 from ..jobs import JobCancelledError, JobManager, ProgressReporter
 from ..locks import LockLease, OperationLockedError, OperationLockManager, plain_operation_name
 from ..pairing_wizard import (
+    PAIR_APPROVAL_SECONDS,
     PairingConnectionError,
     PendingPinPairing,
     build_handheld_bootstrap_bundle,
@@ -469,6 +471,7 @@ class _WebPinPairing:
         self.pending = pending
         self.confirmed = False
         self.guard = threading.Lock()
+        self.done: dict[str, Any] | None = None  # the handheld says it only for a moment, and the user may confirm later
         self.outcome: dict[str, Any] | None = None
 
 
@@ -496,6 +499,8 @@ class ConsoleState:
     _launch_secret: str = field(default="", repr=False)
     _session_cookie: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
     _pin_pairing: _WebPinPairing | None = field(default=None, repr=False)
+    finder: Finder = field(default_factory=Finder, repr=False)
+    handheld_side: HandheldSide | None = field(default=None, repr=False)
     announce_launch_links: bool = False
     _pages_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _open_pages: set[str] = field(default_factory=set, repr=False)
@@ -1767,6 +1772,19 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 )
                 return
 
+            if path == "/api/connect/look":
+                self._send_json(HTTPStatus.OK, self.state.finder.look())
+                return
+
+            if path == "/api/connect/networks":
+                self._send_json(HTTPStatus.OK, {"ok": True, "networks": connected_networks()})
+                return
+
+            if path == "/api/connect/handheld":
+                side = self.state.handheld_side
+                self._send_json(HTTPStatus.OK, side.status() if side else {"ok": True, "stage": "off", "problem": ""})
+                return
+
             if path == "/api/setup/handheld-app-status":
                 if self.state.demo_mode and self.state.transport_override is None:
                     self._send_json(
@@ -2160,7 +2178,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             install = updates.find_install()
             versions = demo_earlier_versions(__version__) if demo else updates.earlier_versions(install)
             self._send_json(HTTPStatus.OK, {
-                "ok": True, "version": __version__, "versions": versions, "oldest": updates.OLDEST_TO_GO_BACK_TO,
+                "ok": True, "version": __version__, "versions": versions, "oldest": updates.oldest_to_go_back_to(),
                 "can_update": demo or not install.problem, "problem": "" if demo else install.problem,
             })
         elif path in ("/api/updates/install", "/api/updates/go-back"):
@@ -2186,14 +2204,16 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         with session.guard:
             if session.outcome is None:
                 try:
-                    status = session.pending.poll()
+                    status = session.done or session.pending.poll()
                 except PairingConnectionError:
                     # Setup on the handheld can briefly drop the network; the page keeps polling.
                     status = {"status": "reconnecting"}
                 except SafetyViolationError:
                     self.state._pin_pairing = None
                     raise
-                if status.get("status") != "done" or not session.confirmed:
+                if status.get("status") == "done":
+                    session.done = status
+                if session.done is None or not session.confirmed:
                     self._send_json(
                         HTTPStatus.OK,
                         {"ok": True, "status": str(status.get("status") or ""), "confirmed": session.confirmed},
@@ -2203,6 +2223,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 session.outcome = self.state.update_config(
                     lambda cfg: finish_pin_pairing(cfg, session.pending, status)
                 )
+                if status.get("program") is True:
+                    updates.note_handheld_without_python()
                 self.state.invalidate_cache()
         self._send_json(HTTPStatus.OK, {**session.outcome, "status": "paired"})
 
@@ -3196,11 +3218,39 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._send_operational_json(dep_out)
                 return
 
+            if path == "/api/connect/handheld/start":
+                if not _can_host_run_local_handheld_mode():
+                    raise SafetyViolationError("This works only on the Windows handheld itself.")
+                wanted = {int(n) for n in body.get("home") or [] if isinstance(n, int)}
+                # Only what Windows says now counts, and only a network the person called their home.
+                home = [n for n in connected_networks() if n["index"] in wanted and n["public"]] if wanted else []
+                if self.state.handheld_side:
+                    self.state.handheld_side.make_room()
+                self.state.set_preview(False)  # someone who looked around first means it now
+                self.state.handheld_side = HandheldSide()
+                self.state.handheld_side.start(home)
+                self._send_json(HTTPStatus.OK, self.state.handheld_side.status())
+                return
+
+            if path == "/api/connect/handheld/stop":
+                if self.state.handheld_side:
+                    self.state.handheld_side.stop()
+                self._send_json(HTTPStatus.OK, {"ok": True, "stage": "off", "problem": ""})
+                return
+
             if path == "/api/setup/pin-pair":
+                host = sanitize_ssh_field(str(body.get("host") or ""), "Handheld IP or hostname", allow_empty=False)
+                pin, pair_port = str(body.get("pin") or "").strip(), int(body.get("pair_port") or 8766)
+                # The handheld says whether it shows a PIN. Without an answer the attempt below says why.
+                waiting = ask_who(host, pair_port)
+                needs_pin = waiting["needs_pin"] if waiting else bool(pin)
+                if needs_pin and not pin:
+                    raise SafetyViolationError("This handheld shows a PIN. Type it next to the address, then choose Connect.")
                 pending = PendingPinPairing(
-                    handheld_host=str(body.get("host") or ""),
-                    pin=str(body.get("pin") or ""),
-                    pair_port=int(body.get("pair_port") or 8766),
+                    handheld_host=host,
+                    pin=pin,
+                    needs_pin=needs_pin,
+                    pair_port=pair_port,
                     allowed_subnet=str(body.get("allowed_subnet") or ""),
                     include_tailscale=bool(body.get("include_tailscale", True)),
                     ssh_dir=self.state.ssh_dir,
@@ -3214,6 +3264,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                         "status": "awaiting_confirmation",
                         "pairing_id": session.pairing_id,
                         "verification_code": pending.code,
+                        "needs_pin": needs_pin,
+                        "seconds": PAIR_APPROVAL_SECONDS,
                     },
                 )
                 return

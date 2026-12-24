@@ -13,18 +13,19 @@ HELP_SECTIONS: list[dict[str, Any]] = [
             {
                 "question": "How do I connect my handheld to this computer?",
                 "answer": (
-                    "Choose Setup Wizard at the top of the page and follow the steps. It gives you a "
-                    "file named Pair-This-Handheld.zip. Copy it to the handheld, extract it, and "
-                    "double-click 1-Double-Click-To-Pair-Handheld.cmd. Then type the address and "
-                    "account name it shows into the wizard. You can also pair with a 6-digit code: "
-                    "compare the code on both screens, then approve it on the handheld."
+                    "Install Ally Companion on the handheld too, with the same Ally-Companion-Setup.exe. "
+                    "There, choose This is my handheld and then Connect It to My Computer. On this "
+                    "computer, choose Setup Wizard at the top of the page and This is my computer. The "
+                    "handheld appears by itself. Choose Connect, then tap the code that this computer "
+                    "shows on the handheld. Other ways to connect has the earlier ways: typing the "
+                    "address, a PIN, or a USB drive."
                 ),
             },
             {
                 "question": "Can I use Ally Companion on the handheld by itself?",
                 "answer": (
                     "Yes. Open Ally Companion from the handheld's Start menu, choose Setup Wizard, "
-                    "and pick Right on This Windows Handheld. It also appears in the Apps list of "
+                    "then This is my handheld, and Use It on Its Own. It also appears in the Apps list of "
                     "the Xbox full screen view on handhelds that have it."
                 ),
             },
@@ -39,8 +40,10 @@ HELP_SECTIONS: list[dict[str, Any]] = [
             {
                 "question": "What does the handheld need?",
                 "answer": (
-                    "Python 3.10 or newer, which the pairing file installs if it's missing, and a "
-                    "home Wi-Fi network that Windows treats as private. To check, open Settings -> "
+                    "Ally Companion, installed with Ally-Companion-Setup.exe, and a home Wi-Fi network "
+                    "that Windows treats as private. The app asks whether you are at home and sets that "
+                    "for you. The handheld needs no Python, unless you connect it with the older pairing "
+                    "file, which installs it. To check the network yourself, open Settings -> "
                     "Network & internet -> Wi-Fi, select your network, and look at Network profile "
                     "type. Keep public Wi-Fi, such as in a hotel or cafe, set to Public."
                 ),
@@ -404,18 +407,18 @@ It's free and open source. You need no account, and your files stay on your own 
 
 ## Get it
 
-**[Getting Started](docs/GETTING_STARTED.md) takes you through it step by step.** Allow about 20 minutes. Or use the [interactive guide](https://ally-companion.readthedocs.io), where you tick off each step.
+**[Getting Started](docs/GETTING_STARTED.md) takes you through it step by step.** You install the same app on your computer and on your handheld, and the two find each other. Allow about 20 minutes. Or use the [interactive guide](https://ally-companion.readthedocs.io), where you tick off each step.
 
 | Where you want to use it | Download |
 | :--- | :--- |
-| Windows PC, or the handheld itself | [Ally-Companion-Setup.exe](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-Setup.exe) |
-| Mac | [Ally-Companion-macOS.app.zip](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-macOS.app.zip), and [Python](https://www.python.org/downloads/) |
+| Windows PC, and the handheld itself | [Ally-Companion-Setup.exe](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-Setup.exe) |
+| Mac | [Ally-Companion-macOS.app.zip](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-macOS.app.zip), and [Python](https://www.python.org/downloads/). A Mac is slightly harder to set up: [every step for the Mac](docs/SETUP_ON_A_MAC.md) |
 
 Windows and macOS will warn you the first time, because the app has no paid certificate yet. [What the warnings mean, and what to choose](docs/GETTING_STARTED.md#why-windows-and-macos-warn-you).
 
 After that, the app tells you when there is a new version, and installs it when you say yes. All versions, and what changed in them, are under [Releases](https://github.com/tylerbarna/ally-companion-app/releases/latest).
 
-You can look around before you connect anything: choose **Preview Mode** in the **Setup Wizard**.
+You can look around before you connect anything: choose **Just look around** in the **Setup Wizard**.
 
 ## What you can do
 

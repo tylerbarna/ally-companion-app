@@ -910,14 +910,15 @@ if (-not $IsSandboxed) {
     $SshdExe = Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe'
     if (Test-Path -LiteralPath $SshdExe) {
         # A fresh install has no host keys until sshd first starts, and "sshd -t" fails without them.
-        # -A only creates missing key types and never replaces an existing host key.
+        # -A only creates missing key types and never replaces an existing host key. Only the exit codes count: beside a
+        # window, a mere warning of these programs would end the setup without the 'Continue'.
         $KeygenExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
         if (Test-Path -LiteralPath $KeygenExe) {
-            & $KeygenExe -A | Out-Null
+            & { $ErrorActionPreference = 'Continue'; & $KeygenExe -A } | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not create SSH host keys (exit code $LASTEXITCODE)." }
             Protect-HostKeys $SshDir
         }
-        & $SshdExe -t
+        & { $ErrorActionPreference = 'Continue'; & $SshdExe -t }
         if ($LASTEXITCODE -ne 0) {
             throw "sshd_config validation failed (exit code $LASTEXITCODE)."
         }

@@ -1467,7 +1467,7 @@ class HelpPageTests(unittest.TestCase):
 
     NAMES = (
         "Update Ready", "Get Updates", "Check for a New Version", "Update Now",
-        "Setup Wizard", "Right on This Windows Handheld", "Update on Handheld", "Tabs & Features",
+        "Setup Wizard", "This is my handheld", "Connect It to My Computer", "This is my computer", "Use It on Its Own", "Other ways to connect", "Update on Handheld", "Tabs & Features",
         "Pair Mobile Phone", "Turn On Phone Pairing", "Use It Away From Home", "Cold Archive", "Restore to C:",
         "Finish Restoring Card", "Download All", "Game Info", "Travel & Flight Check", "Unstick Frozen Game",
         "Close Gracefully", "Force Close", "Stop It Waking in a Bag", "Restore Original Startup Apps",

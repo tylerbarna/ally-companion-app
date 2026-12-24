@@ -166,7 +166,7 @@ class SwitchTests(_AppCase):
         self.assertFalse(self.handheld.data.exists())
         self.installed = INSTALLED
         self.handheld.python = ""
-        self.assertIn("Python is missing", self.switch(True))
+        self.assertIn("is missing a part", self.switch(True))
         self.assertFalse(self.page()["on"])
 
     def test_only_with_the_key_of_this_window(self) -> None:

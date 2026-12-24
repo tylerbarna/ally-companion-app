@@ -67,6 +67,7 @@ from .pairing_wizard import (
     run_pairing_window,
 )
 from .provisioning import deploy_local_app_to_handheld, inspect_handheld_local_app_status
+from .python_mode import is_python_command, run_like_python
 from .safety import SafetyViolationError
 from .sync import (
     capture_shared_settings,
@@ -392,18 +393,9 @@ def main(argv: list[str] | None = None) -> int:
 def _main(argv: list[str] | None = None) -> int:
     eff_argv = list(sys.argv[1:] if argv is None else argv)
     if eff_argv == ["--internal-exec-stdin"]:
-        for stream_name, line_buf in (("stdin", False), ("stdout", True), ("stderr", True)):
-            stream = getattr(sys, stream_name, None)
-            reconf = getattr(stream, "reconfigure", None)
-            if callable(reconf):
-                with contextlib.suppress(OSError, ValueError):
-                    if line_buf:
-                        reconf(encoding="utf-8", errors="replace", line_buffering=True)
-                    else:
-                        reconf(encoding="utf-8", errors="replace")
-        script = sys.stdin.read()
-        exec(compile(script, "<handheld_payload>", "exec"), {"__name__": "__main__"})  # noqa: S102
-        return 0
+        eff_argv = ["-I", "-"]
+    if is_python_command(eff_argv):
+        return run_like_python(eff_argv)
 
     if eff_argv == [HELPER_ARGUMENT]:
         return finish_update(own_plan())

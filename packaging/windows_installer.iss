@@ -1,6 +1,5 @@
 ; Inno Setup installer script for Ally Companion (builds on PyInstaller dist\AllyCompanion output).
-; Zero administrator requirement for per-user installation, Desktop & Start Menu shortcuts,
-; and direct post-install launch into the Step-by-Step Setup Wizard.
+; The same installer is for the computer and for the handheld. The app's Setup Wizard then asks which one it is.
 
 #define MyAppName "Ally Companion"
 ; The version comes from the app itself: ISCC "/DMyAppVersion=..." with what packaging\app_version.py prints.
@@ -32,8 +31,11 @@ InfoBeforeFile=before_installing.txt
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+; Only what a person has to read or choose is shown. Someone who needs more can still use /ALLUSERS and /DIR=.
+PrivilegesRequiredOverridesAllowed=commandline
+DisableDirPage=yes
 DisableProgramGroupPage=yes
+DisableReadyPage=yes
 OutputDir=..\dist\installer
 OutputBaseFilename=Ally-Companion-Setup
 Compression=lzma2
@@ -70,7 +72,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameter
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "update-check off"; Flags: runasoriginaluser waituntilterminated; Check: TurnUpdateCheckOff
 Filename: "{app}\{#MyAppExeName}"; Parameters: "update-check on"; Flags: runasoriginaluser waituntilterminated; Check: TurnUpdateCheckOn
-Filename: "{app}\{#MyAppExeName}"; Parameters: "web --app --setup-wizard"; Description: "Open Ally Companion Step-by-Step Setup Wizard"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Parameters: "web --app --setup-wizard"; Description: "Open Ally Companion now"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var
@@ -91,6 +93,17 @@ begin
   end;
 end;
 
+{ A copy for everyone on this PC, which earlier versions offered. A second one next to it would only confuse. }
+function InitializeSetup: Boolean;
+begin
+  Result := WizardSilent or IsAdminInstallMode
+    or not RegKeyExists(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E3D5D2F-6B2C-4F18-9A74-4D6A1F0B8C21}_is1');
+  if not Result then
+    MsgBox('Ally Companion is already installed for everyone who uses this PC.' + #13#10 + #13#10
+      + 'To put this version there, remove the old one first: open Settings, Apps, Installed apps, and choose Uninstall next to Ally Companion. Then open this file again. Your settings and backups stay.',
+      mbInformation, MB_OK);
+end;
+
 { Setup remembers the ticks of last time, but the person may have changed this one in the app since then. }
 procedure CurPageChanged(CurPageID: Integer);
 begin
@@ -102,6 +115,13 @@ begin
     else if UpdateCheckNow = 'on' then
       WizardSelectTasks('updatecheck');
   end;
+  { With the page before installing left out, Setup does not name this button by itself. }
+  if CurPageID = wpSelectTasks then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall)
+  else if CurPageID = wpFinished then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish)
+  else
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
 end;
 
 { Get Updates runs this installer without its pages. Then it must leave the choice in the app alone. }

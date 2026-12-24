@@ -1,12 +1,12 @@
 Before you install
 
 WHAT THIS CHANGES
-Setup copies the app to its own folder and adds it to the Start menu. You can remove it again in Windows under Settings, Apps, Installed apps.
+This is the same installer for your computer and for your handheld. It copies the app to its own folder and adds it to the Start menu. You can remove it again in Windows under Settings, Apps, Installed apps.
 Nothing else on this computer changes until you choose it in the app. The app never changes drivers, BIOS or Windows security. It does not run in the background after you close it.
 
 YOUR PRIVACY
 There is no account and no tracking.
-From the start, the app does one thing on the internet by itself: once a day it asks GitHub which version is the newest. It sends nothing about you or your games. GitHub sees your internet address, as with every website you visit. You can turn this off on one of the next pages, or later in the app under Health & Settings.
+From the start, the app does one thing on the internet by itself: once a day it asks GitHub which version is the newest. It sends nothing about you or your games. GitHub sees your internet address, as with every website you visit. You can turn this off on the next page, or later in the app under Health & Settings.
 Everything else that uses the internet, such as looking for mods, happens only when you ask for it or turn it on.
 
 The whole privacy policy:

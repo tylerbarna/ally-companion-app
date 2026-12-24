@@ -18,6 +18,16 @@ if "ally_companion.web.server" not in hidden_imports:
     raise SystemExit("The app's own code was not found, so nothing was built.")
 if "glob" not in hidden_imports:
     hidden_imports.append("glob")
+# The packaged app also runs the scripts that a computer sends to the handheld. They are only text here, so PyInstaller
+# does not see what they import.
+SENT_IMPORT = re.compile(r"(?m)^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w., ]+))")
+for _source in SRC_ROOT.rglob("*.py"):
+    for _from, _names in SENT_IMPORT.findall(_source.read_text(encoding="utf-8")):
+        for _name in [_from, *_names.split(",")]:
+            _name = _name.split(" as ")[0].strip()
+            if _name.split(".")[0] in sys.stdlib_module_names and importlib.util.find_spec(_name) is not None:
+                hidden_imports.append(_name)
+hidden_imports = sorted(set(hidden_imports))
 for _opt_mod in ("webview", "segno", "py7zr"):
     if importlib.util.find_spec(_opt_mod) is not None:
         hidden_imports.extend(collect_submodules(_opt_mod))
@@ -25,6 +35,7 @@ for _opt_mod in ("webview", "segno", "py7zr"):
 bundled_datas = [
     (str(REPO_ROOT / "setup" / "Setup-Handheld-Remote.ps1"), "setup"),
     (str(REPO_ROOT / "setup" / "Undo-Handheld-Remote.ps1"), "setup"),
+    (str(REPO_ROOT / "setup" / "Connect-This-Handheld.ps1"), "setup"),
     (str(REPO_ROOT / "setup" / "Setup-Handheld-Mobile.ps1"), "setup"),
     (str(REPO_ROOT / "setup" / "Undo-Handheld-Mobile.ps1"), "setup"),
     (str(REPO_ROOT / "launchers" / "Launch Ally Companion.cmd"), "launchers"),

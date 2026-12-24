@@ -215,6 +215,34 @@ def main() -> int:
     close_app()
     result_file.unlink(missing_ok=True)
 
+    # "Update on Handheld" from a computer, first with the version that cannot start. It is still the one on offer.
+    from ally_companion import provisioning
+    from ally_companion.safety import SafetyViolationError
+    from ally_companion.transport import LocalWindowsTransport
+
+    def from_a_computer(wanted: str, **more: bool) -> None:
+        there = {"folder": str(app), "version": version()}
+        provisioning._update_program(LocalWindowsTransport(), there, wanted, **more)
+
+    try:
+        from_a_computer(NEW)
+        check("a computer hears that the new version did not start", False)
+    except SafetyViolationError as exc:
+        check("a computer hears that the new version did not start", "did not start properly" in str(exc), exc)
+    wait("the program files to be free", lambda: not update_helper._programs_in(app), 60)
+    changed = sorted(n for n, digest in files().items() if before.get(n) != digest and not n.startswith("unins000."))
+    check("the old version is back after that too", version() == old and not changed, changed[:10])
+
+    github.publish(updates.INSTALLER_ASSET, good_setup)
+    from_a_computer(NEW)
+    check("a computer can update the installed app", version() == NEW and listed("DisplayVersion") == NEW, state())
+    github.tag = f"v{old}"
+    github.publish(updates.INSTALLER_ASSET, setup.read_bytes())
+    from_a_computer(old, allow_older=True)
+    check("and take it back to its own version", version() == old and listed("DisplayVersion") == old, state())
+    github.tag = f"v{NEW}"
+    wait("the helper to be gone", lambda: not work.exists() or not update_helper.work_is_in_use(work), 60)
+
     github.publish(updates.INSTALLER_ASSET, good_setup)
     call = open_page("second")
     call("/api/updates/switch", {"on": True})

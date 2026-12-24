@@ -18,13 +18,11 @@ The app only puts back what it changed itself. Settings you changed since then s
 After this, none of the computers you paired can connect to the handheld. If you only want to remove one of several, such as a computer you sold, choose **Health & Settings**, then **Remove** next to it in **Your Computers**.
 
 1. On the handheld, press and hold the **Start** button (or right-click it) and choose **Terminal (Admin)**.
-2. Type this line and press Enter. To copy it instead, open Ally Companion on the handheld. The line is in **Health & Settings**, under **Technical details and removing remote access**.
+2. Copy this line, paste it there and press Enter. If you read this on another device, open Ally Companion on the handheld. The same line is in **Health & Settings**, under **Technical details and removing remote access**.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\AllyCompanion\app\setup\Undo-Handheld-Remote.ps1"
+foreach ($f in "AllyCompanion\app", "Programs\Ally Companion\_internal") { $s = "$env:LOCALAPPDATA\$f\setup\Undo-Handheld-Remote.ps1"; if (Test-Path $s) { powershell -ExecutionPolicy Bypass -File $s; break } }
 ```
-
-If it says the file does not exist, use the same file in the `setup` folder of the Ally Companion you extracted.
 
 This removes the keys Ally Companion added and puts the earlier remote-access settings back. It leaves Python in place, and any power or startup changes. Undo those in the app first.
 
@@ -36,11 +34,30 @@ If you turned on **Playtime**, turn it off first, on its page. Otherwise its sma
 
 - **Windows:** remove it under **Settings > Apps > Installed apps**. If you used the version without an installer, delete its folder instead. Then delete `.ally-companion` in your user folder.
 - **Mac:** delete **Ally Companion** from your Applications folder. If it isn't there, look in the Applications folder inside your home folder. Then delete `.ally-companion` and `.local/share/ally-companion` there. Press Command + Shift + . in Finder to see these folders.
-- **Handheld:** remove remote access first, as above. Then delete `%LOCALAPPDATA%\AllyCompanion` and the shortcuts on the desktop and in the Start menu.
+- **Handheld:** remove remote access first, as above. If you installed the app with **Ally-Companion-Setup.exe**, remove it under **Settings > Apps > Installed apps**. Then delete `%LOCALAPPDATA%\AllyCompanion` and the shortcuts on the desktop and in the Start menu.
 
 Backups on the handheld stay in its `AllyCompanion` folder until you delete them.
 
 ## Common problems
+
+### My computer doesn't find the handheld
+
+This is about the first connection, while your computer says **Looking for your handheld**. Check these in order:
+
+1. The handheld says **Waiting for your computer**. If not, open Ally Companion there, choose **Setup Wizard**, **This is my handheld**, and then **Connect It to My Computer**.
+2. Both devices are on the same Wi-Fi, and neither is on a guest network.
+3. A VPN is turned off on both devices.
+4. **On a Mac:** open **System Settings > Privacy & Security > Local Network** and turn on **Ally Companion**.
+5. On the handheld, open **Settings > Network & internet**, choose your network, and pick **Private network**.
+6. Some routers keep devices apart. On your computer, open **Other ways to connect**, then **Type the address of the handheld**. The handheld shows its address while it waits.
+
+### The handheld doesn't show the code from my computer
+
+Tap **None of these** on the handheld and choose **Cancel** on the computer. Then try again. If it happens again, stop. Something else on your network answered instead of your handheld.
+
+### Windows on the handheld asks nothing
+
+After **Connect It to My Computer**, Windows asks for your permission. Sometimes the question waits behind the window. Tap the blinking shield at the bottom of the screen. If Windows asks for a password, this account isn't an administrator. Sign in with the account you set the handheld up with.
 
 ### The app can't connect to the handheld
 
@@ -49,7 +66,7 @@ Check these in order, then choose **Refresh**:
 1. The handheld is awake. It can't be reached while it sleeps. Until then, the app shows what it last saw.
 2. Both devices are on the same Wi-Fi, and neither is on a guest network.
 3. The handheld's Wi-Fi is set to **Private network**. On the handheld, open **Settings > Network & internet > Wi-Fi**, then the properties of your network.
-4. The address is still right. Your router may have given the handheld a new one. It's called **IPv4 address** on that same page. Type it in the **Setup Wizard**.
+4. The address is still right. Your router may have given the handheld a new one. It's called **IPv4 address** on that same page. Connect the two again with the **Setup Wizard** on both, or type the new address under **Other ways to connect**.
 5. A VPN is turned off on both devices.
 
 ### A game froze and nothing responds
@@ -79,7 +96,7 @@ It could not get the parts for its own window. Close it, check your internet con
 - **Files are missing:** the `.zip` was opened but not extracted. Right-click it and choose **Extract All...**
 - **Python, on Windows:** you only need it if you run the app from the source code. Press **Y** when the black window offers to install it. If that doesn't work, get it from [python.org](https://www.python.org/downloads/) and tick **Add python.exe to PATH** on the first screen.
 - **Python, on a Mac:** install it from [python.org](https://www.python.org/downloads/), then open Ally Companion again. The version that comes with macOS is too old.
-- **Python, on the handheld:** run the pairing file again. It installs Python if it's missing.
+- **"The handheld is missing a part":** install Ally Companion on the handheld again with **Ally-Companion-Setup.exe**. If you connected it with the pairing file, you can also run that file again. It installs Python if it's missing.
 - **The Start menu entry on the handheld does nothing:** open Ally Companion from the icon on the desktop once. That repairs the entry.
 
 ### "Steam is currently running"

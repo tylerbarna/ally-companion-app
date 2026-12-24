@@ -8,7 +8,10 @@ hide: [navigation, toc]
 Back up game saves, install mods, make room for games, and get your screenshots. It works over your home Wi-Fi, or on the handheld by itself. Ally Companion is free, needs no account, and your files stay on your own devices.
 
 [Start the walkthrough](walkthrough.md){ .md-button .md-button--primary }
+[Download for Windows](https://github.com/tylerbarna/ally-companion-app/releases/latest/download/Ally-Companion-Setup.exe){ .md-button }
 [Look at the code](https://github.com/tylerbarna/ally-companion-app){ .md-button }
+
+The Windows download is the same for your PC and for your handheld.
 
 ![The Overview page of Ally Companion with sample data: battery, storage and what to do next](images/overview.png)
 
@@ -18,13 +21,13 @@ Back up game saves, install mods, make room for games, and get your screenshots.
 
 - **A Windows PC**
 
-    Install it on the PC, then connect your handheld.
+    Install it on the PC and on the handheld. Then the two find each other.
 
     [Windows PC](walkthrough.md?on=windows)
 
 - **A Mac**
 
-    Install Python and the app, then connect your handheld.
+    Slightly harder to set up. You also install Python, a free program.
 
     [Mac](walkthrough.md?on=mac)
 
@@ -38,9 +41,9 @@ Back up game saves, install mods, make room for games, and get your screenshots.
 
 ## How it goes
 
-1. **Get the handheld ready.** Same Wi-Fi as your computer, set to Private.
-2. **Install the app.** Your computer will warn you, because the app has no paid certificate. [What that means](GETTING_STARTED.md#why-windows-and-macos-warn-you)
-3. **Connect the two.** The app's Setup Wizard shows you how.
+1. **Install the app on your computer.** Windows or your Mac will warn you, because the app has no paid certificate. [What that means](GETTING_STARTED.md#why-windows-and-macos-warn-you)
+2. **Install the same app on your handheld.** Tell it to connect to your computer.
+3. **Connect the two.** Your computer finds the handheld by itself. You compare a code and tap it.
 4. **Back up your saves.** You choose the games before anything is copied.
 
 Allow about 20 minutes. Nothing on your handheld is deleted, and you can [undo the setup](SAFETY_AND_SECURITY.md) later.
