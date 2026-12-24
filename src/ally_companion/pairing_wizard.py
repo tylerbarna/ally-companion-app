@@ -918,6 +918,10 @@ if ((Test-Path -LiteralPath $ConfigPath) -and -not (Test-Path -LiteralPath $Back
     Write-Output "Saved the edited sshd_config as $EditedCopy."
 }
 
+# Getting the server can take minutes. Another computer may have been added or removed since the list was read.
+if (-not $SetOldFolderAside -and (Test-Path -LiteralPath $KeyFile)) {
+    $ExistingKeys = @(Get-Content -LiteralPath $KeyFile -ErrorAction Stop | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
 if ($ExistingKeys -notcontains $AuthorizedPublicKey) {
     $UpdatedKeys = @($ExistingKeys) + @($AuthorizedPublicKey)
     [System.IO.File]::WriteAllText($KeyFile, (($UpdatedKeys -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))

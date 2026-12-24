@@ -323,8 +323,19 @@ HELP_SECTIONS: list[dict[str, Any]] = [
                 "answer": (
                     "Open Health & Settings -> Technical details and removing "
                     "remote access. It shows what to do on the "
-                    "handheld. After that, this computer can't connect "
-                    "to the handheld until you pair it again."
+                    "handheld. After that, none of your computers can connect "
+                    "to the handheld until you pair it again. To remove only one, "
+                    "use Health & Settings -> Your Computers."
+                ),
+            },
+            {
+                "question": "Can I use more than one computer?",
+                "answer": (
+                    "Yes. Install the app on the other computer too and pair the handheld "
+                    "there in the same way. Both stay connected, and both have the same "
+                    "settings for games and folders. While one of them does something big, such "
+                    "as moving a game or restoring saves, the other asks you to try again later. "
+                    "Health & Settings -> Your Computers shows them all."
                 ),
             },
         ],
@@ -383,6 +394,7 @@ You can look around before you connect anything: choose **Preview Mode** in the 
 - **Streaming:** open Moonlight, the Xbox app or chiaki-ng to play from your gaming PC or console.
 - **Travel and battery:** check the handheld before a trip, stop it from waking up in your bag, and see how the battery is holding up.
 - **Frozen games:** close a game that has stopped responding.
+- **Several computers:** manage the same handheld from your laptop and your desktop, and remove one of them when you no longer use it.
 
 ![The Saves page with sample data: each game shows whether its saves are also online](.github/images/saves.png)
 

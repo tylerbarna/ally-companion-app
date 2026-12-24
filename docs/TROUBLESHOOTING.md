@@ -15,7 +15,7 @@ The app only puts back what it changed itself. Settings you changed since then s
 
 ### Remove remote access from the handheld
 
-After this, your computer can no longer connect to the handheld.
+After this, none of the computers you paired can connect to the handheld. If you only want to remove one of several, such as a computer you sold, choose **Health & Settings**, then **Remove** next to it in **Your Computers**.
 
 1. On the handheld, press and hold the **Start** button (or right-click it) and choose **Terminal (Admin)**.
 2. Type this line and press Enter. To copy it instead, open Ally Companion on the handheld. The line is in **Health & Settings**, under **Technical details and removing remote access**.

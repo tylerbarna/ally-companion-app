@@ -57,6 +57,7 @@ If it doesn't connect, see [Troubleshooting](TROUBLESHOOTING.md#the-app-cant-con
 
 - **Phone:** choose **Pair Mobile Phone** at the top, then **Turn On Phone Pairing**, and scan the code with the phone app. The phone app isn't in an app store, so someone has to [build and install it](../mobile/README.md) first.
 - **Away from home:** open **Health & Settings** and look for **Use It Away From Home**. It uses Tailscale, a free app that connects your own devices.
+- **More than one computer:** install Ally Companion on the other computer too, and [pair the handheld](#pair-the-handheld) there in the same way. The first computer stays connected. You see them all under **Health & Settings**, in **Your Computers**.
 - **More than one handheld:** add each one under **Health & Settings**, in **Your Handhelds**.
 
 Next: [Using Ally Companion](USING_ALLY_COMPANION.md).

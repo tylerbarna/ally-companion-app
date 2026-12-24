@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import socket
 import tempfile
 import threading
+import time
 import unittest
 from typing import Any
 from unittest import mock
@@ -82,6 +84,31 @@ class OverviewTests(unittest.TestCase):
             self._overview(failures=9)
         self.read_with.clear()
         self.assertIn("connection dropped", self._overview(failures=9, says_so=True)["connection"]["message"])
+
+
+class RefusedUploadTests(unittest.TestCase):
+    def test_the_reason_arrives_while_the_browser_is_still_sending(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        with mock.patch.dict(os.environ, {"ALLY_COMPANION_CONFIG_DIR": folder.name}):
+            httpd, state = server.create_server(port=0, cfg=CompanionConfig(), transport_override=mock.Mock())
+            self.addCleanup(httpd.server_close)
+            self.addCleanup(state.cleanup)
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            self.addCleanup(httpd.shutdown)
+            part = b"x" * 200_000
+            head = (f"POST /api/transfer/upload HTTP/1.1\r\nHost: 127.0.0.1:{state.port}\r\nX-Ally-Token: {state.token}\r\n"
+                    f"X-File-Name: a.bin\r\nX-Background: 1\r\nContent-Length: {len(part) * 6}\r\n\r\n")
+            with state.lock_manager.acquire("saves.backup"), socket.create_connection(("127.0.0.1", state.port), 30) as browser:
+                browser.sendall(head.encode())
+                for _ in range(6):
+                    time.sleep(0.1)
+                    browser.sendall(part)
+                said = b""
+                while more := browser.recv(65536):
+                    said += more
+        self.assertIn(b" 409 ", said.splitlines()[0])
+        self.assertIn(b"Another task is still running", said)
 
 
 if __name__ == "__main__":

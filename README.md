@@ -31,6 +31,7 @@ You can look around before you connect anything: choose **Preview Mode** in the 
 - **Streaming:** open Moonlight, the Xbox app or chiaki-ng to play from your gaming PC or console.
 - **Travel and battery:** check the handheld before a trip, stop it from waking up in your bag, and see how the battery is holding up.
 - **Frozen games:** close a game that has stopped responding.
+- **Several computers:** manage the same handheld from your laptop and your desktop, and remove one of them when you no longer use it.
 
 ![The Saves page with sample data: each game shows whether its saves are also online](.github/images/saves.png)
 

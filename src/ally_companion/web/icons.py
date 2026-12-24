@@ -74,7 +74,7 @@ _SHOWN_ON: dict[str, tuple[str, ...]] = {
     "cast": ("tabbtn-streaming",),
     "heart-pulse": ("tabbtn-safety",),
     "circle-help": ("tabbtn-help",),
-    "refresh-cw": ("refreshBtn", "refreshMediaBtn", "refreshSnapshotsBtn", "emuRefreshBtn", "refreshStartupBtn", "refreshTailscaleBtn", "refreshTravelBtn", "refreshRescueBtn", "findSavesBtn", "refreshMobileQrBtn"),
+    "refresh-cw": ("refreshBtn", "refreshMediaBtn", "refreshSnapshotsBtn", "emuRefreshBtn", "refreshStartupBtn", "refreshTailscaleBtn", "refreshTravelBtn", "refreshRescueBtn", "refreshComputersBtn", "findSavesBtn", "refreshMobileQrBtn"),
     "arrow-left-right": ("syncNowBtn",),
     "smartphone": ("openMobilePairBtn", "enablePhoneCompanionBtn"),
     "wand-sparkles": ("openSetupBtn", "bannerOpenWizardBtn"),

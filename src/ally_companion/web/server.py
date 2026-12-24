@@ -11,6 +11,7 @@ import os
 import queue
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -43,6 +44,7 @@ from ..features.capabilities import (
     run_capability_setup_action,
 )
 from ..features.cleaner import preview_or_clean_orphaned_caches
+from ..features.computers import list_computers, remove_computer
 from ..features.controller import (
     backup_controller_profiles,
     inspect_controller_profiles,
@@ -180,6 +182,7 @@ from .demo_data import (
     demo_battery,
     demo_capture_png,
     demo_captures,
+    demo_computers,
     demo_covers,
     demo_mod_backups,
     demo_mod_dir,
@@ -492,6 +495,7 @@ class ConsoleState:
     demo_game_info: bool = False
     demo_update_found: bool = False
     demo_roms: list[dict[str, Any]] = field(default_factory=new_demo_roms)
+    demo_computers: list[dict[str, Any]] = field(default_factory=demo_computers)
     rom_root: str = ""  # where the emulated games in the last list are
     demo_leftovers: list[dict[str, Any]] = field(default_factory=new_demo_leftovers)
     demo_skipped_saves: list[str] = field(default_factory=list)
@@ -897,6 +901,10 @@ def _wait_until_idle(state: ConsoleState, rep: ProgressReporter) -> LockLease:
         time.sleep(0.5)
 
 
+def _which_handheld(cfg: CompanionConfig) -> str:
+    return f"{cfg.active_device_id or ''}:{cfg.host or ''}"
+
+
 def install_update(state: ConsoleState, wanted: str, rep: ProgressReporter) -> dict[str, Any]:
     """Download the new version, wait for other tasks, and hand over to the copy that replaces the files."""
     if state.quit_app is None:
@@ -1115,6 +1123,7 @@ def _chosen_saves(body: dict[str, Any]) -> tuple[list[str], dict[str, list[str]]
 
 class AllyCompanionHandler(BaseHTTPRequestHandler):
     server_version = f"AllyCompanion/{__version__}"
+    _took_body = False
 
     @property
     def state(self) -> ConsoleState:
@@ -1232,6 +1241,21 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             with contextlib.suppress(BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 shutil.copyfileobj(fh, self.wfile, DEFAULT_STREAM_CHUNK_BYTES)
 
+    def finish(self) -> None:
+        """Close the connection, but not while the browser is still sending a file that was refused.
+
+        It would lose the answer then, and show a broken connection instead of saying what is wrong.
+        """
+        if getattr(self, "command", "") == "POST" and not self._took_body and self.headers.get("Content-Length") not in (None, "0"):
+            with contextlib.suppress(OSError, ValueError):
+                self.wfile.flush()
+                self.connection.shutdown(socket.SHUT_WR)
+                self.connection.settimeout(1)
+                end = time.monotonic() + 4
+                while time.monotonic() < end and self.connection.recv(1 << 20):
+                    pass
+        super().finish()
+
     def _read_json(self) -> dict[str, Any]:
         raw_len = (self.headers.get("Content-Length") or "0").strip()
         try:
@@ -1243,6 +1267,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         if length == 0:
             return {}
         raw = self.rfile.read(length).decode("utf-8", errors="strict")
+        self._took_body = True
         try:
             parsed = json.loads(raw) if raw.strip() else {}
         except json.JSONDecodeError as exc:
@@ -1284,6 +1309,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 hasher.update(chunk)
                 written += len(chunk)
                 remaining -= len(chunk)
+        self._took_body = True
         return written, hasher.hexdigest()
 
     def _send_operational_json(self, payload: dict[str, Any]) -> None:
@@ -1978,6 +2004,11 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._send_operational_json(get_battery_and_sleep_diagnostics(transport))
                 return
 
+            if path == "/api/computers":
+                cfg = self.state.config_snapshot()
+                self._send_json(HTTPStatus.OK, {**list_computers(transport, ssh_key=cfg.ssh_key), "device": _which_handheld(cfg)})
+                return
+
             if path == "/api/startup":
                 self._send_operational_json(list_user_startup_apps(transport))
                 return
@@ -2241,6 +2272,9 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/battery":
             self._send_json(HTTPStatus.OK, demo_battery(82, time.strftime("%Y-%m-%dT%H:%M:%S%z")))
+            return
+        if path == "/api/computers":
+            self._send_json(HTTPStatus.OK, {"ok": True, "at": time.time(), "computers": self.state.demo_computers})
             return
         if path == "/api/startup":
             self._send_json(
@@ -4237,6 +4271,15 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._send_operational_json(out)
                 return
 
+            if path == "/api/computers/remove":
+                cfg = self.state.config_snapshot()
+                if body.get("device") != _which_handheld(cfg):
+                    raise SafetyViolationError("Another handheld was chosen meanwhile, so nothing was removed. Look at its list first.")
+                with self.state.lock_manager.acquire("computers.remove", holder="desktop_web"):
+                    out = remove_computer(transport, str(body.get("fingerprint") or ""), ssh_key=cfg.ssh_key)
+                self._send_json(HTTPStatus.OK, out)
+                return
+
             if path == "/api/rescue/close":
                 raw_pid = body.get("pid")
                 if isinstance(raw_pid, bool) or raw_pid is None:
@@ -4457,6 +4500,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
     def _handle_demo_post_unlocked(self, path: str, body: dict[str, Any], is_dry: bool) -> None:
         if path in ("/api/saves/find", "/api/saves/backup-chosen"):
             self._start_demo_save_job(path, body)
+            return
+        if path == "/api/computers/remove":
+            self.state.demo_computers = [c for c in self.state.demo_computers if c["fingerprint"] != body.get("fingerprint")]
+            self._send_json(HTTPStatus.OK, {"ok": True})
             return
         if path == "/api/presets/apply":
             self._send_json(

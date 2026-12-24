@@ -1529,6 +1529,24 @@ __ICON_CSS__
       </div>
 
       <div class="grid">
+        <article class="card" id="computersCard" hidden>
+          <div class="row-between" style="margin-bottom:8px;">
+            <h2 style="margin:0;">Your Computers</h2>
+            <button class="btn compact" id="refreshComputersBtn" type="button">Refresh</button>
+          </div>
+          <p class="muted" style="margin-top:0;">These computers can manage this handheld. You can use several, such as a laptop and a desktop.</p>
+          <div id="computersBox" class="stack"></div>
+          <details style="margin-top:12px;">
+            <summary>Add another computer</summary>
+            <ol class="muted" style="margin:8px 0 0; padding-left:20px; display:grid; gap:6px;">
+              <li>Install Ally Companion on the other computer.</li>
+              <li>Open its <strong>Setup Wizard</strong> and pair the handheld as you did here. Its PIN way needs no USB drive.</li>
+              <li>That's all. This computer stays connected.</li>
+            </ol>
+            <p class="muted" style="margin:8px 0 0;">Your settings for games and folders are the same on all of them. The look, the Nexus key and copies of save backups belong to each computer.</p>
+          </details>
+        </article>
+
         <article class="card">
           <h2>Your Handhelds</h2>
           <p class="muted" style="margin-top:0;">Have more than one handheld? Add each one here and switch between them at the top of the page.</p>
@@ -1645,7 +1663,7 @@ __ICON_CSS__
               <li>Windows system folders, and the control app from the maker of your handheld.</li>
             </ul>
             <strong style="margin-top:8px;">Remove remote access</strong>
-            <span class="muted">After this, your computer can't connect to the handheld until you pair it again. Your games and saves stay.</span>
+            <span class="muted">After this, no computer you paired can connect to the handheld until you pair it again. Your games and saves stay. To remove only one of several, use <strong>Your Computers</strong> on this page.</span>
             <ol class="step-list" style="margin:0;">
               <li>On the handheld, open Ally Companion, find this same page and copy the line below. Or type it in step 3.</li>
               <li>Press and hold the handheld's Start button (or right-click it) and choose <strong>Terminal (Admin)</strong>.</li>
@@ -2395,6 +2413,7 @@ function switchTab(tabName) {
   }
   if (tabName === "safety") showLookPage(false);
   if (tabName === "safety" && !lookInfo) showLook(null).catch(showError);
+  if (tabName === "safety") showComputers();
   if (tabName === "safety" && !healthTabLoadedOnce) {
     healthTabLoadedOnce = true;
     loadBatteryHealth(true);
@@ -3327,6 +3346,8 @@ function computeDeviceCacheKey(data) {
 }
 
 function resetActiveDeviceSubcaches(nextData = null) {
+  computersFor = "";
+  document.getElementById("computersBox").innerHTML = "";
   healthTabLoadedOnce = false;
   mediaItemsCache = [];
   mediaTotals = null;
@@ -3465,6 +3486,7 @@ function renderState(data) {
   document.getElementById("previewBanner").hidden = data.mode !== "demo";
   document.getElementById("quickActionsCard").hidden = unfinished; // none of them works without a handheld
   isConnected = connected;
+  showComputers();
   document.getElementById("lookAtStartChk").checked = Boolean(cfg.look_for_saves_at_start);
   renderNextSteps();
   if ((AUTO_OPEN_WIZARD || unconfigured) && !wizardAutoShown && data.mode !== "demo") {
@@ -8402,6 +8424,54 @@ const initialRequestedTab = resolveUrlRequestedTab() || look.start_tab;
 if (initialRequestedTab) {
   switchTab(initialRequestedTab);
 }
+/* The computers that may sign in to the handheld. */
+let computersFor = ""; // the handheld whose list is shown
+const thisHandheld = () => `${stateCache.config.active_device_id || ""}:${stateCache.config.host || ""}`;
+function showComputers() {
+  const card = document.getElementById("computersCard");
+  const mode = stateCache && stateCache.mode;
+  card.hidden = !(isConnected && (mode === "remote_ssh" || mode === "demo"));
+  if (card.hidden) computersFor = "";
+  else if (!document.getElementById("tab-safety").hidden && computersFor !== thisHandheld()) loadComputers();
+}
+async function loadComputers() {
+  const box = document.getElementById("computersBox");
+  const device = thisHandheld();
+  if (computersFor !== device || !box.children.length) box.innerHTML = waiting("Asking the handheld...", 3);
+  try {
+    const answer = await api("/api/computers");
+    if (thisHandheld() !== device || (stateCache.mode !== "demo" && answer.device !== device)) return; // another one was chosen meanwhile
+    box.innerHTML = answer.computers.map((c) => {
+      const name = c.name || (c.from_app ? (c.comment.includes("macos") ? "A Mac" : c.comment.includes("windows") ? "A Windows PC" : "A computer") : "Another key");
+      const seen = c.last_seen ? `Last used ${fmtAgo(c.last_seen)}. ` : "";
+      const more = c.this_one ? "You are using it now" : !c.from_app ? `${seen}Added by hand, not by Ally Companion${c.comment ? `: ${c.comment}` : ""}`
+        : seen || "Its name appears once it uses this version of the app";
+      return `<div class="row-between"><div><strong>${esc(name)}</strong><div class="muted">${esc(more)}</div></div>${c.can_remove
+        ? `<button class="btn compact danger" type="button" data-remove-computer="${esc(c.fingerprint)}" data-device="${esc(answer.device || "")}" data-name="${esc(name)}">Remove</button>` : ""}</div>`;
+    }).join("") || '<p class="muted" style="margin:0;">The handheld keeps no list that the app can read.</p>';
+    computersFor = device;
+  } catch (err) {
+    if (thisHandheld() !== device) return;
+    computersFor = "";
+    box.innerHTML = `<p class="muted" style="margin:0;">${esc(err.message)}</p>`;
+  }
+}
+document.getElementById("refreshComputersBtn").addEventListener("click", () => turn("refreshComputersBtn", loadComputers));
+document.getElementById("computersBox").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-remove-computer]");
+  if (!btn) return;
+  openConfirm(
+    `Remove ${btn.dataset.name}?`, "Remove",
+    "It can't manage this handheld any more until you pair it again. Your games, saves and backups stay as they are, and your other computers stay connected.",
+    async () => {
+      await api("/api/computers/remove", { method: "POST", body: { fingerprint: btn.dataset.removeComputer, device: btn.dataset.device } });
+      await loadComputers();
+      // The button that was pressed is gone.
+      confirmDlg.addEventListener("close", () => document.getElementById("refreshComputersBtn").focus(), { once: true });
+    },
+  );
+});
+
 /* Tell the app when this window opens and closes, so closing it also quits the app. */
 const PAGE_ID = `${Date.now()}-${Math.random()}`;
 const notePage = (open) => api("/api/page", { method: "POST", body: { id: PAGE_ID, open }, keepalive: true }).catch(() => {});

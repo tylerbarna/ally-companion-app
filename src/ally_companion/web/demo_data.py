@@ -350,6 +350,16 @@ def demo_battery(charge: int, collected_at: str) -> dict[str, Any]:
     }
 
 
+def demo_computers() -> list[dict[str, Any]]:
+    now = time.time()
+    return [
+        {"fingerprint": "SHA256:" + "A" * 43, "comment": "ally-companion-macos", "name": "My laptop",
+         "last_seen": now, "from_app": True, "this_one": True, "can_remove": False},
+        {"fingerprint": "SHA256:" + "B" * 43, "comment": "ally-companion-windows", "name": "Gaming PC",
+         "last_seen": now - 2 * 86400, "from_app": True, "this_one": False, "can_remove": True},
+    ]
+
+
 def demo_processes(collected_at: str) -> dict[str, Any]:
     return {
         "ok": True,

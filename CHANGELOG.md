@@ -2,6 +2,14 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.1.3
+
+Manage one handheld from several computers.
+
+- **Your Computers,** under Health & Settings: see which computers can manage the handheld, and when each was last used. Remove one you no longer use, and the others stay connected.
+- **A second computer** takes over your settings for games and folders when you pair it. The app and the guide now say how to add one.
+- **Sending a file while the app is busy** now says so, instead of showing a broken connection.
+
 ## 1.1.2
 
 The app feels quicker, and shows that it is working.

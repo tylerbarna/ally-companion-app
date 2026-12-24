@@ -27,6 +27,7 @@ from ally_companion.config import (
     save_config,
 )
 from ally_companion.discovery.paths import discover_environment
+from ally_companion.features.computers import my_card
 from ally_companion.features.mods.discovery import normalize_mod_adapter
 from ally_companion.safety import (
     REMOTE_WIN_LONG_PATH_PREAMBLE,
@@ -475,6 +476,7 @@ def load_local_sync_state(
     cfg: CompanionConfig | None = None,
     config_directory: Path | None = None,
     local_handheld: bool | None = None,
+    seed_timestamp_ms: int | None = None,
 ) -> dict[str, Any]:
     """Load and validate local ``sync_state.json``, seeding once from single-device config if absent."""
     active_cfg = cfg or (load_config() if config_directory is None else CompanionConfig())
@@ -487,7 +489,7 @@ def load_local_sync_state(
         config_directory=config_directory,
         local_handheld=is_hh,
     )
-    seed_ts = _resolve_local_cfg_seed_ts(config_directory)
+    seed_ts = _resolve_local_cfg_seed_ts(config_directory) if seed_timestamp_ms is None else seed_timestamp_ms
     if not path.is_file():
         if not is_hh and _pc_has_other_synced_device_states(eff_key, config_directory):
             return empty_sync_state(device_origin=origin)
@@ -882,6 +884,10 @@ def sync_bidirectional_state(
     eff_key = _slugify_device_key(device_key) if device_key.strip() else resolve_device_sync_key(active_cfg)
     safe_remote_override = _validate_remote_dir_override(remote_config_dir_override)
 
+    seed_ts: int | None = None
+    first_time_here = not local_sync_state_path(
+        device_key=eff_key, cfg=active_cfg, config_directory=config_directory, local_handheld=False
+    ).is_file()
     local_seeded = load_local_sync_state(
         device_key=eff_key,
         cfg=active_cfg,
@@ -973,6 +979,12 @@ print(json.dumps({
     raw_remote_sync = remote_payload.get("remote_sync")
     if isinstance(raw_remote_sync, dict):
         remote_seeded = sanitize_sync_state(raw_remote_sync, default_origin="local_handheld")
+        if first_time_here:
+            # Another computer has set this handheld up. Its choices count, also when this computer's settings file is newer.
+            seed_ts = 1
+            local_seeded = load_local_sync_state(
+                device_key=eff_key, cfg=active_cfg, config_directory=config_directory, seed_timestamp_ms=seed_ts
+            )
     else:
         remote_seeded = seed_sync_state_from_config(
             remote_temp_cfg,
@@ -1012,6 +1024,7 @@ if os.name == "nt" and str(cfg_dir).strip().startswith("/"):
     raise ValueError(f"Drive-less forward-slash config dir blocked on Windows: {cfg_dir}")
 merged_sync = json.loads(%s)
 shared_patch = json.loads(%s)
+me = json.loads(%s)
 
 os.makedirs(cfg_dir, exist_ok=True)
 cfg_path = os.path.join(cfg_dir, "config.json")
@@ -1116,6 +1129,19 @@ def atomic_dump(dest_p, obj):
 
 atomic_dump(sync_path, merged_sync)
 atomic_dump(cfg_path, existing_cfg)
+if me:
+    # For the list of computers that manage this handheld. It is not worth failing a sync for.
+    try:
+        names_path = os.path.join(cfg_dir, "computers.json")
+        names = {}
+        if os.path.isfile(names_path):
+            with open(names_path, "r", encoding="utf-8-sig") as nfh:
+                names = json.load(nfh)
+        names = names if isinstance(names, dict) else {}
+        names[me["fingerprint"]] = {"name": me["name"], "last_seen": time.time()}
+        atomic_dump(names_path, names)
+    except (OSError, ValueError):
+        pass
 print(json.dumps({"ok": True, "remote_mode": existing_cfg["mode"], "remote_config_path": cfg_path,
                   "quarantined_config": quarantined_config}))
 """ % (  # noqa: UP031
@@ -1123,6 +1149,7 @@ print(json.dumps({"ok": True, "remote_mode": existing_cfg["mode"], "remote_confi
         repr(json.dumps(remote_cfg_dir)),
         repr(json.dumps(merged_for_remote)),
         repr(json.dumps(remote_shared_patch)),
+        repr(json.dumps(my_card(active_cfg.ssh_key))),
     )
 
     write_res = transport.run_python(write_remote_py, timeout=timeout)
@@ -1140,6 +1167,7 @@ print(json.dumps({"ok": True, "remote_mode": existing_cfg["mode"], "remote_confi
                 device_key=eff_key,
                 cfg=active_cfg,
                 config_directory=config_directory,
+                seed_timestamp_ms=seed_ts,
             )
             if latest_local != local_seeded:
                 # A preference changed on this computer while the handheld was being contacted.
