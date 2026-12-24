@@ -22,6 +22,8 @@ from .agent import (
     run_pair_mobile_cli,
 )
 from .config import CompanionConfig, config_dir, load_config, save_config
+from .device_lock import device_operation
+from .features.auto_runs import before_mods, mods_in
 from .features.battery import get_battery_and_sleep_diagnostics
 from .features.capabilities import inspect_capabilities, run_capability_setup_action
 from .features.cleaner import preview_or_clean_orphaned_caches
@@ -38,6 +40,7 @@ from .features.mods import (
 )
 from .features.presets import apply_preset
 from .features.rescue import close_hung_application, list_closable_games_and_launchers
+from .features.save_picker import load_scan
 from .features.saves import (
     check_cloud_save_sync_health,
     list_save_snapshots,
@@ -266,6 +269,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     m_rb = mods_sub.add_parser("rollback", help="Preview or restore files from a mod rollback manifest")
     m_rb.add_argument("backup_id")
     m_rb.add_argument("--apply", action="store_true")
+    for changes in (m_inst, m_tog, m_rem, m_rb):
+        changes.add_argument("--without-backup", action="store_true", help="Go on even if the saves cannot be backed up first")
 
     preset_p = sub.add_parser("preset", help="Preview or apply an opt-in reversible handheld power preset")
     preset_p.add_argument("preset_id")
@@ -617,7 +622,21 @@ def _run_transport_command(args: argparse.Namespace, cfg: CompanionConfig, trans
             if args.mods_cmd == "list" and args.backups:
                 print(json.dumps(list_mod_backups(transport, preferred_data_root=cfg.data_root), indent=2))
                 return 0
+            def back_up_first(name: str, folder: str = "", adapter: str = "generic") -> None:
+                """Back up the game's saves before its mods change, if that is turned on for this handheld."""
+                if args.without_backup:
+                    return
+                before_mods(
+                    transport, name, mods=lambda: mods_in(transport, folder, adapter) if folder else None,
+                    preferred_data_root=cfg.data_root, custom_emulation_root=cfg.custom_emulation_root or None,
+                    known_names=[g["name"] for g in (load_scan(cfg)["scan"] or {}).get("games") or []],
+                    lock=lambda: device_operation(transport, "saves.auto"),
+                )
+
             if args.mods_cmd == "rollback":
+                if args.apply:
+                    listed = list_mod_backups(transport, preferred_data_root=cfg.data_root).get("backups") or []
+                    back_up_first(next((str(b.get("game_name") or "") for b in listed if b.get("backup_id") == args.backup_id), ""))
                 out = rollback_mod_backup_via_transport(
                     transport,
                     backup_id=args.backup_id,
@@ -636,6 +655,8 @@ def _run_transport_command(args: argparse.Namespace, cfg: CompanionConfig, trans
             )
             eff_adapter = getattr(args, "adapter", "") or str(game.get("adapter") or "generic")
             inst_dir = str(game.get("install_dir") or "")
+            if args.mods_cmd == "toggle" or (args.mods_cmd in ("install", "remove") and args.apply):
+                back_up_first(str(game.get("name") or ""), inst_dir, eff_adapter)
 
             if args.mods_cmd == "list":
                 out = list_installed_mods(transport, install_dir=inst_dir, adapter=eff_adapter)

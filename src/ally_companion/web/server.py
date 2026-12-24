@@ -180,6 +180,7 @@ from ..update_helper import (
     refuse_when_open_twice,
     start_helper,
 )
+from .auto_backups import AutoBackups
 from .demo_data import (
     demo_battery,
     demo_capture_png,
@@ -529,6 +530,7 @@ class ConsoleState:
 
     def __post_init__(self) -> None:
         self.job_manager = JobManager(lock_manager=self.lock_manager)
+        self.auto_backups = AutoBackups(self)
         if self.demo_mode:
             self.set_preview(True)
 
@@ -1907,6 +1909,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._send_operational_json(listing)
                 return
 
+            if path == "/api/saves/auto":
+                self._send_json(HTTPStatus.OK, self.state.auto_backups.status(fresh="fresh" in query))
+                return
+
             if path == "/api/saves/list":
                 known = load_scan(self.state.config_snapshot())
                 scan = for_display(known["scan"], known["skip"]) if known["scan"] else None
@@ -2215,6 +2221,9 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 },
             )
             return
+        if path == "/api/saves/auto":
+            self._send_json(HTTPStatus.OK, self.state.auto_backups.status())
+            return
         if path == "/api/saves/list":
             self._send_json(HTTPStatus.OK, {"ok": True, "scan": for_display(demo_save_scan(), self.state.demo_skipped_saves)})
             return
@@ -2470,6 +2479,31 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         """Settings and connection that belong together, for a job during which another handheld can be chosen."""
         with self.state._config_lock:
             return self.state.config_snapshot(), self.state.make_transport()
+
+    def _change_auto_backups(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        auto = self.state.auto_backups
+        if path == "/api/saves/auto":
+            return auto.change(body)
+        if path == "/api/saves/auto/run":
+            games = body.get("games")
+            if games is not None and not (isinstance(games, list) and games and all(isinstance(g, str) and g for g in games)):
+                raise SafetyViolationError("The list of games is not valid.")
+            return {"ok": True, "async": True, "job": auto.run(games)}
+        if path == "/api/saves/auto/skip":
+            return auto.skip_game(str(body.get("game") or ""))
+        if path == "/api/saves/auto/mods":
+            return auto.mods_then_and_now(str(body.get("snapshot_id") or ""))
+        if path == "/api/saves/auto/keep" and isinstance(body.get("forever"), bool):
+            auto.keep(str(body.get("snapshot_id") or ""), body["forever"])
+            return {"ok": True}
+        raise SafetyViolationError("The app does not know this task for automatic backups.")
+
+    def _not_backed_up(self, body: dict[str, Any], transport: HandheldTransport, data_root: str) -> bool:
+        """Back up the game's saves before its mods change, if that is on. When that fails, the page asks what to do."""
+        failed = self.state.auto_backups.before_mods(body, transport, data_root)
+        if failed:
+            self._send_json(HTTPStatus.CONFLICT, failed)
+        return failed is not None
 
     def _start_save_copy(self, direction: str) -> None:
         """Copy the backups that are missing on this computer, or on the handheld, in the background."""
@@ -2821,6 +2855,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
         if not wanted:
             raise SafetyViolationError("Choose a mod to add.")
         is_demo = self.state.demo_mode and self.state.transport_override is None
+        if not is_demo and self._not_backed_up(body, self.state.make_transport(), self.state.config.data_root):
+            return
 
         def _worker(rep: ProgressReporter) -> dict[str, Any]:
             added: list[str] = []
@@ -3520,6 +3556,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, {"ok": True, "report": report})
                 return
 
+            if path.startswith("/api/saves/auto"):
+                self._send_json(HTTPStatus.OK, self._change_auto_backups(path, body))
+                return
+
             if path == "/api/saves/look-at-start":
                 with self.state.edit_config() as cfg:
                     cfg.look_for_saves_at_start = body.get("on") is True
@@ -3917,6 +3957,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             if path == "/api/mods/install-staged":
                 stage_id = str(body.get("stage_id") or "").strip()
                 is_dry = bool(body.get("dry_run", False))
+                if not is_dry and self._not_backed_up(body, transport, data_root):
+                    return
                 lock_ctx = (
                     contextlib.nullcontext()
                     if is_dry
@@ -3953,6 +3995,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
 
             if path == "/api/mods/toggle":
                 is_dry = bool(body.get("dry_run", False))
+                if not is_dry and self._not_backed_up(body, transport, data_root):
+                    return
                 lock_ctx = (
                     contextlib.nullcontext()
                     if is_dry
@@ -3976,6 +4020,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
 
             if path == "/api/mods/rollback":
                 is_dry = bool(body.get("dry_run", True))
+                if not is_dry and self._not_backed_up(body, transport, data_root):
+                    return
                 lock_ctx = (
                     contextlib.nullcontext()
                     if is_dry
@@ -4098,6 +4144,8 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
 
             if path == "/api/mods/profile-apply":
                 is_dry = bool(body.get("dry_run", True))
+                if not is_dry and self._not_backed_up(body, transport, data_root):
+                    return
                 lock_ctx = (
                     contextlib.nullcontext()
                     if is_dry
@@ -4553,6 +4601,7 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True, "dry_run": is_dry, "snapshot_id": name, "only_backup_of": only})
             return
         if path == "/api/saves/restore":
+            one_game = str(body.get("snapshot_id") or "").startswith("Auto_")
             self._send_json(
                 HTTPStatus.OK,
                 {
@@ -4560,13 +4609,13 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     "dry_run": is_dry,
                     "snapshot_id": str(body.get("snapshot_id") or "demo"),
                     "pre_restore_snapshot_id": "pre_restore_demo",
-                    "total_files": 14,
-                    "restored_files": 14,
+                    "total_files": 6 if one_game else 14,
+                    "restored_files": 6 if one_game else 14,
                     "total_bytes": 18 * 1024**2,
                     "targets": [
                         {"label": "Hades", "target_path": "C:\\Users\\Player\\Saved Games\\Hades", "files": 8},
                         {"label": "Stardew Valley", "target_path": "C:\\Users\\Player\\AppData\\Roaming\\StardewValley", "files": 6},
-                    ],
+                    ][1 if one_game else 0:],
                     "safety_steps": ["Confirm no games running", "Verify SHA-256", "Create pre_restore backup"],
                 },
             )
@@ -4973,6 +5022,7 @@ def run_web_console(
     if not demo:
         note_open_window()
         note_starting()
+        state.auto_backups.start()
     url = state.mint_launch_url()
     print(f"Ally Companion is running on 127.0.0.1:{state.port} (this computer only). Press Ctrl+C to close.")
     if open_app:

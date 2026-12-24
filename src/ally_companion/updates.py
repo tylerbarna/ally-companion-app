@@ -298,7 +298,8 @@ def status(install: Install | None = None) -> dict[str, Any]:
         "ok": True,
         "version": __version__,
         "newest": newest,
-        "available": is_newer(newest, __version__),
+        # Someone who goes back with a later version does not want to hear about that one every day.
+        "available": is_newer(newest, __version__) and newest != read_json(config_dir() / "config.json").get("left_version"),
         "news": str(memory.get("news") or ""),
         "size": int(memory.get("size") or 0),
         "checked_at": memory.get("checked_at") or 0,

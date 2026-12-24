@@ -1205,6 +1205,39 @@ __ICON_CSS__
         </div>
       </article>
 
+      <article class="card stack" id="autoCard">
+        <div class="row-between"><h2 style="margin:0;">Automatic Backups</h2><span class="pill" id="autoPill"></span></div>
+        <p class="muted" id="autoIntro" style="margin:0;" role="status">Reading the settings...</p>
+        <div class="stack" id="autoControls" hidden>
+          <div class="row"><button class="btn primary" id="autoGamesBtn" type="button">Choose Games</button><button class="btn" id="autoNowBtn" type="button">Back Up These Now</button></div>
+          <div id="autoQueue" class="stack" style="gap:6px;" hidden></div>
+          <div class="row" style="align-items:end;">
+            <label class="field" style="flex:1 1 200px;">How often
+              <select id="autoEverySelect"><option value="open">Each time the app opens</option><option value="3h">Every 3 hours</option><option value="12h">Every 12 hours</option><option value="day">Once a day</option><option value="week">Once a week</option></select>
+            </label>
+            <label class="field" style="flex:1 1 160px;">Most space on the handheld (GB)
+              <input id="autoLimitInput" type="number" min="0" max="100000" step="0.5" placeholder="No limit">
+            </label>
+            <label class="field" style="flex:1 1 220px;">When that is not enough
+              <select id="autoDeleteSelect"><option value="warn">Only tell me</option><option value="remove">Remove the oldest automatic backups</option></select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="check-label"><input id="autoModsChk" type="checkbox"> Back up a game's saves before its mods change, and keep that backup</label>
+            <select id="autoModsDaysSelect" style="inline-size:auto;" aria-label="How long to keep the backup from before a mod change"><option value="1">for 1 day</option><option value="7">for 7 days</option><option value="30">for 30 days</option><option value="0">forever</option></select>
+          </div>
+          <div class="row" id="autoHereRow" style="align-items:end;" hidden>
+            <label class="field" style="flex:1 1 200px;">Most space for the copies on this computer (GB)
+              <input id="autoHereLimitInput" type="number" min="0" max="100000" step="0.5" placeholder="No limit">
+            </label>
+            <label class="field" style="flex:1 1 220px;">When that is not enough
+              <select id="autoHereDeleteSelect"><option value="warn">Only tell me</option><option value="remove">Remove the oldest automatic copies here</option></select>
+            </label>
+          </div>
+          <p class="muted" style="margin:0;">Only your chosen games are backed up, and only when their saves changed and no game is running. Ally Companion has to be open on this computer or on the handheld. Your saves themselves are only read. The newest good backup of each game always stays, and so do backups you made yourself.</p>
+        </div>
+      </article>
+
       <div class="grid">
         <article class="card">
           <div class="row-between" style="margin-bottom:8px;">
@@ -2097,11 +2130,31 @@ __ICON_CSS__
     <input id="restoreSearchInput" type="search" placeholder="Search games" aria-label="Search games">
     <div class="save-list" id="restoreList" role="group" aria-label="Games to restore" style="max-block-size:min(45vh,420px);"></div>
     <p class="muted" id="restoreNotes" style="margin:0; white-space:pre-line;" hidden></p>
+    <p id="restoreMods" class="banner" style="margin:0; white-space:normal; overflow-wrap:anywhere;" role="status" hidden></p>
     <div class="row" id="restoreBusy" role="status" hidden><span class="spinner" aria-hidden="true"></span><span>Setting your current saves aside, then restoring. Keep the handheld on.</span></div>
     <div class="row-between">
       <button class="btn" id="restoreCancelBtn" type="button">Cancel</button>
       <button class="btn primary" id="restoreGoBtn" type="button">Restore</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="autoGamesDialog" aria-labelledby="autoGamesTitle">
+  <div class="stack">
+    <h2 id="autoGamesTitle" style="margin:0;">Back up by itself</h2>
+    <p style="margin:0;">Tick the games whose saves should be backed up automatically. Games that are not online need it most.</p>
+    <div class="row"><input id="autoSearchInput" type="search" placeholder="Search games" aria-label="Search games" style="flex:1 1 180px;"><button class="btn compact" id="autoOfflineBtn" type="button">Tick games not fully online</button></div>
+    <div class="save-list" id="autoGamesList" role="group" aria-label="Games to back up automatically" style="max-block-size:min(45vh,420px);"></div>
+    <div class="row-between"><button class="btn" id="autoGamesCancelBtn" type="button">Cancel</button><button class="btn primary" id="autoGamesSaveBtn" type="button">Save</button></div>
+  </div>
+</dialog>
+
+<dialog id="noBackupDialog" aria-labelledby="noBackupTitle">
+  <div class="stack">
+    <h2 id="noBackupTitle" style="margin:0;">The saves were not backed up</h2>
+    <p id="noBackupText" style="margin:0; overflow-wrap:anywhere;"></p>
+    <p style="margin:0;">Nothing was changed yet. Change the mods without a backup of the saves?</p>
+    <div class="row-between"><button class="btn" id="noBackupCancelBtn" type="button">Cancel</button><button class="btn danger" id="noBackupGoBtn" type="button">Go On Without a Backup</button></div>
   </div>
 </dialog>
 
@@ -5820,6 +5873,7 @@ function fmtAgo(epoch) {
 
 function openSavesPage() {
   loadSnapshots();
+  loadAuto(true);
   if (!saveScan) loadSaveList();
 }
 
@@ -5836,6 +5890,10 @@ function forgetSaves() {
   document.getElementById("saveIntro").textContent = SAVE_INTRO;
   document.getElementById("snapshotsBody").innerHTML = `<tr><td colspan="6">${waiting("Reading your backups...")}</td></tr>`;
   document.getElementById("copyRow").hidden = true;
+  auto = null;
+  autoAsked += 1;
+  document.getElementById("autoControls").hidden = true;
+  document.getElementById("autoIntro").textContent = "Reading the settings...";
   updateSaveButtons();
   // After the page has taken in the new handheld.
   if (!document.getElementById("tab-saves").hidden) Promise.resolve().then(openSavesPage);
@@ -6083,7 +6141,194 @@ document.getElementById("saveList").addEventListener("change", (e) => {
 });
 
 /* --- Saves, Snapshots & Cloud Sync --- */
-const BACKUP_KINDS = { ludusavi: "Your games", chosen_saves: "Single saves you picked", native_folders: "Your save folders", emudeck_zip: "Emulator saves", zip_archive: "Backup file", pre_restore: "Safety copy from before a restore" };
+/* --- Automatic backups. The settings belong to the handheld, so every computer shows the same ones. --- */
+let auto = null;
+let autoAsked = 0;
+let autoTimer = null;
+const autoPick = new Set();
+const AUTO_STATES = { waiting: "Waiting", running: "Backing up", done: "Backed up", nothing: "Nothing to do", later: "Later", missing: "No saves found", skipped: "Skipped", failed: "Not backed up" };
+const names3 = (list) => `${list.slice(0, 3).map(saveTitle).join(", ")}${list.length > 3 ? ` and ${list.length - 3} more` : ""}`;
+
+async function loadAuto(fresh = false) {
+  if (getCapState("saves") !== "ready") return;
+  const asked = ++autoAsked;
+  try {
+    const res = await api(`/api/saves/auto${fresh ? "?fresh=1" : ""}`);
+    if (asked === autoAsked) useAuto(res);
+  } catch (err) {
+    if (asked === autoAsked) document.getElementById("autoIntro").textContent = err.message;
+  }
+}
+
+function useAuto(res) {
+  const wasRunning = auto && auto.running;
+  auto = res;
+  renderAuto();
+  clearTimeout(autoTimer);
+  if (auto.running) autoTimer = setTimeout(loadAuto, 1200);
+  else if (wasRunning) loadSnapshots(true);
+}
+
+function autoIntro() {
+  if (!auto.known) return `The handheld did not answer, so it is not known whether automatic backups are on. ${auto.problem}`;
+  const s = auto.settings;
+  const by = auto.changed_by && auto.changed_at ? ` Last changed on ${auto.changed_by}, ${fmtAgo(auto.changed_at)}.` : "";
+  const off = auto.reachable ? "" : " The handheld does not answer right now. Changes need a connection.";
+  const clean = auto.cleanup;
+  const full = !clean ? "" : clean.removed.length ? ` ${clean.removed.length === 1 ? "1 old automatic backup was" : `${clean.removed.length} old automatic backups were`} removed.`
+    : clean.still_over_by ? ` The automatic backups use more than your limit: ${fmtGib(clean.total_bytes)}.` : clean.over_limit ? ` The automatic backups use ${fmtGib(clean.total_bytes)}, which is more than your limit. Nothing was removed.` : "";
+  const alone = clean ? [...new Set(clean.left_alone.map((c) => c.why))] : [];
+  const note = (clean && clean.note ? ` ${clean.note}` : "") + (alone.length ? ` The app leaves ${clean.left_alone.length === 1 ? "1 automatic backup" : `${clean.left_alone.length} automatic backups`} alone: ${alone.slice(0, 2).join("; ")}.` : "")
+    + (auto.run_problem ? ` The last try did not work: ${auto.run_problem}` : auto.reachable && auto.problem ? ` ${auto.problem}` : "");
+  return (s.games.length ? `${names3(s.games)}.` : "No game is chosen, so nothing is backed up by itself.") + full + note + by + off;
+}
+
+function renderAuto() {
+  const pill = document.getElementById("autoPill");
+  const on = Boolean(auto.known && auto.settings.games.length);
+  pill.textContent = !auto.known ? "Not known" : on ? `On for ${auto.settings.games.length} ${auto.settings.games.length === 1 ? "game" : "games"}` : "Off";
+  pill.className = `pill ${on ? "ok" : ""}`;
+  document.getElementById("autoIntro").textContent = autoIntro();
+  document.getElementById("autoControls").hidden = !auto.known;
+  if (!auto.known) return;
+  const s = auto.settings;
+  const set = (id, value) => { const el = document.getElementById(id); if (document.activeElement !== el || el.tagName === "SELECT") el.value = value; };
+  set("autoEverySelect", s.every);
+  set("autoLimitInput", s.limit_mb ? s.limit_mb / 1000 : "");
+  set("autoDeleteSelect", s.may_delete ? "remove" : "warn");
+  set("autoModsDaysSelect", String(s.mods_keep_days));
+  document.getElementById("autoModsChk").checked = s.before_mods;
+  document.getElementById("autoModsDaysSelect").disabled = !s.before_mods || !auto.reachable;
+  for (const id of ["autoGamesBtn", "autoEverySelect", "autoLimitInput", "autoDeleteSelect", "autoModsChk"]) document.getElementById(id).disabled = !auto.reachable;
+  document.getElementById("autoNowBtn").disabled = !auto.reachable || !on || auto.running;
+  document.getElementById("autoGamesBtn").classList.toggle("primary", !on);
+  const here = auto.here;
+  document.getElementById("autoHereRow").hidden = !here || !here.always;
+  if (here) {
+    set("autoHereLimitInput", here.limit_mb ? here.limit_mb / 1000 : "");
+    set("autoHereDeleteSelect", here.may_delete ? "remove" : "warn");
+  }
+  const box = document.getElementById("autoQueue");
+  const queue = auto.running ? auto.queue : auto.queue.filter((q) => ["failed", "missing", "later", "done", "skipped"].includes(q.state) && !(q.state === "later" && q.why.startsWith("It is backed up when")));
+  box.hidden = !queue.length;
+  const hadFocus = box.contains(document.activeElement);
+  box.innerHTML = queue.map((q) => `<div class="row-between"><span style="min-width:0;overflow-wrap:anywhere;"><strong>${esc(saveTitle(q.game))}</strong>${q.why ? `<br><span class="muted">${esc(q.why)}</span>` : ""}</span><span class="row"><span class="pill ${q.state === "done" ? "ok" : ["failed", "missing"].includes(q.state) ? "warn" : ""}">${q.state === "running" ? '<span class="spinner" aria-hidden="true"></span>' : ""}${AUTO_STATES[q.state] || ""}</span>${auto.running && q.state === "waiting" ? `<button class="btn compact" type="button" data-auto-skip="${esc(q.game)}" aria-label="Skip ${esc(saveTitle(q.game))}">Skip</button>` : ""}</span></div>`).join("");
+  if (hadFocus) (box.querySelector("button") || document.getElementById("autoGamesBtn")).focus();
+}
+
+function autoPlanText(plan, where) {
+  const n = plan.could_delete.length;
+  return (n ? `With this choice, ${n === 1 ? "1 automatic backup is" : `${n} automatic backups are`} removed ${where} at the next run (${fmtGib(plan.frees_bytes)}): ${names3([...new Set(plan.could_delete.map((c) => c.game))])}.` : `Right now nothing would be removed ${where}. The automatic backups use ${fmtGib(plan.total_bytes)}.`)
+    + (plan.note ? `\n\n${plan.note}` : "")
+    + "\n\nLater, the oldest automatic backups are removed whenever they use more than your limit. A removed backup can't be brought back. Your saves, the newest good backup of each game, backups you keep forever and backups you made yourself always stay.";
+}
+
+async function changeAuto(changes, here = false, confirmed = false) {
+  try {
+    const res = await api("/api/saves/auto", { method: "POST", body: { changes, here, confirmed } });
+    if (res.confirm) {
+      openConfirm("Remove old automatic backups?", "Allow", autoPlanText(res.confirm, here ? "from this computer" : "from the handheld"), () => changeAuto(changes, here, true));
+      confirmDlg.addEventListener("close", () => renderAuto(), { once: true });
+    } else {
+      autoAsked += 1;
+      useAuto(res);
+    }
+  } catch (err) {
+    showBanner(err.message, true);
+    renderAuto();
+  }
+}
+
+const gbToMb = (el) => Math.max(0, Math.round((Number(el.value) || 0) * 1000));
+document.getElementById("autoEverySelect").addEventListener("change", (e) => changeAuto({ every: e.target.value }));
+document.getElementById("autoLimitInput").addEventListener("change", (e) => changeAuto({ limit_mb: gbToMb(e.target) }));
+document.getElementById("autoDeleteSelect").addEventListener("change", (e) => changeAuto({ may_delete: e.target.value === "remove" }));
+document.getElementById("autoModsChk").addEventListener("change", (e) => changeAuto({ before_mods: e.target.checked }));
+document.getElementById("autoModsDaysSelect").addEventListener("change", (e) => changeAuto({ mods_keep_days: Number(e.target.value) }));
+document.getElementById("autoHereLimitInput").addEventListener("change", (e) => changeAuto({ limit_mb: gbToMb(e.target) }, true));
+document.getElementById("autoHereDeleteSelect").addEventListener("change", (e) => changeAuto({ may_delete: e.target.value === "remove" }, true));
+document.getElementById("autoNowBtn").addEventListener("click", async (e) => {
+  e.currentTarget.disabled = true;
+  try {
+    await api("/api/saves/auto/run", { method: "POST", body: { games: auto.settings.games } });
+  } catch (err) {
+    showBanner(err.message, true);
+  }
+  await loadAuto();
+});
+document.getElementById("autoQueue").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-auto-skip]");
+  if (!btn) return;
+  btn.disabled = true;
+  const game = btn.dataset.autoSkip;
+  try {
+    const res = await api("/api/saves/auto/skip", { method: "POST", body: { game } });
+    const now = res.queue.find((q) => q.game === game);
+    if (now && now.state !== "waiting" && now.state !== "skipped") showBanner(`The backup of ${saveTitle(game)} had already started, so it is finished.`);
+  } catch (err) {
+    showBanner(err.message, true);
+  }
+});
+
+const autoDlg = document.getElementById("autoGamesDialog");
+function renderAutoGames() {
+  const q = document.getElementById("autoSearchInput").value.trim().toLowerCase();
+  const known = new Set(saveScan.games.map((g) => g.name));
+  const gone = [...autoPick].filter((name) => !known.has(name)).map((name) => ({ name, cloud: null }));
+  document.getElementById("autoGamesList").innerHTML = [...saveScan.games.filter((g) => !g.settings_only), ...gone].filter((g) => saveTitle(g.name).toLowerCase().includes(q)).map((g) =>
+    `<div class="save-item"><label class="save-row" style="grid-template-columns:auto minmax(0,1fr) auto;"><span class="with-cover"><input type="checkbox" data-auto-game="${esc(g.name)}"${autoPick.has(g.name) ? " checked" : ""}${g.files === 0 ? " disabled" : ""}>${coverBox({ ...gameByName(g.name), name: g.name })}</span><span class="save-name">${esc(saveTitle(g.name))}${g.files === 0 ? ' <span class="muted" style="font-weight:400;">Kept in the Windows registry. Use Back Up for it.</span>' : ""}</span>${g.cloud ? cloudPill(g.cloud) : '<span class="muted">Not found last time</span>'}</label></div>`
+  ).join("") || '<p class="muted" style="padding:14px;margin:0;">No games match.</p>';
+  showCovers();
+  document.getElementById("autoGamesSaveBtn").textContent = autoPick.size ? `Save ${autoPick.size} ${autoPick.size === 1 ? "Game" : "Games"}` : "Save, None Chosen";
+}
+document.getElementById("autoGamesBtn").addEventListener("click", async () => {
+  if (!saveScan) await loadSaveList();
+  if (!saveScan) {
+    showBanner("The app looks for your saves first. Then you can choose the games.");
+    await chooseSavesToBackUp();
+  }
+  if (!saveScan) return;
+  autoPick.clear();
+  auto.settings.games.forEach((name) => autoPick.add(name));
+  document.getElementById("autoSearchInput").value = "";
+  renderAutoGames();
+  autoDlg.showModal();
+});
+document.getElementById("autoSearchInput").addEventListener("input", renderAutoGames);
+document.getElementById("autoOfflineBtn").addEventListener("click", () => {
+  saveScan.games.filter((g) => g.files && !g.settings_only && !["steam", "xbox"].includes(g.cloud.state)).forEach((g) => autoPick.add(g.name));
+  renderAutoGames();
+});
+document.getElementById("autoGamesList").addEventListener("change", (e) => {
+  const name = e.target.dataset.autoGame;
+  if (e.target.checked) autoPick.add(name); else autoPick.delete(name);
+  document.getElementById("autoGamesSaveBtn").textContent = autoPick.size ? `Save ${autoPick.size} ${autoPick.size === 1 ? "Game" : "Games"}` : "Save, None Chosen";
+});
+document.getElementById("autoGamesCancelBtn").addEventListener("click", () => autoDlg.close());
+document.getElementById("autoGamesSaveBtn").addEventListener("click", async () => {
+  autoDlg.close();
+  await changeAuto({ games: [...autoPick] });
+});
+
+/* Changes mods. If the saves could not be backed up first, nothing was changed yet and the person decides. */
+const noBackupDlg = document.getElementById("noBackupDialog");
+async function changeMods(path, opts) {
+  try {
+    return await api(path, opts);
+  } catch (err) {
+    if (!err.data || !err.data.backup_failed) throw err;
+    document.getElementById("noBackupText").textContent = err.message;
+    noBackupDlg.returnValue = "";
+    noBackupDlg.showModal();
+    await new Promise((resolve) => noBackupDlg.addEventListener("close", resolve, { once: true }));
+    if (noBackupDlg.returnValue !== "go") throw new Error("Stopped. No mod was changed.");
+    return api(path, { ...opts, body: { ...opts.body, without_backup: true } });
+  }
+}
+document.getElementById("noBackupCancelBtn").addEventListener("click", () => noBackupDlg.close(""));
+document.getElementById("noBackupGoBtn").addEventListener("click", () => noBackupDlg.close("go"));
+
+const BACKUP_KINDS = { automatic: "Automatic backup", ludusavi: "Your games", chosen_saves: "Single saves you picked", native_folders: "Your save folders", emudeck_zip: "Emulator saves", zip_archive: "Backup file", pre_restore: "Safety copy from before a restore" };
 
 const COPY_WORDS = { yes: "Yes", different: "A different one", no: "No" };
 
@@ -6135,6 +6380,7 @@ document.getElementById("copyAlwaysChk").addEventListener("change", async (e) =>
   try {
     const res = await api("/api/saves/copy-always", { method: "POST", body: { on: box.checked } });
     if (backupsInfo && backupsInfo.copies) backupsInfo.copies.always = res.always;
+    loadAuto();
   } catch (err) {
     showBanner(err.message, true);
   } finally {
@@ -6248,6 +6494,13 @@ async function deleteBackup(btn) {
   }
 }
 
+function autoKeepText(s) {
+  const why = s.reason === "mods" ? "before a mod change" : "";
+  const keep = s.forever ? "kept forever" : s.keep_until ? `kept until ${fmtDay(s.keep_until)}` : "";
+  const text = [why, keep].filter(Boolean).join(", ");
+  return text ? `(${text})` : "";
+}
+
 async function loadSnapshots(quiet = false) {
   if (getCapState("saves") !== "ready") return;
   const asked = savesOf;
@@ -6272,12 +6525,12 @@ async function loadSnapshots(quiet = false) {
       const delBtn = s.kind === "ludusavi" ? "" : `<button class="btn compact" type="button" data-delete-snap="${esc(s.snapshot_id)}" data-delete-what="${esc(kind)}" data-delete-when="${esc(fmtLocalTime(s.created_at))}">Delete</button>`;
       const names = s.games || [];
       return `<tr>
-        <td title="${esc(s.snapshot_id)}"><strong>${esc(BACKUP_KINDS[s.kind] || s.kind)}</strong><br><span class="muted" style="font-size:0.8rem;">${esc(names.slice(0, 3).map(saveTitle).join(", "))}${names.length > 3 ? ` and ${names.length - 3} more` : ""}</span></td>
+        <td title="${esc(s.snapshot_id)}"><strong>${esc(BACKUP_KINDS[s.kind] || s.kind)}</strong>${s.kind === "automatic" ? ` <span class="muted">${esc(autoKeepText(s))}</span>` : ""}<br><span class="muted" style="font-size:0.8rem;">${esc(names.slice(0, 3).map(saveTitle).join(", "))}${names.length > 3 ? ` and ${names.length - 3} more` : ""}</span></td>
         <td>${esc(fmtLocalTime(s.created_at))}</td>
         <td>${esc(s.game_count)} ${Number(s.game_count) === 1 ? "game" : "games"} · ${esc(s.file_count)} files</td>
         <td>${fmtGib(s.size_bytes)}</td>
         ${copyState ? `<td>${COPY_WORDS[copyState[s.snapshot_id]] || "No"}</td>` : ""}
-        <td><div class="row">${restBtn}${dlBtn}${delBtn}</div></td>
+        <td><div class="row">${restBtn}${dlBtn}${s.kind === "automatic" ? `<button class="btn compact" type="button" data-keep-snap="${esc(s.snapshot_id)}" data-keep="${s.forever ? "" : "1"}">${s.forever ? "Don't Keep Forever" : "Keep Forever"}</button>` : ""}${delBtn}</div></td>
       </tr>`;
     }).join("") || '<tr><td colspan="6" class="muted">No backups yet. Choose your games above to make the first one.</td></tr>';
     return true;
@@ -6311,6 +6564,16 @@ async function openRestore(snapId, when) {
   search.hidden = games.size < 8;
   renderRestore();
   restoreDlg.showModal();
+  const modsEl = document.getElementById("restoreMods");
+  modsEl.hidden = true;
+  const snap = ((backupsInfo && backupsInfo.snapshots) || []).find((s) => s.snapshot_id === snapId);
+  if (!snap || !Array.isArray(snap.mods)) return;
+  // Only a hint, so a restore does not wait for it.
+  const { changed } = await api("/api/saves/auto/mods", { method: "POST", body: { snapshot_id: snapId } }).catch(() => ({}));
+  if (!changed || !restoreInfo || restoreInfo.snapId !== snapId) return;
+  const parts = [["Not on now", changed.missing], ["New since then", changed.added], ["Another version now", changed.other_version]].filter(([, list]) => list.length);
+  modsEl.textContent = `Your mods have changed since this backup. ${parts.map(([what, list]) => `${what}: ${names3(list)}.`).join(" ")} A save may need the mods it was made with.`;
+  modsEl.hidden = !parts.length;
 }
 
 function renderRestore() {
@@ -6374,6 +6637,18 @@ document.getElementById("snapshotsBody").addEventListener("click", async (e) => 
   }
   const delBtn = e.target.closest("button[data-delete-snap]");
   if (delBtn) { await deleteBackup(delBtn); return; }
+  const keepBtn = e.target.closest("button[data-keep-snap]");
+  if (keepBtn) {
+    keepBtn.disabled = true;
+    try {
+      await api("/api/saves/auto/keep", { method: "POST", body: { snapshot_id: keepBtn.dataset.keepSnap, forever: Boolean(keepBtn.dataset.keep) } });
+      await loadSnapshots();
+    } catch (err) {
+      showBanner(err.message, true);
+      keepBtn.disabled = false;
+    }
+    return;
+  }
   const dlBtn = e.target.closest("button[data-dl-snap]");
   if (dlBtn) {
     fetchFromHandheld(dlBtn, "snapshot", "save_backups", dlBtn.dataset.dlSnap, dlBtn.dataset.dlSnap);
@@ -6708,7 +6983,7 @@ document.getElementById("installedModsBody").addEventListener("change", async (e
   if (!sw || !g) return;
   sw.disabled = true;
   try {
-    await api("/api/mods/toggle", {
+    await changeMods("/api/mods/toggle", {
       method: "POST",
       body: modBody(g, { mod_name: sw.dataset.modToggle, action: sw.checked ? "enable" : "disable" }),
     });
@@ -6734,7 +7009,7 @@ document.getElementById("installedModsBody").addEventListener("click", (e) => {
     `Remove ${modName}?`, "Remove",
     "Its files are backed up first. You can bring it back from Profiles & Undo.",
     async () => {
-      await api("/api/mods/toggle", { method: "POST", body: modBody(g, { mod_name: modName, action: "remove" }) });
+      await changeMods("/api/mods/toggle", { method: "POST", body: modBody(g, { mod_name: modName, action: "remove" }) });
       showBanner(`Removed ${modName}. You can undo this from Profiles & Undo.`);
       await loadInstalledModsForSelected();
     }
@@ -6913,7 +7188,7 @@ document.getElementById("fomodNextInstallBtn").addEventListener("click", async (
   btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>Adding...</span>`;
   try {
     const { afterInstall } = fomodSession;
-    const res = await api("/api/mods/install-staged", {
+    const res = await changeMods("/api/mods/install-staged", {
       method: "POST",
       body: {
         stage_id: fomodSession.stage_id,
@@ -7014,7 +7289,7 @@ function reviewStagedMod(staged, g, afterInstall = async () => {}) {
       `Add ${staged.mod_name} to ${g.name}?`, "Add Mod",
       `File: ${staged.archive}\nGoes to: ${staged.target_mod_dir}\nContains: ${countFiles(staged.file_count)} (${fmtGib(staged.total_bytes)})\n\n${staged.warning ? `${staged.warning}\n\n` : ""}${hasKnownModTool(g) ? "" : `The app does not know whether ${g.name} looks for mods there. Check the mod's own page first.\n\n`}Any files it replaces are backed up first.`,
       async () => {
-        const out = await api("/api/mods/install-staged", {
+        const out = await changeMods("/api/mods/install-staged", {
           method: "POST",
           body: {
             stage_id: staged.stage_id,
@@ -7195,7 +7470,7 @@ function renderCatalog() {
 }
 
 async function followPackageJob(path, body) {
-  const started = await api(path, { method: "POST", body });
+  const started = await changeMods(path, { method: "POST", body });
   packageBusy.jobId = started.job.job_id;
   return followJob(packageBusy.jobId, (j) => {
     Object.assign(packageBusy, { pct: Math.round(Number(j.progress_pct || 0)), text: `${j.message || "Working"}...` });
@@ -7377,7 +7652,7 @@ async function loadModProfilesAndRollbacks() {
     const baks = (bakRes.backups || []).slice(0, 10);
     const verbs = { install: "Added", remove: "Removed", rollback: "Undid", enable: "Turned on", disable: "Turned off" };
     document.getElementById("modRollbacksBox").innerHTML = baks.map((b) =>
-      `<div class="mod-row"><div class="grow"><strong>${esc(`${verbs[b.action] || "Changed"} ${b.mod_name || "files"}`)}</strong><div class="muted">${esc([b.game_name, fmtLocalTime(b.created_at), `${Number(b.file_count || 0)} files`].filter(Boolean).join(" · "))}</div></div><button class="btn compact" type="button" data-rollback-id="${esc(b.backup_id)}">Undo</button></div>`
+      `<div class="mod-row"><div class="grow"><strong>${esc(`${verbs[b.action] || "Changed"} ${b.mod_name || "files"}`)}</strong><div class="muted">${esc([b.game_name, fmtLocalTime(b.created_at), `${Number(b.file_count || 0)} files`].filter(Boolean).join(" · "))}</div></div><button class="btn compact" type="button" data-rollback-id="${esc(b.backup_id)}" data-rollback-game="${esc(b.game_name || "")}">Undo</button></div>`
     ).join("") || '<div class="muted">Nothing to undo yet.</div>';
   } catch (err) {
     showBanner(err.message, true);
@@ -7418,7 +7693,7 @@ document.getElementById("modProfilesBox").addEventListener("click", async (e) =>
       `Switch to '${pName}'?`, "Switch",
       `Turns on: ${(prev.to_enable || []).join(", ") || "nothing"}\nTurns off: ${(prev.to_disable || []).join(", ") || "nothing"}\n${resultNotes(prev)}`,
       async () => {
-        const out = await api("/api/mods/profile-apply", {
+        const out = await changeMods("/api/mods/profile-apply", {
           method: "POST",
           body: { game_id: g.id || "", game_name: g.name, install_dir: g.install_dir || "", adapter: g.adapter || "generic", profile_name: pName, dry_run: false },
         });
@@ -7444,7 +7719,7 @@ document.getElementById("modRollbacksBox").addEventListener("click", async (e) =
       "Undo this change?", "Undo",
       `Puts ${prev.file_count} files back the way they were. This also gets a backup, so you can undo it.`,
       async () => {
-        const out = await api("/api/mods/rollback", { method: "POST", body: { backup_id: bid, dry_run: false } });
+        const out = await changeMods("/api/mods/rollback", { method: "POST", body: { backup_id: bid, game_name: btn.dataset.rollbackGame, dry_run: false } });
         showResult(`Put ${out.restored_count} files back.`, out);
         await loadInstalledModsForSelected();
       }

@@ -2,6 +2,19 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.2.0
+
+Saves can now be backed up by themselves.
+
+- **Automatic Backups,** on the **Saves** page: choose the games and how often. The list shows which games Steam or Xbox already keep online. It is off until you choose a game.
+- **It stays out of the way:** only saves that changed are backed up, and never while a game is running. A list shows what is waiting, done, or did not work, and you can skip a game.
+- **A limit for the space:** the app tells you when the automatic backups use more. If you allow it, it removes the oldest ones, and shows you first which ones would go. The newest good backup of each game always stays, and so do backups you made yourself. Your saves are only ever read.
+- **Before mods change,** the app can back up that game's saves and keep the backup for 1, 7 or 30 days, or forever. If that does not work, it asks you before it changes anything. From the phone, nothing is changed then.
+- **Which mods were on** is noted with each automatic backup. When you restore one, the app says if your mods are different now.
+- **From any of your computers:** the settings are kept on the handheld, so each computer shows the same ones.
+
+Ally Companion has to be open, on a computer or on the handheld, for a backup to run.
+
 ## 1.1.4
 
 Clearer answers when a connection breaks or something goes wrong.

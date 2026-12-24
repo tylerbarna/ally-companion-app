@@ -229,6 +229,15 @@ HELP_SECTIONS: list[dict[str, Any]] = [
                 ),
             },
             {
+                "question": "Can it back up my saves by itself?",
+                "answer": (
+                    "Yes. Open Saves and choose the games under Automatic Backups. It runs while Ally "
+                    "Companion is open on a computer or the handheld, and waits while you play. Your "
+                    "saves are only read. Old automatic backups are removed only if you allow it, and "
+                    "the newest good one of each game always stays."
+                ),
+            },
+            {
                 "question": "What does Sync Now do?",
                 "answer": (
                     "It makes the app's settings the same on this computer and the handheld. It doesn't copy "
@@ -386,7 +395,7 @@ You can look around before you connect anything: choose **Preview Mode** in the 
 
 ## What you can do
 
-- **Saves:** see which games Steam or Xbox already keep online and which they don't. Back up the ones you choose, and restore them later.
+- **Saves:** see which games Steam or Xbox already keep online and which they don't. Back up the ones you choose, by hand or automatically, and restore them later.
 - **Mods:** search for mods and add them, with an undo. The app knows the mod tools for Stardew Valley, Balatro, Cyberpunk 2077, Baldur's Gate 3, Celeste, Hollow Knight and many games that use BepInEx. Games with online anti-cheat are locked, because mods could get your account banned.
 - **Storage:** move Steam games between drives, or pack away the ones you aren't playing. Change a memory card to the format Xbox games need: the app copies your files off, erases the card and puts them back.
 - **Screenshots and clips:** look through them and download them to your computer.

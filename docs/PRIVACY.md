@@ -7,7 +7,7 @@ This is about the Ally Companion app for computers and handhelds, and its phone 
 - There is no account, no advertising and no tracking. The people who make this app get no data from it.
 - Your saves, games, screenshots and settings go only between your own devices.
 - **By itself, the app contacts one address on the internet:** once a day it asks GitHub which version is the newest. You can turn this off.
-- If you let the app look for changed saves each time it opens, that can load a newer list of games from GitHub too. It is off until you turn it on.
+- If you let the app look for changed saves each time it opens, or turn on automatic backups, that can load a newer list of games from GitHub too. It is off until you turn it on.
 - Apart from that, this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 ## The daily look for a new version
@@ -26,7 +26,7 @@ A new version is downloaded only after you choose **Update Now**.
 | When you | The app contacts | They see |
 | :--- | :--- | :--- |
 | Update the app | GitHub | Which files are downloaded |
-| Look for saves, or back them up, when the free program Ludusavi is installed | GitHub, by Ludusavi itself | That a newer list of games is downloaded. Not which games or saves you have |
+| Look for saves, or back them up, also automatically, when the free program Ludusavi is installed | GitHub, by Ludusavi itself | That a newer list of games is downloaded. Not which games or saves you have |
 | Look for mods, add them, or check them for updates | Nexus Mods, Thunderstore, GitHub, smapi.io | The game, your search words, or the names of the mods. Your Nexus key goes only to Nexus Mods |
 | Turn on game info and open a game | Steam's store or Wikipedia | The name of that game |
 | Install a helper, such as Moonlight or Tailscale | Windows' own installer, or GitHub | Which program is downloaded |

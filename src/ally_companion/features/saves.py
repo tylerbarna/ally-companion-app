@@ -747,10 +747,12 @@ for entry in sorted(_safe_listdir(backup_dir)):
                     "games": [str(f.get("label") or "") for f in folders if isinstance(f, dict) and f.get("label")],
                     "incomplete": [
                         str(f["label"]) for f in folders
-                        if isinstance(f, dict) and f.get("label") and (meta.get("skipped_files") or f.get("file_count") == 0)
+                        if isinstance(f, dict) and f.get("label") and (meta.get("skipped_files") or meta.get("registry_left_out") or meta.get("links_left_out") or f.get("file_count") == 0)
                     ],
                     "path": full,
                 })
+                if snapshots[-1]["kind"] == "automatic":
+                    snapshots[-1].update({k: meta.get(k) for k in ("reason", "keep_until", "forever", "mods", "registry_left_out", "links_left_out")})
                 if snapshots[-1]["kind"] != "pre_restore":
                     for label in snapshots[-1]["games"]:
                         _note_backup(label, _epoch(snapshots[-1]["created_at"]), snapshots[-1]["kind"] == "chosen_saves")

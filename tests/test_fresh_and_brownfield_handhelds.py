@@ -1260,6 +1260,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(r_dry.returncode, 0, r_dry.stderr or r_dry.stdout)
+            self.assertTrue(r_dry.stdout.strip().startswith("{"), f"no plan came back: {r_dry.stdout!r}, {r_dry.stderr!r}")
             dry_json = json.loads(r_dry.stdout)
             self.assertFalse(dry_json["cryptography_installed"])
             self.assertEqual(dry_json["firewall_rule"]["profile"], "Private")

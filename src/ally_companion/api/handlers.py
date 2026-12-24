@@ -17,7 +17,7 @@ import time
 import urllib.parse
 import urllib.request
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -25,7 +25,8 @@ from typing import TYPE_CHECKING, Any
 
 from .. import __version__
 from ..config import CompanionConfig, save_config
-from ..features import sd_formatter
+from ..device_lock import device_operation
+from ..features import auto_runs, sd_formatter
 from ..features.battery import get_battery_and_sleep_diagnostics
 from ..features.capabilities import (
     NeedsHandheldError,
@@ -61,7 +62,7 @@ from ..features.rescue import (
     is_protected_process,
     list_closable_games_and_launchers,
 )
-from ..features.save_picker import back_up_found, without_left_out
+from ..features.save_picker import back_up_found, load_scan, without_left_out
 from ..features.saves import (
     list_save_snapshots,
     preview_or_restore_save_snapshot,
@@ -2229,6 +2230,9 @@ class MobileApiRequestHandler(BaseHTTPRequestHandler):
                 )
                 self._send_json(HTTPStatus.OK, out)
                 return
+            listed = list_mod_backups(tx, preferred_data_root=data_root).get("backups") or []
+            changed = next((b for b in listed if b.get("backup_id") == backup_id), {})
+            self._back_up_before_mods(client, tx, data_root, str(changed.get("game_name") or ""))
             with self.state.lock_manager.acquire("mods.rollback", holder=self._holder_label(client)):
                 out = rollback_mod_backup_via_transport(
                     tx,
@@ -3115,6 +3119,32 @@ class MobileApiRequestHandler(BaseHTTPRequestHandler):
             fn=_push_worker,
         )
 
+    def _back_up_before_mods(
+        self, client: AuthenticatedClient, tx: Any, data_root: str, game: str, install_dir: str = "", adapter: str = "generic",
+        *, locked: bool = False,
+    ) -> None:
+        """Back up the saves first, if that is on. The phone cannot ask what to do when it fails, so then nothing changes."""
+        cfg = self.state.config
+
+        @contextlib.contextmanager
+        def lock() -> Iterator[None]:
+            mine = contextlib.nullcontext() if locked else self.state.lock_manager.acquire("saves.auto", holder=self._holder_label(client))
+            with mine, device_operation(tx, "saves.auto"):
+                yield
+
+        try:
+            auto_runs.before_mods(
+                tx, game, mods=lambda: auto_runs.mods_in(tx, install_dir, adapter) if install_dir else None,
+                known_names=[g["name"] for g in (load_scan(cfg)["scan"] or {}).get("games") or []],
+                preferred_data_root=data_root, custom_emulation_root=cfg.custom_emulation_root or None, lock=lock,
+            )
+        except OperationLockedError:
+            raise
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise SafetyViolationError(
+                f"{exc} No mod was changed. On the computer you can go on without a backup, or turn it off under Saves."
+            ) from exc
+
     def _handle_mod_game_route(
         self,
         *,
@@ -3172,6 +3202,7 @@ class MobileApiRequestHandler(BaseHTTPRequestHandler):
                 validate_single_folder_name(mod_name, "mod name")
                 self._send_json(HTTPStatus.OK, {"ok": True, "action": f"{action}d", "mod": mod_name})
                 return
+            self._back_up_before_mods(client, tx, data_root, game_name, install_dir, adapter)
             with self.state.lock_manager.acquire("mods.toggle", holder=self._holder_label(client)):
                 out = toggle_or_remove_mod_via_transport(
                     tx,
@@ -3214,6 +3245,7 @@ class MobileApiRequestHandler(BaseHTTPRequestHandler):
                 )
                 self._send_json(HTTPStatus.OK, out)
                 return
+            self._back_up_before_mods(client, tx, data_root, game_name, install_dir, adapter)
             with self.state.lock_manager.acquire("mods.remove", holder=self._holder_label(client)):
                 out = toggle_or_remove_mod_via_transport(
                     tx,
@@ -3308,6 +3340,7 @@ class MobileApiRequestHandler(BaseHTTPRequestHandler):
                 return
 
             def _install_worker(reporter: ProgressReporter) -> dict[str, Any]:
+                self._back_up_before_mods(client, tx, data_root, game_name, install_dir, adapter, locked=True)
                 reporter.update(pct=15.0, stage="extracting", message=f"Installing mod into {game_name}")
                 out_inst = install_mod_via_transport(
                     tx,
@@ -3457,6 +3490,7 @@ class MobileApiRequestHandler(BaseHTTPRequestHandler):
 
         def work(reporter: ProgressReporter) -> dict[str, Any]:
             added: list[str] = []
+            self._back_up_before_mods(client, tx, data_root, game_name, install_dir, adapter, locked=True)
             for n, package in enumerate(packages):
                 label, start = package["name"].replace("_", " "), 100.0 * n / len(packages)
 

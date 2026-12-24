@@ -8,7 +8,7 @@ The first time, the page may show **Turn On Mods**. Choose it once. If you never
 
 - **No account and no key.** Mods come as `.zip` or `.7z` files, and most sites let you download them for free.
 - **A mod loader, for most games.** This is a small program that makes the game read mods, such as SMAPI for Stardew Valley. If it's missing, the page says so.
-- **A backup of your saves.** On the **Saves** page, choose **Find My Saves**, tick the game and back it up.
+- **A backup of your saves.** On the **Saves** page, choose **Find My Saves**, tick the game and back it up. To have this done before every change, tick **Back up a game's saves before its mods change** under **Automatic Backups** there.
 
 ## The Mods page
 

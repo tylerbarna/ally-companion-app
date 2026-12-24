@@ -1679,6 +1679,7 @@ print(json.dumps({"ok": True, "disk_free": disk_free, "items": items, "unsupport
     return clean_items, disk_free, unsupported
 
 
+AUTO_HERE_FILE = "auto_backup_here.json"
 LUDUSAVI_MIRROR_FOLDER = "Ludusavi"
 _LUDUSAVI_INCOMING_FOLDER = "Ludusavi.incoming"
 
@@ -2050,6 +2051,13 @@ def sync_save_snapshots(
         to_upload = []
     elif direction == "to_handheld":
         to_download = []
+    # What a clean-up removed on one side does not come back from the other by itself.
+    to_download = [name for name in to_download if name not in removed_automatic_copies(device_dir)]
+    if direction == "both" and any(name.startswith("Auto_") for name in to_upload):
+        from .features.auto_runs import read_state
+
+        gone_there = set(read_state(transport)["done"]["removed"])
+        to_upload = [name for name in to_upload if name not in gone_there]
 
     already_synced: list[str] = []
     conflicts: list[dict[str, str]] = []
@@ -2346,6 +2354,13 @@ def _this_computers_saves(cfg: CompanionConfig, config_directory: Path | None) -
     return device_dir / "Saves", device_dir / LUDUSAVI_MIRROR_FOLDER
 
 
+def removed_automatic_copies(device_dir: Path) -> set[str]:
+    """Automatic backups that the clean-up on this computer removed."""
+    with contextlib.suppress(OSError, ValueError, AttributeError, TypeError):
+        return set(json.loads((device_dir / AUTO_HERE_FILE).read_text(encoding="utf-8")).get("removed") or [])
+    return set()
+
+
 def copies_on_this_computer(
     listing: dict[str, Any], *, cfg: CompanionConfig, config_directory: Path | None = None
 ) -> dict[str, Any]:
@@ -2358,6 +2373,7 @@ def copies_on_this_computer(
     on_handheld: set[str] = set()
     state: dict[str, str] = {}
     marks: dict[str, str] = {}
+    removed = removed_automatic_copies(saves_dir.parent)
     for snap in listing.get("snapshots") or []:
         name = str(snap.get("snapshot_id") or "")
         on_handheld.add(name)
@@ -2370,9 +2386,8 @@ def copies_on_this_computer(
                     here[game] = hashlib.sha256(mapping.read_bytes()).hexdigest()
             same = [game for game in here if here[game] == marks.get(str(game))]
             state[name] = "yes" if len(same) == len(snap.get("games") or []) else "different" if here else "no"
-        else:
-            copied = saves_dir / name
-            state[name] = _copy_state(copied, snap)
+        elif name not in removed:
+            state[name] = _copy_state(saves_dir / name, snap)
     only_here = 0
     with contextlib.suppress(OSError):
         only_here += sum(

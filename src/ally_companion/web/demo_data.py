@@ -245,7 +245,10 @@ def new_demo_old_backups() -> list[dict[str, Any]]:
             "game_count": len(games), "file_count": files, "games": games,
         }
 
+    automatic = one("Auto_sample", "automatic", 1, ["Stardew Valley"], 6, 4 * 1024**2)
+    automatic |= {"reason": "mods", "forever": False, "keep_until": int(datetime.now().astimezone().timestamp()) + 6 * 86400, "mods": []}
     return [
+        automatic,
         one("EmuDeckSaves_sample.zip", "emudeck_zip", 9, ["EmuDeck Saves"], 12, 256 * 1024),
         one("pre_restore_sample", "pre_restore", 16, ["Stardew Valley"], 6, 4 * 1024**2),
     ]

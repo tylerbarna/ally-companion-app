@@ -440,6 +440,7 @@ const waiting = (text) => text;
 const els = {}; const document = {getElementById: (id) => els[id] ||= {hidden: false}};
 const SAVE_INTRO = "start"; const savePick = new Set(["Hades"]); const savePartPick = new Map();
 let savesOf = 0, saveScan = null, lastBackups = {Hades: {}}, saveListLoading = null, asked = 0;
+const loadAuto = () => {}; let auto = null, autoAsked = 0;
 const updateSaveButtons = () => {}, loadSnapshots = () => { asked += 1; }, showBanner = () => {};
 const useSaveScan = (s) => { saveScan = s; }; const answers = [];
 const api = () => new Promise((resolve) => answers.push(resolve));

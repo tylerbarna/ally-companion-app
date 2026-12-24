@@ -68,7 +68,7 @@ _DRAWN = {
 _SHOWN_ON: dict[str, tuple[str, ...]] = {
     "layout-dashboard": ("tabbtn-overview",),
     "hard-drive": ("tabbtn-storage", "previewSdNtfsBtn"),
-    "save": ("tabbtn-saves", "backupEmudeckSavesBtn", "travelBackupSavesBtn", "backupSavesBtn", "wizBackupNowBtn", "saveModProfileBtn", "backupControllerBtn"),
+    "save": ("tabbtn-saves", "backupEmudeckSavesBtn", "travelBackupSavesBtn", "backupSavesBtn", "wizBackupNowBtn", "autoNowBtn", "saveModProfileBtn", "backupControllerBtn"),
     "puzzle": ("tabbtn-mods",),
     "gamepad-2": ("tabbtn-emulation", "gamepadNavBtn", "toggleGamepadTesterBtn"),
     "cast": ("tabbtn-streaming",),
@@ -96,7 +96,7 @@ _SHOWN_ON: dict[str, tuple[str, ...]] = {
     "plane": ("openTravelCheckBtn",),
     "life-buoy": ("openRescueBtn",),
     "copy": ("copyThemeCodeBtn", "reportCopyBtn", "copyRemoveRemoteBtn"),
-    "clipboard-list": ("reportBtn",),
+    "clipboard-list": ("reportBtn", "autoGamesBtn"),
     "eye-off": ("hideSelectedGameBtn", "hideTailscaleCardBtn"),
 }
 

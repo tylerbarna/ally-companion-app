@@ -20,9 +20,10 @@ from typing import Any
 from unittest import mock
 
 from ally_companion.config import CompanionConfig, load_config
-from ally_companion.features import saves
+from ally_companion.features import auto_runs, saves
 from ally_companion.safety import SafetyViolationError
 from ally_companion.sync import (
+    AUTO_HERE_FILE,
     NEVER_SYNCED_CONFIG_FIELDS,
     copies_on_this_computer,
     sync_save_snapshots,
@@ -139,6 +140,21 @@ class CopyTests(_Case):
         self.assertEqual(len(left), 3)
         self.assertIn("20200104-000000", left)
         self.assertTrue((device / "Ludusavi.previous" / "20200101-000000" / "Other").is_dir())
+
+    def test_what_a_clean_up_removed_does_not_come_back_by_itself(self) -> None:
+        for name in ("Auto_1", "Auto_2"):
+            self.folder(name, "automatic", "Hades")
+        self.copy("to_computer")
+        device = Path(self.copies()["folder"])
+        shutil.rmtree(device / "Saves" / "Auto_1")  # removed here
+        (device / AUTO_HERE_FILE).write_text(json.dumps({"removed": ["Auto_1"]}), encoding="utf-8")
+        shutil.rmtree(self.there / "Auto_2")  # removed there
+        note = {"format": 1, "removed": ["Auto_2"]}
+        with mock.patch.object(auto_runs, "read_state", lambda _tx: auto_runs._state({"done": note})):
+            out = self.copy("both")
+        self.assertEqual((out["downloaded"], out["uploaded"]), ([], []))
+        self.assertNotIn("Auto_1", self.copies()["state"])  # so the page does not ask for a copy of it
+        self.assertEqual(self.copy("to_handheld")["uploaded"], ["Auto_2"])  # asked for by the person
 
     def test_a_damaged_copy_is_seen_and_replaced(self) -> None:
         with zipfile.ZipFile(self.there / "EmuDeckSaves_1.zip", "w") as zf:

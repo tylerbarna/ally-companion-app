@@ -40,6 +40,15 @@ Backups are kept on the handheld. **Copy to This Computer** keeps them on your c
 
 Tick **Look for changed saves each time the app opens** if the app should tell you by itself which games need a new backup. It only looks. Whether to back up stays your choice.
 
+**Automatic Backups** makes backups by itself. Choose the games and how often: each time the app opens, every 3 or 12 hours, once a day, or once a week.
+
+- It runs while Ally Companion is open on a computer or on the handheld, and waits while a game is running. Only saves that changed are backed up. Each backup is a separate one with its date, so you can go back to an earlier day.
+- The settings are kept on the handheld, so you can change them from any computer that manages it.
+- Set the most space the automatic backups may use. The app tells you when they use more. If you choose **Remove the oldest automatic backups**, it first shows which ones would go. The newest good backup of each game always stays, and so do backups you made yourself or chose to **Keep Forever**.
+- It can also back up a game's saves before its mods change. When you restore such a backup, the app says if your mods are different now.
+- Saves that a game keeps in the Windows registry can't be backed up this way. Use **Back Up** for those. Emulator folders that are links to another place are not included either. The app names them.
+- If a file is in use, the app tries once more an hour later, and then at the next regular time.
+
 ### Mods
 
 Choose a game, then add `.zip` or `.7z` files by dragging them in or choosing **Add Mod**. Turn mods on and off, save sets of them as profiles, and undo changes. Games with anti-cheat are locked. For games under **Other games** the app does not know how mods work: it can only copy files into a Mods folder, which many games ignore, so follow the instructions on the mod's own page. See [Mod Manager](MOD_MANAGER.md).

@@ -133,6 +133,8 @@ import {
 /** Listing the saves of 105 games took 38 seconds on a real handheld; without this, a request ends after 15. */
 const PREVIEW_TIMEOUT_MS = 300_000;
 const MOD_PREVIEW_TIMEOUT_MS = 300_000;
+// The saves may be backed up first.
+const MOD_CHANGE_TIMEOUT_MS = 300_000;
 const MOD_SEARCH_TIMEOUT_MS = 45_000;
 
 export class CompanionApiError extends Error {
@@ -856,6 +858,7 @@ export class CompanionApiClient {
       schema: z.object({ ok: z.boolean() }),
       body: { mod_name: modName, action },
       extraHeaders: confirmHeaders,
+      timeoutMs: MOD_CHANGE_TIMEOUT_MS,
     });
   }
 
@@ -873,6 +876,7 @@ export class CompanionApiClient {
       schema: z.object({ ok: z.boolean() }),
       body: { mod_name: modName, dry_run: false },
       extraHeaders: confirmHeaders,
+      timeoutMs: MOD_CHANGE_TIMEOUT_MS,
     });
   }
 
@@ -949,6 +953,7 @@ export class CompanionApiClient {
       schema: z.object({ ok: z.boolean() }),
       body: {},
       extraHeaders: confirmHeaders,
+      timeoutMs: MOD_CHANGE_TIMEOUT_MS,
     });
   }
 

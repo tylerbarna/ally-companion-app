@@ -29,6 +29,7 @@ _SCAN_SNIPPET = r"""
 import glob, re, subprocess
 emu_roots = %s
 force_native = %s
+only = json.loads(%s)
 skipped, links = [], []
 
 def _stat(p):
@@ -38,16 +39,28 @@ def _stat(p):
     except OSError:
         return None
 
-out = {"engine": "native_folders", "ludusavi_json": "", "error": "", "files": {}, "registry": []}
+out = {"engine": "native_folders", "ludusavi_json": "", "error": "", "files": {}, "registry": [], "unknown": []}
+
+def _ask_ludusavi(names):
+    proc = subprocess.run(
+        [ludusavi, "backup", "--preview", "--api", *(["--", *names] if names else [])],
+        text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=900,
+    )
+    data = json.loads(proc.stdout)
+    return data.get("games") or {}, (data.get("errors") or {}).get("unknownGames") or [], proc.returncode
+
 ludusavi = None if force_native else _find_ludusavi()
 if ludusavi:
     out["engine"] = "ludusavi"
     try:
-        proc = subprocess.run(
-            [ludusavi, "backup", "--preview", "--api"],
-            text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=900,
-        )
-        games = json.loads(proc.stdout).get("games") or {}
+        games, unknown, code = _ask_ludusavi(only)
+        # One name it does not know, and Ludusavi looks at no game at all. So it is asked again without that name.
+        if only and unknown:
+            out["unknown"] = [n for n in only if n in unknown]
+            only = [n for n in only if n not in unknown]
+            games, unknown, code = _ask_ludusavi(only) if only else ({}, [], 0)
+        if code and not games and (only or unknown):
+            raise ValueError(f"it stopped with code {code}")
         for name, info in games.items():
             if str(info.get("decision") or "").lower() == "ignored":
                 continue
@@ -69,9 +82,12 @@ else:
             out["files"][label] = [r for r in rows if r]
 
 emulators = []
+out["emulator_folders"] = [os.path.join(root, "saves").replace("\\", "/") for root in emu_roots]
 for root in emu_roots:
     emulators.extend(_stat(f[0]) for f in _scan_save_tree(os.path.join(root, "saves"), skipped, links)[0])
 out["emulators"] = [r for r in emulators if r]
+# These are not followed, so a backup of the emulators has to name them.
+out["emulators_left_out"] = [p for p in links + [s["path"] for s in skipped] if any(p.startswith(r) for r in emu_roots)] if emulators else []
 
 out["steam"] = {}
 steam_roots = [os.path.join(os.environ.get("ProgramFiles(x86)", ""), "Steam")]
@@ -95,10 +111,18 @@ _COPY_SNIPPET = r"""
 import re
 backup_dir = %s
 folders_in = %s
+prefix, extra = json.loads(%s)
+whole_only = extra.pop("whole_only", False)
+
+def _leads_elsewhere(path):
+    # OneDrive marks its normal files like links too. Only a real link or junction has this bit in its tag.
+    st = os.lstat(path)
+    return os.path.islink(path) or bool(getattr(st, "st_reparse_tag", 0) & 0x20000000)
 
 def _hash(path):
     h = hashlib.sha256()
-    with open(path, "rb") as fh:
+    with open(path, "r+b") as fh:
+        os.fsync(fh.fileno())  # so that a power cut later cannot leave a list of files that are empty
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
@@ -107,7 +131,7 @@ skipped, folders, snap_dir, snap_id = [], [], "", ""
 try:
     os.makedirs(backup_dir, exist_ok=True)
     _require_free_space(backup_dir, sum(int(f["bytes"]) for f in folders_in))
-    snap_id = _unique_stamp_name(backup_dir, "ChosenSaves")
+    snap_id = _unique_stamp_name(backup_dir, prefix)
     snap_dir = os.path.join(backup_dir, snap_id)
     os.makedirs(snap_dir)
     for idx, item in enumerate(folders_in):
@@ -117,13 +141,12 @@ try:
         for rel in item["files"]:
             src = os.path.join(root, *rel.split("/"))
             dst = os.path.join(snap_dir, key, *rel.split("/"))
-            if _is_link(src) or not os.path.isfile(src):
+            if not os.path.isfile(src) or _leads_elsewhere(src):
                 skipped.append({"path": src, "reason": "it is no longer there"})
                 continue
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             try:
                 size, digest = _copy_stable(src, lambda: open(dst, "wb"))
-                shutil.copystat(src, dst)
             except OSError as exc:
                 if exc.errno == errno.ENOSPC:
                     raise
@@ -133,6 +156,12 @@ try:
                 continue
             if _hash(dst) != digest:
                 raise OSError(f"The backup copy of {src} failed verification.")
+            try:
+                shutil.copystat(src, dst)  # last, because a read-only file could not be opened above
+            except OSError as exc:
+                skipped.append({"path": src, "reason": str(exc)})
+                os.remove(dst)
+                continue
             records.append({"rel_path": rel, "bytes": size, "sha256": digest})
         if records:
             folders.append({
@@ -141,13 +170,15 @@ try:
             })
     if not folders:
         raise OSError("None of the chosen saves could be copied.")
+    if skipped and whole_only:
+        raise OSError("Some files are still in use, so there is no new backup.")
     manifest = {
         "snapshot_id": snap_id, "kind": "chosen_saves",
         "created_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "total_games": len({f["label"] for f in folders}),
         "total_files": sum(f["file_count"] for f in folders),
         "total_bytes": sum(f["total_bytes"] for f in folders),
-        "skipped_files": skipped, "folders": folders,
+        "skipped_files": skipped, "folders": folders, **extra,
     }
     tmp = os.path.join(snap_dir, "snapshot_manifest.json.tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
@@ -362,8 +393,14 @@ def build_save_list(raw: dict[str, Any]) -> dict[str, Any]:
             "settings_only": False,
             "cloud": {"state": "none", "label": "No cloud copy found", "detail": "Emulators do not upload saves by themselves."},
             "saves": [],
+            "left_out": sorted(str(p).replace("\\", "/") for p in raw.get("emulators_left_out") or []),
+            "paths": [r[0] for r in emulators],
+            "mark": hashlib.sha256(json.dumps(sorted(emulators)).encode()).hexdigest()[:24],
         })
-    return {"ok": True, "engine": raw.get("engine") or "", "games": games, "scanned_at": int(time.time())}
+    return {
+        "ok": True, "engine": raw.get("engine") or "", "games": games, "scanned_at": int(time.time()),
+        "emulator_folders": raw.get("emulator_folders") or [], "unknown": raw.get("unknown") or [],
+    }
 
 
 def find_saves(
@@ -372,8 +409,9 @@ def find_saves(
     preferred_data_root: str = "",
     custom_emulation_root: str | None = None,
     force_native: bool = False,
+    only: Iterable[str] = (),
 ) -> dict[str, Any]:
-    """List every game's saves on the handheld. Reads only; writes nothing."""
+    """List every game's saves on the handheld, or quickly those of the games in ``only``. Reads only; writes nothing."""
     env = discover_environment(
         transport, preferred_data_root=preferred_data_root, custom_emulation_root=custom_emulation_root
     )
@@ -382,7 +420,10 @@ def find_saves(
         + REMOTE_WIN_LONG_PATH_PREAMBLE
         + "\nenable_remote_win_long_paths()\n"
         + FIND_LUDUSAVI_SNIPPET
-        + _SCAN_SNIPPET % (json.dumps(env.emulation_roots), repr(bool(force_native)))
+        + _SCAN_SNIPPET % (
+            json.dumps(env.emulation_roots), repr(bool(force_native)),
+            repr(json.dumps([n for n in only if n != EMULATOR_ENTRY])),
+        )
     )
     started = time.monotonic()
     raw = _run(transport, code, 1000, "Your saves could not be listed.")
@@ -407,13 +448,13 @@ def for_display(scan: dict[str, Any], skip: Iterable[str] = ()) -> dict[str, Any
     left_out = set(skip)
     games = [
         {
-            **game,
+            **{k: v for k, v in game.items() if k not in ("paths", "mark", "left_out")},
             "selected": game["name"] not in left_out,
             "saves": [{k: v for k, v in save.items() if k != "paths"} for save in game["saves"]],
         }
         for game in scan.get("games") or []
     ]
-    return {**scan, "games": games}
+    return {**{k: v for k, v in scan.items() if k != "emulator_folders"}, "games": games}
 
 
 def _scan_path(cfg: CompanionConfig) -> Path:
@@ -507,13 +548,10 @@ def back_up_chosen(
         backup_dir = _saves_backup_dir(env.backup_root)
         if not backup_dir:
             raise SafetyViolationError("Could not find a safe backup folder.")
-        code = (
-            REMOTE_SAVE_COPY_SNIPPET
-            + REMOTE_WIN_LONG_PATH_PREAMBLE
-            + "\nenable_remote_win_long_paths()\n"
-            + _COPY_SNIPPET % (json.dumps(backup_dir), json.dumps(folders))
+        out = _run(
+            transport, copy_code(backup_dir, folders, "ChosenSaves"), SAVE_BACKUP_TIMEOUT_SECONDS,
+            "The saves you picked could not be backed up.",
         )
-        out = _run(transport, code, SAVE_BACKUP_TIMEOUT_SECONDS, "The saves you picked could not be backed up.")
         if out.get("ok"):
             saved.extend({"name": n, "files": 0, "bytes": 0} for n in chosen_parts)
         else:
@@ -582,6 +620,35 @@ def back_up_found(
     )
 
 
+def copy_code(backup_dir: str, folders: list[dict[str, Any]], prefix: str, extra: dict[str, Any] | None = None) -> str:
+    """Return the code that copies ``folders`` into a new dated backup. ``extra`` is added to what the backup says about itself."""
+    return (
+        REMOTE_SAVE_COPY_SNIPPET
+        + REMOTE_WIN_LONG_PATH_PREAMBLE
+        + "\nenable_remote_win_long_paths()\n"
+        + _COPY_SNIPPET % (json.dumps(backup_dir), json.dumps(folders), repr(json.dumps([prefix, extra or {}])))
+    )
+
+
+def whole_game(scan: dict[str, Any], game: str) -> list[dict[str, Any]]:
+    """Return every save folder and file that ``scan`` lists for one game."""
+    known = {g["name"]: g for g in scan.get("games") or []}
+    if game not in known:
+        raise SafetyViolationError(f"{game} is not in the list of saves any more. Choose Check Again.")
+    if game == EMULATOR_ENTRY:
+        return _emulator_folders(scan, known[game])
+    return _chosen_folders(known, {game: {s["id"] for s in known[game]["saves"]}})
+
+
+def _emulator_folders(scan: dict[str, Any], entry: dict[str, Any]) -> list[dict[str, Any]]:
+    folders = []
+    for root in scan.get("emulator_folders") or []:
+        files = [p[len(root) + 1:] for p in entry.get("paths") or [] if p.lower().startswith(root.lower() + "/")]
+        if files:
+            folders.append({"game": EMULATOR_ENTRY, "root": root, "files": files, "bytes": entry["bytes"]})
+    return folders
+
+
 def _chosen_folders(known: dict[str, dict[str, Any]], parts: dict[str, set[str]]) -> list[dict[str, Any]]:
     folders: dict[tuple[str, str], dict[str, Any]] = {}
     for name, ids in parts.items():
@@ -604,9 +671,11 @@ __all__ = [
     "back_up_chosen",
     "back_up_found",
     "build_save_list",
+    "copy_code",
     "find_saves",
     "for_display",
     "load_scan",
     "store_scan",
+    "whole_game",
     "without_left_out",
 ]

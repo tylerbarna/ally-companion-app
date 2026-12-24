@@ -14,6 +14,7 @@ from ally_companion.api import handlers
 from ally_companion.api.server import create_mobile_server
 from ally_companion.config import CompanionConfig
 from ally_companion.features.mods import search, sources
+from ally_companion.safety import SafetyViolationError
 from ally_companion.transport.base import CommandResult
 from tests.test_mobile_api import _PinnedMobileClient
 from tests.test_thunderstore_install import _Thunderstore
@@ -113,6 +114,42 @@ class PhoneModTests(unittest.TestCase):
         # Before, a folder was named after the version, like 0.5.12.
         self.assertEqual(folders, ["Steamodded-Steamodded", "just_frostice482-Amulet", "spectralpack-Cryptid"])
         self.assertEqual(list((self.root / "staging").rglob("*.zip")), [])
+
+    def test_saves_are_backed_up_first_and_no_mod_changes_when_that_fails(self) -> None:
+        """The phone cannot ask what to do then, so it says where to go on."""
+        asked: list[str] = []
+
+        def refuse(_tx: object, game: str, **_more: object) -> None:
+            asked.append(game)
+            raise SafetyViolationError("No saves were found.")
+
+        self.mods.mkdir(parents=True)
+        (self.mods / "Map").mkdir()
+        (self.mods / "Map" / "main.lua").write_text("x")
+        before = sorted(p.name for p in self.root.rglob("*") if "Mods" in p.parts)
+        listed = {"backups": [{"backup_id": "b1", "game_name": "Balatro"}]}
+        with (
+            mock.patch.object(handlers.auto_runs, "before_mods", refuse),
+            mock.patch.object(handlers, "list_mod_backups", return_value=listed),
+            mock.patch.object(handlers, "toggle_or_remove_mod_via_transport") as change,
+            mock.patch.object(handlers, "rollback_mod_backup_via_transport") as undo,
+        ):
+            base = "/api/v1/mods/games/2379780"
+            for path, body in (
+                (f"{base}/toggle", {"mod_name": "Map", "action": "disable"}), (f"{base}/remove", {"mod_name": "Map", "dry_run": False}),
+                ("/api/v1/mods/backups/b1/rollback", {"dry_run": False}),
+            ):
+                with self.subTest(path=path):
+                    status, answer = self.phone.request_json("POST", path, body, confirmed=True)
+                    self.assertGreaterEqual(status, 400)
+                    self.assertIn("On the computer you can go on", str(answer))
+            change.assert_not_called()
+            undo.assert_not_called()
+            job = self._finished(self._install(dry_run=False)[1]["job_id"])
+            self.assertEqual(job.status, "failed")
+            self.assertIn("No mod was changed", str(job.error))
+        self.assertEqual(asked, ["Balatro"] * 4)
+        self.assertEqual(sorted(p.name for p in self.root.rglob("*") if "Mods" in p.parts), before)
 
     def test_power_settings_that_cannot_be_read_are_not_shown_as_on_or_off(self) -> None:
         with mock.patch.object(_TempHandheldTransport, "run_powershell", return_value=CommandResult(1, "", "timed out")):
