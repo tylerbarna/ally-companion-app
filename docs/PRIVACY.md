@@ -44,7 +44,7 @@ Settings, keys for pairing, backups and lists of games are kept on your own comp
 
 For **Last Played** and **Time Played**, the app reads Steam's own notes on the handheld. Steam also keeps your friends and other settings in that file. Only the date and the minutes of each game are taken from it.
 
-**Details for a Problem Report** makes a text that you can read first. Nothing is sent unless you copy it somewhere yourself.
+**Details for a Problem Report** makes a text that you can read and change first. Nothing is sent until you choose **Open the Form**. That takes the text to a form on GitHub, and it becomes public only when you submit it there.
 
 ## Questions
 

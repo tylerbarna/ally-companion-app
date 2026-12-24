@@ -1411,7 +1411,7 @@ class AntiCheatEverywhereTests(unittest.TestCase):
                 file.write_bytes(b"x")
                 game, tx, expected = str(Path(tmp) / "Shooter"), _TempHandheldTransport(), place in self.PLACES
                 self.assertIs(discovery.detect_anticheat_binaries_in_dir(game), expected)
-                self.assertEqual(discovery._probe_remote_dirs_for_anticheat(tx, [game]), {game: expected})
+                self.assertEqual(discovery._probe_remote_dirs_for_anticheat(tx, [game]), {game: "found" if expected else "none"})
                 self.assertIs(_probe_remote_mod_context(tx, game, "generic", for_change=True)[1], expected)
 
     def test_setup_cards_count_games_from_every_store(self) -> None:

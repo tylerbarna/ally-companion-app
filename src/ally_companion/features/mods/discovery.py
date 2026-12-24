@@ -137,26 +137,23 @@ def _probe_remote_dirs_for_anticheat(
     install_dirs: list[str],
     *,
     timeout: int = 15,
-) -> dict[str, bool]:
-    """Return which folders contain anti-cheat files. A folder that cannot be checked counts as protected."""
+) -> dict[str, str]:
+    """Say for each folder whether anti-cheat files are "found", there are "none", or it is "unknown"."""
     if not install_dirs:
         return {}
     py = (
         ANTI_CHEAT_SCAN_REMOTE_PY
         + f"\nimport json\ndirs = {json.dumps(install_dirs)}\n"
-        + "answer = {}\nfor d in dirs:\n    unread = []\n    answer[d] = anti_cheat_in(d, unread) or bool(unread)\n"
+        + "answer = {}\nfor d in dirs:\n    unread = []\n    answer[d] = 'found' if anti_cheat_in(d, unread) else 'unknown' if unread else 'none'\n"
         + "print(json.dumps(answer))\n"
     )
     res = transport.run_python(py, timeout=timeout)
-    if not res.ok or not res.stdout.strip():
-        return dict.fromkeys(install_dirs, True)
     try:
-        parsed = json.loads(res.stdout)
-        if isinstance(parsed, dict):
-            return {d: parsed.get(d) is not False for d in install_dirs}
+        parsed = json.loads(res.stdout) if res.ok else {}
     except json.JSONDecodeError:
-        pass
-    return dict.fromkeys(install_dirs, True)
+        parsed = {}
+    answers = parsed if isinstance(parsed, dict) else {}
+    return {d: answers[d] if answers.get(d) in ("found", "none") else "unknown" for d in install_dirs}
 
 
 def classify_moddable_games(
@@ -188,6 +185,7 @@ def classify_moddable_games(
                 "install_dir": cdir,
                 "adapter": normalize_mod_adapter(str(ct.get("adapter") or ""), cname),
                 "has_anticheat_binaries": bool(ct.get("has_anticheat_binaries", False)),
+                "anti_cheat_unknown": bool(ct.get("anti_cheat_unknown", False)),
                 "size_bytes": int(ct.get("size_bytes") or 0),
             })
 
@@ -198,21 +196,22 @@ def classify_moddable_games(
         name = str(g.get("name") or "")
         inst_dir = str(g.get("install_dir") or "")
         has_ac_bins = bool(g.get("has_anticheat_binaries", False))
-        protected = is_anti_cheat_protected(
-            name,
-            inst_dir,
-            has_anticheat_binaries=has_ac_bins,
-        )
+        found = is_anti_cheat_protected(name, inst_dir, has_anticheat_binaries=has_ac_bins)
+        unknown = not found and bool(g.get("anti_cheat_unknown"))
+        protected = found or unknown  # A game that could not be checked stays locked too.
         item = {
             **g,
             "adapter": normalize_mod_adapter(
                 str(g.get("adapter") or ""), name, steam_id_of(g), str(g.get("store") or "")
             ),
             "anti_cheat_protected": protected,
+            "anti_cheat_unknown": unknown,
             "user_excluded": name.lower() in hidden_set or str(g.get("id") or "").lower() in hidden_set,
         }
         if protected or item["user_excluded"]:
-            if protected and has_ac_bins and not is_anti_cheat_protected(name):
+            if unknown:
+                reason = "This game's folder could not be checked for anti-cheat, so it stays locked for now."
+            elif protected and has_ac_bins and not is_anti_cheat_protected(name):
                 reason = "Protected anti-cheat binaries detected in game folder (kept locked for account safety)"
             elif protected:
                 reason = "Protected online/anti-cheat title (kept locked for account safety)"
@@ -255,8 +254,10 @@ def discover_moddable_games(
                 continue
             cdir = str(ct.get("install_dir") or "").strip()
             ct_copy = dict(ct)
-            if bool(ct_copy.get("has_anticheat_binaries")) or remote_ac_map.get(cdir, False):
+            answer = remote_ac_map.get(cdir, "none")
+            if answer == "found":
                 ct_copy["has_anticheat_binaries"] = True
+            ct_copy["anti_cheat_unknown"] = answer == "unknown"
             enriched_custom.append(ct_copy)
 
     return classify_moddable_games(

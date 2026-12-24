@@ -46,7 +46,21 @@ find_python() {
   return 1
 }
 
+# If the computer went off in the middle of an update, the earlier version's own copy goes on with it: it opens the
+# new version once more, and brings the earlier one back if that does not start. See update_helper.py.
+finish_cut_off_update() {
+  local work="$1" py="$2" unfinished='"state": *"(replacing|starting)"'
+  local helper="${work}/helper/ally_companion/__main__.py"
+  if [ -n "${ALLY_COMPANION_UPDATE_RESUMED:-}" ] || [ ! -f "$helper" ]; then return 1; fi
+  if ! grep -Eqs "$unfinished" "${work}/plan.json"; then return 1; fi
+  case "$(ps -axwwo command= 2>/dev/null)" in *"$helper"*) return 1 ;; esac  # it is at work right now
+  export ALLY_COMPANION_UPDATE_RESUMED=1
+  env -u PYTHONPATH "$py" "$helper" --internal-finish-update || true
+  ! grep -Eqs "$unfinished" "${work}/plan.json"
+}
+
 if PY="$(find_python)"; then
+  if finish_cut_off_update "$(cd "$ROOT" && pwd -P)/.ally-companion-update" "$PY"; then exit 0; fi
   exec "$PY" -m ally_companion web --app "$@"
 fi
 

@@ -1,6 +1,7 @@
 """The text a person can paste into a public problem report: what helps to find the cause, and nothing about them.
 
-Nothing is sent anywhere. The page shows the text first, and the person copies it.
+Nothing is sent from here. The page shows the text first. The person then opens the project's form on GitHub with it
+filled in, or copies it, and submits the form there.
 """
 
 from __future__ import annotations
@@ -96,6 +97,17 @@ def _computer() -> str:
     return f"{platform.system()} {platform.release()} {platform.version()} ({platform.machine()})"
 
 
+def form_answers(cfg: CompanionConfig, overview: dict[str, Any] | None) -> dict[str, str]:
+    """The short answers for .github/ISSUE_TEMPLATE/problem.yml, by the names of its fields."""
+    seen = overview or {}
+    where = "The handheld itself" if cfg.resolved_mode() == "local_handheld" else "Mac" if platform.system() == "Darwin" else "Windows PC"
+    return {"version": __version__, "where": where, "handheld": _model(seen)}
+
+
+def _model(seen: dict[str, Any]) -> str:
+    return str((seen.get("handheld_profile") or {}).get("display_name") or (seen.get("hardware") or {}).get("friendly_name") or "")
+
+
 def build_problem_report(
     cfg: CompanionConfig,
     *,
@@ -110,7 +122,7 @@ def build_problem_report(
     """
     seen = overview or {}
     system, hardware = seen.get("system") or {}, seen.get("hardware") or {}
-    profile, link = seen.get("handheld_profile") or {}, seen.get("connection") or {}
+    link = seen.get("connection") or {}
     where = "on the handheld itself" if cfg.resolved_mode() == "local_handheld" else "on a computer"
     states = (seen.get("capabilities") or {}).get("capabilities") or {}
     drives = [
@@ -123,7 +135,7 @@ def build_problem_report(
     ]
     if overview:
         lines += [
-            f"Handheld: {profile.get('display_name') or hardware.get('friendly_name') or 'unknown model'}",
+            f"Handheld: {_model(seen) or 'unknown model'}",
             f"Its Windows: {hardware.get('os_caption') or 'unknown'} {hardware.get('os_build') or ''}".rstrip(),
             f"Connected: {'yes' if (link.get('ok') if connected is None else connected) else 'no'}",
         ]

@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
+import urllib.parse
 import urllib.request
+from pathlib import Path
 from threading import Thread
 from unittest import mock
 
@@ -14,9 +18,11 @@ from ally_companion import __version__
 from ally_companion.config import CompanionConfig
 from ally_companion.problem_report import (
     build_problem_report,
+    form_answers,
     without_private_details,
 )
 from ally_companion.web.server import create_server
+from ally_companion.web.ui import render_console_html
 
 
 class ProblemReportTests(unittest.TestCase):
@@ -112,6 +118,35 @@ class ProblemReportTests(unittest.TestCase):
         )
         self.assertLess(len(report), 3000)
 
+    def test_the_short_answers_fit_the_form_on_github(self) -> None:
+        form = (Path(__file__).resolve().parents[1] / ".github/ISSUE_TEMPLATE/problem.yml").read_text(encoding="utf-8")
+        for mode, system in (("local_handheld", "Windows"), ("remote_ssh", "Darwin"), ("remote_ssh", "Windows")):
+            with mock.patch("ally_companion.problem_report.platform.system", return_value=system):
+                answers = form_answers(CompanionConfig(mode=mode), {"handheld_profile": {"display_name": "ROG Ally X"}})
+            self.assertIn(f"        - {answers['where']}\n", form)
+            self.assertEqual((answers["handheld"], answers["version"]), ("ROG Ally X", __version__))
+        self.assertEqual(form_answers(CompanionConfig(), None)["handheld"], "")
+        for field in (*answers, "more"):
+            self.assertIn(f"    id: {field}\n", form)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_the_form_opens_with_the_text_that_is_on_screen(self) -> None:
+        page = render_console_html("x")
+        start = page.index("function reportFormUrl(")
+        js = page[start:page.index("\n}\n", start) + 3] + """
+const answers = {version: "1.3.4", where: "Mac", handheld: "ROG Ally X"};
+console.log(JSON.stringify(["1.3.4, ROG Ally X\\n- Can't read <name> & 50% + ``` #1", "1.3.4 only", "", "1.3.4 " + "\u00e9\U0001f3ae<x>".repeat(2000) + "newest"].map((t) => reportFormUrl(t, answers))));"""
+        out = subprocess.run(["node", "-"], input=js, capture_output=True, encoding="utf-8", timeout=30, check=True)
+        seen = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)) for u in json.loads(out.stdout)]
+        self.assertEqual(seen[0], {
+            "template": "problem.yml", "version": "1.3.4", "where": "Mac", "handheld": "ROG Ally X",
+            "more": "```text\n1.3.4, ROG Ally X\n- Can't read <name> & 50% + ''' #1\n```",
+        })
+        self.assertNotIn("handheld", seen[1])  # the person took it out
+        self.assertEqual(seen[2], {"template": "problem.yml", "where": "Mac"})
+        self.assertTrue(seen[3]["more"].endswith("newest\n```") and "(This part did not fit.)" in seen[3]["more"])
+        self.assertTrue(all(len(u) < 4600 and u.startswith("https://github.com/tylerbarna/ally-companion-app/issues/new?") for u in json.loads(out.stdout)))
+
     def test_the_page_gets_it_without_asking_the_handheld(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"ALLY_COMPANION_CONFIG_DIR": tmp}):
             asked = mock.Mock(side_effect=AssertionError("the handheld was asked"))
@@ -123,7 +158,9 @@ class ProblemReportTests(unittest.TestCase):
                         with mock.patch.object(state, "make_transport", asked), urllib.request.urlopen(urllib.request.Request(
                             f"http://127.0.0.1:{state.port}/api/problem-report", data=b'{"messages": ["No answer from 192.0.2.7"]}',
                             headers={"X-Ally-Token": state.token, "Content-Type": "application/json"}), timeout=60) as resp:
-                            report = json.loads(resp.read())["report"]
+                            answer = json.loads(resp.read())
+                            report = answer["report"]
+                            self.assertEqual(answer["form"]["version"], __version__)
                     finally:
                         server.shutdown()
                         server.server_close()

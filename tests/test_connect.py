@@ -437,7 +437,7 @@ class TheRealScript(WithKey):
         codes = [line for line in self.shown() if re.fullmatch(r"[A-Z2-9]{4}-[A-Z2-9]{4}", line)]
         self.assertEqual(len(set(codes)), 3)
         self.assertIn(pending.code, codes)
-        self.assertEqual(side.status()["stage"], "choose")
+        self.until(side, "choose")  # the window is there a moment before the helper reports it
         self.press(pending.code)
         self.assertEqual(pending.wait(30)["status"], "done")
         self.assertEqual(self.program.wait(20), 0, self.program.stderr and self.program.stderr.read()[-800:])
@@ -481,7 +481,7 @@ class TheRealScript(WithKey):
             self.shown()
             self.press(pending.code)
             self.assertIn("Replace them", self.shown())
-            self.assertEqual(side.status()["stage"], "replace")
+            self.until(side, "replace")
             self.press(answer)
             if ends == "denied":
                 with self.assertRaisesRegex(SafetyViolationError, "keeps its own settings"):

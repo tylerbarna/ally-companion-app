@@ -105,14 +105,6 @@ __ICON_CSS__
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.88rem;
   }
-  pre.code-block {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-small);
-    padding: 12px;
-    overflow-x: auto;
-    margin: 6px 0;
-  }
 
   :where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), .btn) {
     font-family: inherit;
@@ -2451,11 +2443,12 @@ __ICON_CSS__
   <div class="stack">
     <h1 id="reportTitle" style="margin:0; font-size:1.2rem;">Details for a Problem Report</h1>
     <p class="muted" style="margin:0;">Nothing has been sent. The app took out names, addresses and keys, but everyone can read a report, so look it over. You can change the text here.</p>
+    <p class="muted" style="margin:0;"><strong>Open the Form</strong> takes this text to a form on GitHub. Say there what happened, then submit it. You need a free GitHub account.</p>
     <textarea id="reportText" rows="14" spellcheck="false" aria-label="Details to copy" style="width:100%; font-family:ui-monospace, monospace; font-size:0.86rem;"></textarea>
     <div class="row" style="justify-content:flex-end;">
       <form method="dialog" style="margin:0;"><button class="btn" value="cancel" type="submit">Close</button></form>
-      <a class="btn" href="https://github.com/tylerbarna/ally-companion-app/issues/new/choose" target="_blank" rel="noopener noreferrer">Open the Report Page</a>
-      <button class="btn primary" id="reportCopyBtn" type="button">Copy</button>
+      <button class="btn" id="reportCopyBtn" type="button">Copy</button>
+      <a class="btn primary" id="reportFormLink" href="https://github.com/tylerbarna/ally-companion-app/issues/new?template=problem.yml" target="_blank" rel="noopener noreferrer">Open the Form</a>
     </div>
   </div>
 </dialog>
@@ -3736,7 +3729,9 @@ function renderModsSidebar() {
   const excl = stateCache.excluded || [];
   document.getElementById("excludedSummary").textContent = `Locked or hidden (${excl.length})`;
   document.getElementById("excludedList").innerHTML = excl.map((e) => {
-    const actionEl = e.anti_cheat_protected
+    const actionEl = e.anti_cheat_unknown
+      ? `<button class="btn compact" type="button" data-check-again>Try Again</button>`
+      : e.anti_cheat_protected
       ? `<span class="pill warn">Anti-cheat</span>`
       : `<button class="btn compact" type="button" data-unexclude-name="${esc(e.name)}">Restore</button>`;
     return `<div class="row-between"><span><strong>${esc(e.name)}</strong><br><span style="font-size:0.82rem;">${esc(e.exclude_reason)}</span></span>${actionEl}</div>`;
@@ -6178,12 +6173,31 @@ async function deployHandheldApp(older) {
   }
 }
 
+let reportAnswers = {};
+/* The address of the form on GitHub with this text filled in. GitHub refuses very long ones. Then the middle is left out: the
+   start says what is in use, and the end is the newest message. */
+function reportFormUrl(text, answers) {
+  const query = (more) => new URLSearchParams([["template", "problem.yml"],
+    ...Object.entries(answers).filter(([k, v]) => v && (k === "where" || text.includes(v))), // what the person took out stays out
+    ["more", more]]).toString().replace(/\+/g, "%20");
+  const letters = Array.from(text.trim().replace(/```/g, "'''"));
+  // As a code block, because GitHub would hide words such as <name>.
+  const part = (n) => n >= letters.length ? letters.join("") : `${letters.slice(0, n / 2).join("")}\n(This part did not fit.)\n${letters.slice(-n / 2).join("")}`;
+  const block = (n) => letters.length ? `\`\`\`text\n${part(n)}\n\`\`\`` : "";
+  let n = letters.length;
+  while (n > 2 && query(block(n)).length > 4400) n = Math.floor(n * 0.9);
+  return `https://github.com/tylerbarna/ally-companion-app/issues/new?${query(block(n))}`;
+}
+document.getElementById("reportFormLink").addEventListener("click", (e) => {
+  e.currentTarget.href = reportFormUrl(document.getElementById("reportText").value, reportAnswers);
+});
 document.getElementById("reportBtn").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
   btn.disabled = true;
   try {
     const res = await api("/api/problem-report", { method: "POST", body: { messages: shownErrors, connected: isConnected } });
     document.getElementById("reportText").value = res.report;
+    reportAnswers = res.form || {};
     document.getElementById("reportCopyBtn").textContent = "Copy";
     document.getElementById("reportDialog").showModal();
   } catch (err) {
@@ -8276,9 +8290,14 @@ document.getElementById("hideSelectedGameBtn").addEventListener("click", async (
 });
 
 document.getElementById("excludedList").addEventListener("click", async (e) => {
-  const btn = e.target.closest("button[data-unexclude-name]");
+  const btn = e.target.closest("button[data-unexclude-name], button[data-check-again]");
   if (!btn) return;
   btn.disabled = true;
+  if ("checkAgain" in btn.dataset) {
+    await refreshAll(true);
+    btn.disabled = false;
+    return;
+  }
   try {
     await api("/api/mods/unexclude", { method: "POST", body: { name: btn.dataset.unexcludeName } });
     await refreshAll(true);

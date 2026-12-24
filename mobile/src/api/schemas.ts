@@ -459,6 +459,8 @@ export const ExcludedGameEntrySchema = z.object({
   name: z.string(),
   reason: z.enum(['anti_cheat_locked', 'user_hidden']),
   can_unexclude: z.boolean(),
+  // True when the folder could not be looked through. Apps before 1.3.4 do not send it.
+  anti_cheat_unknown: z.boolean().optional(),
 });
 export type ExcludedGameEntry = z.infer<typeof ExcludedGameEntrySchema>;
 

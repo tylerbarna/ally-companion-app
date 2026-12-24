@@ -150,7 +150,7 @@ from ..pairing_wizard import (
     mask_secret_key,
     run_local_preflight,
 )
-from ..problem_report import build_problem_report
+from ..problem_report import build_problem_report, form_answers
 from ..provisioning import deploy_local_app_to_handheld, inspect_handheld_local_app_status
 from ..safety import (
     SafetyViolationError,
@@ -3696,14 +3696,16 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                     seen = self.state._cached_overview
                 demo = self.state.demo_mode and self.state.transport_override is None
                 said = body.get("messages")
+                cfg = self.state.config_snapshot()
+                overview = self._collect_cached_or_fresh_overview() if demo else seen or self._last_saved_overview()
                 report = build_problem_report(
-                    self.state.config_snapshot(),
-                    overview=self._collect_cached_or_fresh_overview() if demo else seen or self._last_saved_overview(),
+                    cfg,
+                    overview=overview,
                     messages=said if isinstance(said, list) else (),
                     connected=body["connected"] if isinstance(body.get("connected"), bool) else None,
                     preview=demo,
                 )
-                self._send_json(HTTPStatus.OK, {"ok": True, "report": report})
+                self._send_json(HTTPStatus.OK, {"ok": True, "report": report, "form": form_answers(cfg, overview)})
                 return
 
             if path.startswith("/api/saves/auto"):
@@ -4313,9 +4315,9 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                         refreshed_caps = inspect_capabilities(None, cfg, snapshot=cached_setup_snap)
                         if cap_id in refreshed_caps.get("capabilities", {}):
                             out["updated_capability"] = refreshed_caps["capabilities"][cap_id]
-                    save_config(cfg)
-
+                    # Compared first, because saving takes over what another program changed meanwhile.
                     shared_diff, upserted_targets = diff_shared_settings(cfg, shared_before)
+                    save_config(cfg)
                     if (shared_diff or upserted_targets) and self.state.should_track_sync_mutations():
                         record_local_mutation(
                             cfg,

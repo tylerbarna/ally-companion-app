@@ -487,7 +487,9 @@ export default function ModsScreen(): React.ReactElement {
                     {item.name}
                   </Text>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    {item.reason === 'anti_cheat_locked'
+                    {item.anti_cheat_unknown
+                      ? "Locked for now: this game's folder could not be checked for anti-cheat."
+                      : item.reason === 'anti_cheat_locked'
                       ? 'Locked: online anti-cheat could ban your account for mods.'
                       : 'You hid this game.'}
                   </Text>
@@ -502,6 +504,17 @@ export default function ModsScreen(): React.ReactElement {
                   >
                     <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '700' }}>
                       Restore
+                    </Text>
+                  </Pressable>
+                ) : item.anti_cheat_unknown ? (
+                  <Pressable
+                    onPress={() => {
+                      void probeAndRefreshAll();
+                    }}
+                    style={[styles.smallBtn, { borderColor: colors.accent }]}
+                  >
+                    <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '700' }}>
+                      Try Again
                     </Text>
                   </Pressable>
                 ) : (

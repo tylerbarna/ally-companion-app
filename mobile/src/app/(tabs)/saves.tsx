@@ -14,6 +14,7 @@ import { PreviewConfirmSheet } from '../../components/PreviewConfirmSheet';
 import { confirmWithBiometrics } from '../../security/biometrics';
 import { useCompanionStore } from '../../store/companionStore';
 import { useThemeColors } from '../../theme/palette';
+import { saveTitle } from '../../utils/names';
 import { formatLocalTimestamp, formatMiB } from '../../utils/time';
 
 const saveDownloadResolver = new EndpointResolver();
@@ -265,7 +266,7 @@ export default function SavesScreen(): React.ReactElement {
             { label: 'Size', value: formatMiB(backupPreview.estimated_bytes) },
           ]}
           checklistTitle="Games"
-          checklistSteps={backupPreview.detected_games}
+          checklistSteps={backupPreview.detected_games.map(saveTitle)}
           blockingReason={
             backupPreview.detected_games.length > 0
               ? null
@@ -295,7 +296,7 @@ export default function SavesScreen(): React.ReactElement {
             },
             {
               label: 'Games',
-              value: restorePreview.games_to_restore.join(', '),
+              value: restorePreview.games_to_restore.map(saveTitle).join(', '),
             },
             { label: 'Size', value: formatMiB(restorePreview.total_bytes) },
           ]}

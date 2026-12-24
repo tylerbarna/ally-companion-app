@@ -125,6 +125,6 @@ Inside WSL2, connections over Tailscale can time out although they work in Windo
 
 ## Your problem isn't here
 
-In the app, open **Guides & Help** and choose **Details for a Problem Report**. It puts together what helps to find the cause, takes out names, addresses and keys, and sends nothing. Copy the text, then [report it on GitHub](https://github.com/tylerbarna/ally-companion-app/issues/new/choose). You need a free GitHub account, and everyone can read what you write. So leave out names, passwords, keys and your home address, and look at a screenshot before you add it.
+In the app, open **Guides & Help** and choose **Details for a Problem Report**. It puts together what helps to find the cause, takes out names, addresses and keys, and sends nothing. Look the text over, then choose **Open the Form**: it opens a form on GitHub with the text filled in. Say there what happened, and submit it. You can also copy the text and [open the form yourself](https://github.com/tylerbarna/ally-companion-app/issues/new/choose). You need a free GitHub account, and everyone can read what you write. So leave out names, passwords, keys and your home address, and look at a screenshot before you add it.
 
 If you think you found a way to attack someone through the app, [report it privately](https://github.com/tylerbarna/ally-companion-app/security/advisories/new) instead.

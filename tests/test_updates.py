@@ -1044,6 +1044,84 @@ class ReplacingTests(_UpdateCase):
                 self.assertEqual((code, found), (0, [b"new"]) if works else (1, [b"new", b"old"]))
                 shutil.rmtree(app.parent)
 
+    def test_a_mac_app_comes_back_after_the_mac_went_off_while_a_broken_version_was_opening(self) -> None:
+        app = self.tmp / "Applications" / "Ally Companion.app"
+        work = app.parent / updates.WORK_DIR_NAME
+        inside = "Contents/Resources/app/src/ally_companion/__init__.py"
+        old, new = (f'__version__ = "{v}"\n'.encode() for v in (__version__, NEW))
+        # macOS exchanges the two in one step. On a drive that cannot, the old one waits in "previous".
+        for waiting in ("new/Ally Companion.app", "previous/Ally Companion.app"):
+            with self.subTest(waiting=waiting):
+                _write(app, {inside: new})
+                _write(work / waiting, {inside: old})
+                plan = work / "plan.json"
+                plan.write_text(json.dumps({
+                    "kind": "mac_app", "root": str(app), "old": __version__, "new": NEW, "app_pid": 0, "state": "starting", "at": 0,
+                }), encoding="utf-8")
+                with mock.patch.object(update_helper, "_opens_well", return_value=False):
+                    code = update_helper.finish_update(plan, open_it=mock.Mock())
+                self.assertEqual((code, (app / inside).read_bytes()), (1, old))
+                self.assertRegex(updates.status()["last_result"]["message"], f"version {__version__} was put back")
+                shutil.rmtree(app.parent)
+
+    def test_a_mac_app_that_is_gone_is_not_said_to_be_back(self) -> None:
+        app = self.tmp / "Applications" / "Ally Companion.app"
+        _write(app, {"Contents/Resources/app/src/ally_companion/__init__.py": f'__version__ = "{NEW}"\n'.encode()})
+        plan = app.parent / updates.WORK_DIR_NAME / "plan.json"
+        _write(plan.parent, {"plan.json": json.dumps({
+            "kind": "mac_app", "root": str(app), "old": __version__, "new": NEW, "app_pid": 0, "state": "starting", "at": 0,
+        }).encode()})
+        with mock.patch.object(update_helper, "_opens_well", return_value=False):
+            self.assertEqual(update_helper.finish_update(plan, open_it=mock.Mock()), 1)
+        self.assertIn("could not be put back completely", updates.status()["last_result"]["message"])
+
+    @unittest.skipIf(os.name == "nt", "Windows starts the helper itself at the next sign-in")
+    def test_the_mac_launchers_go_on_with_an_update_that_was_cut_off(self) -> None:
+        text = (REPO_ROOT / "launchers" / "Launch Ally Companion.command").read_text(encoding="utf-8")
+        build_macos_app_bundle(self.tmp / "made", repo_root=REPO_ROOT)
+        inside = (self.tmp / "made/Ally Companion.app/Contents/MacOS/AllyCompanionLauncher").read_text(encoding="utf-8")
+        start, end = "finish_cut_off_update() {", "\n}\n"
+        function = start + text.partition(start)[2].partition(end)[0] + end
+        self.assertIn(function, inside)
+        work = self.tmp / "It's (mine) + more" / updates.WORK_DIR_NAME
+
+        def launch(state: str, helper: str, env: dict[str, str] | None = None) -> tuple[int, str]:
+            code = f"import json, os, pathlib\nwork = pathlib.Path(__file__).parents[2]\n(work / 'ran').write_text(str(os.environ.get('PYTHONPATH')))\n{helper}"
+            _write(work, {"helper/ally_companion/__main__.py": code.encode(), "plan.json": json.dumps({"state": state}, indent=2).encode()})
+            (work / "ran").unlink(missing_ok=True)
+            done = subprocess.run(
+                ["bash", "-c", f'set -euo pipefail\n{function}if finish_cut_off_update "$1" "$2"; then exit 0; fi\nexit 9', "x", str(work), sys.executable],
+                env={**os.environ, "PYTHONPATH": "/the/new/version", **(env or {})}, check=False, timeout=60, capture_output=True,
+            )
+            return done.returncode, (work / "ran").read_text() if (work / "ran").exists() else "not run"
+
+        over = "(work / 'plan.json').write_text(json.dumps({'state': 'done'}))"
+        self.assertEqual(launch("starting", over), (0, "None"))
+        self.assertEqual(launch("replacing", over), (0, "None"))
+        self.assertEqual(launch("starting", "raise SystemExit(1)"), (9, "None"))  # then the app opens as always
+        self.assertEqual(launch("done", over), (9, "not run"))
+        self.assertEqual(launch("starting", over, {"ALLY_COMPANION_UPDATE_RESUMED": "1"}), (9, "not run"))
+        at_work = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", str(work / "helper/ally_companion/__main__.py")])
+        self.addCleanup(at_work.wait)
+        self.addCleanup(at_work.kill)
+        self.assertEqual(launch("starting", over), (9, "not run"))
+
+    def test_new_files_are_on_the_drive_before_the_new_version_opens(self) -> None:
+        install, plan = self._ready()
+        written: list[str] = []
+        opener = self._open("h.confirm_started()")
+
+        def start(kind: str, root: Path) -> subprocess.Popen[bytes]:
+            written.append("opened")
+            return opener(kind, root)
+
+        real = update_helper._write_out
+        with mock.patch.object(update_helper, "_write_out", side_effect=lambda p: (written.append(p.name), real(p))):
+            self.assertEqual(update_helper.finish_update(plan, open_it=start, start_seconds=60), 0)
+        self.assertEqual(written[-1], "opened")
+        self.assertIn("ally_companion", written)
+        self.assertTrue((install.root / "launchers").name in written)
+
     def test_a_program_that_works_in_the_src_folder_does_not_stop_an_update(self) -> None:
         """The phone server on a handheld does, and Windows does not rename such a folder."""
         install, plan = self._ready()

@@ -72,8 +72,9 @@ HELP_SECTIONS: list[dict[str, Any]] = [
                 "answer": (
                     "Look at Troubleshooting on the app's GitHub page first: "
                     "github.com/tylerbarna/ally-companion-app. To report a problem, choose Details for a Problem Report "
-                    "at the top of this page. The app puts together what helps to find the cause, and sends nothing. "
-                    "You need a free GitHub account, and everyone can read what you write, so leave out "
+                    "at the top of this page. The app puts together what helps to find the cause. Look it over, "
+                    "then choose Open the Form, which opens a form on GitHub with the text filled in. Nothing is public until you "
+                    "submit it there. You need a free GitHub account, and everyone can read what you write, so leave out "
                     "names, passwords and keys."
                 ),
             },

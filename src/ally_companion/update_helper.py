@@ -517,6 +517,26 @@ def _swap(one: Path, other: Path) -> bool:
     return bool(exchange(os.fsencode(one), os.fsencode(other), ctypes.c_uint(2)) == 0)  # RENAME_SWAP
 
 
+def _write_out(folder: Path) -> None:
+    """Have the drive store these files now, so that a power cut after the old version is gone cannot leave them empty."""
+    windows = os.name == "nt"
+    for path in (folder, *folder.rglob("*")):
+        if path.is_symlink() or (windows and path.is_dir()):
+            continue
+        with contextlib.suppress(OSError):  # some drives in a network cannot do this
+            file = os.open(path, os.O_RDWR if windows else os.O_RDONLY)
+            try:
+                os.fsync(file)
+            finally:
+                os.close(file)
+
+
+def _version_of(kind: str, root: Path) -> str:
+    """Return the version of the app in this folder, or nothing when there is none."""
+    inside = "Contents/Resources/app" if kind == "mac_app" else "_internal" if kind.startswith("windows_") else ""
+    return version_in(root / inside / "src" / "ally_companion")
+
+
 class _Replacement:
     """The renames made so far, so that every one of them can be taken back."""
 
@@ -550,7 +570,8 @@ class _Replacement:
         if self.kind == "windows_installer":
             for record in self.root.glob("unins000.*"):
                 shutil.copy2(record, self.work / record.name)
-        for new, place, aside in list(self._pairs()):
+        pairs = list(self._pairs())
+        for new, place, aside in pairs:
             if self.kind == "mac_app" and new is not None and place.exists() and _swap(new, place):
                 self.swapped = (new, place)
                 continue
@@ -571,6 +592,8 @@ class _Replacement:
                 raise OSError("the installer took too long")
             if setup.returncode != 0 or not (self.root / _FROZEN_PARTS[0]).is_file():
                 raise OSError(f"the installer stopped (code {setup.returncode})")
+        for _new, place, _aside in pairs:
+            _write_out(place)
 
     def put_old_back(self) -> None:
         if self.kind == "windows_installer":
@@ -789,6 +812,9 @@ class _Helper:
     def put_back_from_folder(self) -> None:
         """Put back what lies in the work folder. An earlier run made the renames, so there is no list of them."""
         work, root = self.work, self.root
+        if self.kind == "mac_app":
+            self._put_mac_app_back()
+            return
         installed = self.kind == "windows_installer"
         for part in [Path(n) for n in _FROZEN_PARTS] if installed else _parts(work / "previous"):
             before, place = work / "previous" / part, root / part
@@ -803,10 +829,28 @@ class _Helper:
         if installed:
             _set_listed_version(self.old)
 
+    def _put_mac_app_back(self) -> None:
+        """The old app waits where the new one was, because macOS exchanges the two, or else in ``previous``."""
+        if _version_of(self.kind, self.root) == self.old:
+            return
+        for before in (self.work / "new" / "Ally Companion.app", self.work / "previous" / self.root.name):
+            if _version_of(self.kind, before) != self.old:
+                continue
+            if self.root.exists():
+                if _swap(before, self.root):
+                    return
+                (self.work / "failed").mkdir(exist_ok=True)
+                _move(self.root, self.work / "failed" / self.root.name)
+            _move(before, self.root)
+            return
+        raise FileNotFoundError(2, "it is no longer there")
+
     def after_sign_in(self, seconds: float) -> int:
-        """Windows was switched off or restarted in the middle: finish the update, or bring the old version back."""
-        package = Path("_internal" if self.kind.startswith("windows_") else "") / "src" / "ally_companion"
-        if version_in(self.root / package) not in ("", self.old, self.new):
+        """The computer went off in the middle: finish the update, or bring the old version back.
+
+        Windows calls this at the next sign-in. On a Mac, the app's launcher does when someone opens the app.
+        """
+        if _version_of(self.kind, self.root) not in ("", self.old, self.new):
             with contextlib.suppress(OSError):
                 self.note("done")  # Someone installed another version by hand since then. Its files are the right ones.
             _set_run_once(None)

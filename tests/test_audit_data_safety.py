@@ -392,13 +392,25 @@ class TestMods(_TempCase):
             engines.install_mod_via_transport(_NoProbe(extra_env=self.env), mod_zip, dry_run=False, **self.kw)
         self.assertEqual(list(self.mods.iterdir()), [])
 
-    def test_unanswered_anticheat_listing_counts_as_protected(self) -> None:
-        tx = mock.Mock()
-        tx.run_python.return_value = CommandResult(1, "", "timed out")
-        self.assertEqual(discovery._probe_remote_dirs_for_anticheat(tx, ["D:\\G"]), {"D:\\G": True})
-        self.assertEqual(
-            discovery._probe_remote_dirs_for_anticheat(self.tx(), [str(self.game)]), {str(self.game): False}
-        )
+    def test_a_folder_that_could_not_be_checked_stays_locked_without_claiming_anti_cheat(self) -> None:
+        silent = mock.Mock()
+        silent.run_python.return_value = CommandResult(1, "", "timed out")
+        target = {"id": "custom:mine", "name": "My Game", "install_dir": str(self.game), "adapter": "generic"}
+
+        def look(tx: Any) -> dict[str, Any]:
+            return discovery.discover_moddable_games(tx, installed_games=[], custom_targets=[dict(target)])
+
+        locked = look(silent)
+        self.assertEqual(locked["active"], [])
+        entry = locked["excluded"][0]
+        self.assertTrue(entry["anti_cheat_protected"] and entry["anti_cheat_unknown"])
+        self.assertIn("could not be checked", entry["exclude_reason"])
+        self.assertNotIn("detected", entry["exclude_reason"])
+        self.assertEqual([g["name"] for g in look(self.tx())["active"]], ["My Game"])  # the next look can read it
+        (self.game / "EasyAntiCheat").mkdir()
+        entry = look(self.tx())["excluded"][0]
+        self.assertFalse(entry["anti_cheat_unknown"])
+        self.assertIn("detected", entry["exclude_reason"])
 
     def test_partial_removal_is_an_error_that_names_the_backup(self) -> None:
         folder = self._mod("Foo", {"a.txt": "a", "f.txt": "locked"})

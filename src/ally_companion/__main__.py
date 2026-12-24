@@ -804,8 +804,9 @@ def _run_transport_command(args: argparse.Namespace, cfg: CompanionConfig, trans
                 action_id=args.action_id,
                 params=params_dict or None,
             )
-            save_config(cfg)
+            # Compared first, because saving takes over what another program changed meanwhile.
             shared_diff, upserted_targets = diff_shared_settings(cfg, shared_before)
+            save_config(cfg)
             if shared_diff or upserted_targets:
                 record_local_mutation(
                     cfg,

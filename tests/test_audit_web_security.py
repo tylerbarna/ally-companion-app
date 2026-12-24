@@ -27,6 +27,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+from ally_companion.__main__ import main as app_main
 from ally_companion.api import handlers
 from ally_companion.api import tls as tls_mod
 from ally_companion.api.auth import (
@@ -541,6 +542,11 @@ class _HangingTransport:
     run_powershell = run_python
 
 
+class _Asleep(_HangingTransport):
+    def probe(self) -> dict[str, Any]:
+        return {"ok": False, "error": "offline"}
+
+
 class TestSettingsLocks(_IsolatedTestCase):
     def test_no_settings_lock_is_held_while_the_handheld_hangs(self) -> None:
         tx = _HangingTransport()
@@ -581,6 +587,34 @@ class TestSettingsLocks(_IsolatedTestCase):
         with _serving(server):
             self.assertEqual(_console_post(state, "/api/mods/exclude", {"name": "Two"})[0], 200)
         self.assertEqual(sorted(load_config().excluded_games or []), ["FromOtherProcess", "One", "Two"])
+
+    def test_the_history_does_not_claim_what_another_program_changed_meanwhile(self) -> None:
+        """Saving takes over the other program's change. It must not be listed, or dated, as part of this setup."""
+        def work(_tx: Any, cfg: CompanionConfig, **_kwargs: Any) -> dict[str, Any]:
+            other = load_config()
+            other.pc_streaming_host = "from-the-other-program"
+            save_config(other)
+            cfg.hidden_features = ["emulation"]
+            return {"ok": True, "message": "Emulation is hidden."}
+
+        ask = {"capability_id": "emulation", "action_id": "hide_capability", "params": {}}
+        for way in ("page", "command line"):
+            module = "ally_companion.web.server" if way == "page" else "ally_companion.__main__"
+            save_config(CompanionConfig(mode="remote_ssh", host="192.0.2.7", pc_streaming_host="before"))
+            with (
+                self.subTest(way=way),
+                mock.patch(f"{module}.run_capability_setup_action", side_effect=work),
+                mock.patch(f"{module}.record_local_mutation") as record,
+            ):
+                if way == "page":
+                    server, state = create_server(port=0, cfg=load_config())
+                    with _serving(server), mock.patch.object(state, "make_transport", return_value=_Asleep()):
+                        self.assertEqual(_console_post(state, "/api/capabilities/setup", ask)[0], 200)
+                else:
+                    with mock.patch("ally_companion.__main__.SshTransport", return_value=_Asleep()), contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(app_main(["feature-setup", "emulation", "hide_capability"]), 0)
+                self.assertEqual(record.call_args.kwargs["shared_settings_changes"], {"hidden_features": ["emulation"]})
+                self.assertEqual(load_config().pc_streaming_host, "from-the-other-program")
 
     def test_settings_changed_meanwhile_win(self) -> None:
         live = CompanionConfig(pc_streaming_host="old", custom_emulation_root="")

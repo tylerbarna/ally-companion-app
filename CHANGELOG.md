@@ -2,6 +2,17 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.3.4
+
+Reporting a problem is easier, and small fixes, mostly for things that go wrong rarely.
+
+- **Report a problem in fewer steps:** under **Guides & Help**, **Details for a Problem Report** now has an **Open the Form** button. It opens the form on GitHub with the details filled in, so you only add what happened. You see the text first and can change it, and nothing is public until you submit it.
+- **Games you added yourself:** if a game's folder could not be checked for anti-cheat, the app said that anti-cheat was found. Now it says that it could not check, keeps the game locked, and has a **Try Again** button.
+- **Updates on a Mac:** if the Mac turns off while a new version opens for the first time, and that version does not start, the earlier version now comes back when you open the app again. Windows already did this.
+- **Updates are safer in a power cut:** the new files are stored on the drive before the earlier version is removed.
+- **Changes from several computers:** changing a setting could list another computer's change as your own. It no longer does.
+- **In the phone app,** the saves of emulators are now called **Emulator saves**, as on the computer.
+
 ## 1.3.3
 
 Nothing looks or works differently. This version tidies up behind the scenes.

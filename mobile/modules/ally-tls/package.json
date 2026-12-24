@@ -1,6 +1,6 @@
 {
   "name": "ally-tls",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "SPKI-pinned HTTPS transport for Ally Companion",
   "main": "index.ts",
   "license": "MIT",

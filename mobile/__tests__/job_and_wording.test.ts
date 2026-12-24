@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { JobStatus } from '../src/api/schemas';
 import { useCompanionStore } from '../src/store/companionStore';
 import { followJob, type FollowedJob } from '../src/utils/followJob';
+import { saveTitle } from '../src/utils/names';
 
 const status = (over: Partial<JobStatus>): JobStatus => ({
   job_id: 'abcdef0123456789',
@@ -29,6 +30,12 @@ async function follow(answers: (JobStatus | Error)[], maxMisses = 3): Promise<Fo
   );
   return seen;
 }
+
+test('the saves of emulators have the same name as on the computer', () => {
+  expect(saveTitle('EmuDeck Saves')).toBe('Emulator saves');
+  expect(saveTitle('EmuDeck Saves (D:/Emulation)')).toBe('Emulator saves (D:/Emulation)');
+  expect(saveTitle('Stardew Valley')).toBe('Stardew Valley');
+});
 
 describe('a task started from the phone is followed to its end', () => {
   test('progress is shown, then the result', async () => {
