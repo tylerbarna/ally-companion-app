@@ -194,7 +194,7 @@ def _date(raw: Any, day_first: bool | None = None) -> tuple[datetime | None, boo
                 return None, True
             first_is_day = day_first if swapped else sign.startswith(".") or a > 12
             day, month = (a, b) if first_is_day else (b, a)
-            return datetime(int(year), month, day, h, int(minute or 0), int(second_ or 0)), False  # noqa: DTZ001 (the text names no zone)
+            return datetime(int(year), month, day, h, int(minute or 0), int(second_ or 0)), False  # the text names no zone
     except (OverflowError, ValueError):
         pass
     return None, False
