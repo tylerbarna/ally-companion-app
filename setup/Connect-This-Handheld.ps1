@@ -197,9 +197,6 @@ function Close-Window {
 function Show-Window($Form) {
     Close-Window
     $Me.Window = $Form
-    # Windows hides the first window of a program that was started without one, so this shows it a second time.
-    $Form.Show()
-    $Form.Hide()
     $Form.Show()
     $Form.Activate()
 }

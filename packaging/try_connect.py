@@ -26,22 +26,45 @@ from typing import Any
 
 from try_pair_file import FAILED, ROOT, check, firewall_rule, powershell, what_windows_says
 
+# Clicks like a person: a press that a program only simulates is ignored while another window is the active one.
 PRESS = r"""
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$end = (Get-Date).AddSeconds(%d)
-$name = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, '%s')
-while ((Get-Date) -lt $end) {
-    $button = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $name)
-    if ($button) {
-        $window = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($button)
-        $all = $window.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
-        ($all | ForEach-Object { $_.Current.Name }) -join '|'
-        $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        exit 0
-    }
-    Start-Sleep -Milliseconds 300
+Add-Type -Namespace Try -Name Mouse -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, IntPtr more);
+'@
+$name = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'WANTED')
+function Find-Button {
+    try { return [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $name) } catch { return $null }
 }
-'not found'
+$end = (Get-Date).AddSeconds(40)
+$shown = ''
+$clicks = 0
+while ((Get-Date) -lt $end) {
+    $button = Find-Button
+    if (-not $button) {
+        if ($clicks) { "pressed after $clicks"; $shown; exit 0 }
+        Start-Sleep -Milliseconds 300
+        continue
+    }
+    try {
+        if (-not $shown) {
+            $window = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($button)
+            $all = $window.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+            $shown = @($all | ForEach-Object { $_.Current.Name }) -join "`n"
+        }
+        $place = $button.Current.BoundingRectangle
+        $null = [Try.Mouse]::SetCursorPos([int]($place.X + $place.Width / 2), [int]($place.Y + $place.Height / 2))
+        Start-Sleep -Milliseconds 200
+        [Try.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+        [Try.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+        $clicks++
+    } catch { [Console]::Error.WriteLine("$_") }
+    Start-Sleep -Milliseconds 1500
+}
+"not pressed, clicks: $clicks, place: $place"
+$shown
 """
 
 
@@ -54,9 +77,16 @@ def until(what: str, done: Callable[[], Any], seconds: float) -> Any:
     raise RuntimeError(f"waited {seconds:.0f} seconds for {what}")
 
 
-def press(name: str, seconds: int = 30) -> list[str]:
-    """Press a button in the window of the handheld, and return everything that window shows."""
-    return powershell(PRESS % (seconds, name)).split("|")
+def press(name: str) -> list[str]:
+    """Click a button in the window of the handheld, and return every text that window showed."""
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    done = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Sta", "-Command", PRESS.replace("WANTED", name)],
+        capture_output=True, text=True, timeout=120, check=False, env=env,
+    )
+    said = done.stdout.strip().splitlines()
+    check(f"the button {name} can be clicked, and its window closes", said[:1] != [] and said[0].startswith("pressed"), (said, done.stderr[-900:]))
+    return said[1:]
 
 
 class App:
@@ -148,7 +178,7 @@ def connect(app: App, exe: Path, base: Path) -> None:
     # As on a handheld without Python: neither the name nor the search may find the one of this computer.
     real = ssh._build_remote_python_tokens
     ssh._build_remote_python_tokens = lambda name, **more: real("no-python-here" if name == "python" else name, **more)
-    ssh._PS_RESOLVE_PYTHON = "$ErrorActionPreference = 'SilentlyContinue'\n" + ssh._PS_RESOLVE_PYTHON.partition("# The installed app can do")[2]
+    ssh._PS_RESOLVE_PYTHON = "$ErrorActionPreference = 'SilentlyContinue'\n#" + ssh._PS_RESOLVE_PYTHON.partition("# The installed app can do")[2]
     link = ssh.SshTransport(host=address, ssh_user=done["ssh_user"], ssh_key=str(pending.key_info["key_path"]))
     ran = link.run_python("import sys; print(sys.executable, sys.flags.isolated)", timeout=90)
     check("over SSH, the installed program does the work of Python", "AllyCompanion.exe 1" in ran.stdout, (ran.stdout, ran.stderr[-600:]))

@@ -392,7 +392,7 @@ class TheRealScript(WithKey):
             "ALLY_TEST_LOG": str(self.log), "ALLY_TEST_WINDOW": str(self.window), "ALLY_TEST_PRESS": str(self.press_file),
         }
         source = connect._helper_source()
-        shown = "    $Form.Show()\n    $Form.Hide()\n    $Form.Show()\n    $Form.Activate()\n"
+        shown = "    $Form.Show()\n    $Form.Activate()\n"
         self.assertIn(shown, source)
         self.assertNotIn(".Show()", source.replace(shown, ""))  # no window may appear on the screen of whoever runs this
         for target, name, value in (
