@@ -341,6 +341,18 @@ class NewGamesTests(_AppCase):
         self.assertEqual(self.names(), ["Celeste", "Hades", "Balatro"])
         self.assertFalse(self.tell(more))
 
+    def test_an_old_helper_is_replaced_by_itself(self) -> None:
+        self.switch(True)
+        path = self.handheld.data / "helper.py"
+        newest = path.read_text(encoding="utf-8")
+        path.write_text(newest.replace("\nVERSION = 2\n", "\nVERSION = 1\n"), encoding="utf-8")
+        self.play._told.clear()
+        before = self.handheld.helper
+        self.assertTrue(self.tell(INSTALLED))
+        self.assertEqual(path.read_text(encoding="utf-8"), newest)
+        self.assertIsNot(self.handheld.helper, before)
+        self.assertTrue(playtime.tracker_status(self.handheld)["running"])
+
     def test_a_list_that_could_not_be_read_changes_nothing(self) -> None:
         self.switch(True)
         self.assertFalse(self.tell([]))
@@ -368,7 +380,7 @@ class NewGamesTests(_AppCase):
             self.assertTrue(self.tell(INSTALLED[:1]))
             self.assertTrue(self.tell(INSTALLED[:1]))  # it was not told, so the next refresh tries again
         crashed.assert_not_called()
-        with mock.patch.object(playtime, "update_game_list", side_effect=lambda *_a: time.sleep(1.5) or {"on": True}):
+        with mock.patch.object(playtime, "update_game_list", side_effect=lambda *_a: time.sleep(1.5) or {"on": True, "outdated": False}):
             start = time.monotonic()
             thread = self.play.games_changed(self.state.config_snapshot(), self.handheld, INSTALLED[:1])
             self.assertLess(time.monotonic() - start, 0.5)
@@ -386,7 +398,7 @@ class NewGamesTests(_AppCase):
         told: list[Any] = []
         with (
             mock.patch.object(server, "collect_overview_snapshot", lambda *_a, **_k: dict(snap)),
-            mock.patch.object(playtime, "update_game_list", side_effect=lambda _tx, games: told.append(games) or {"on": True}),
+            mock.patch.object(playtime, "update_game_list", side_effect=lambda _tx, games: told.append(games) or {"on": True, "outdated": False}),
         ):
             self.assertEqual(self.ask("/api/overview?force=1")[0], 200)
             end = time.monotonic() + 10

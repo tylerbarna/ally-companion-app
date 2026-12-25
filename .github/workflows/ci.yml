@@ -98,6 +98,12 @@ jobs:
           TMP: ${{ runner.os == 'Windows' && 'C:\ally-ci-temp' || runner.temp }}
         run: python packaging/run_tests.py
 
+      # What a person sees: one window, no command window beside it, and nothing left when it is closed.
+      - name: Open the app and count its windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        run: python packaging/try_one_window.py
+
   mobile:
     name: Mobile (TypeScript & Jest)
     runs-on: ubuntu-latest

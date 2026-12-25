@@ -983,7 +983,7 @@ class TestFreshAndBrownfieldHandhelds(unittest.TestCase):
             ("launchers/Launch Ally Companion.cmd", launch_cmd_path.read_text(encoding="utf-8")),
         ):
             self.assertIn('"%%~P" -c', cmd_src, label)
-            self.assertIn('"%%~P" -m ally_companion', cmd_src, label)
+            self.assertIn('"%%~P" "%START%"', cmd_src, label)
             for ln in cmd_src.splitlines():
                 stripped_ln = ln.strip()
                 if "%%~P" in stripped_ln and not stripped_ln.lower().startswith("rem "):

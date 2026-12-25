@@ -77,10 +77,11 @@ class World:
             program["cpu"] += seconds * 0.4 * program["busy"]
 
     def run(self, seconds: float) -> None:
-        """Let time pass with a look every 30 seconds."""
+        """Let time pass with a look every 30 seconds, or as rarely as the helper does it while a game runs."""
         while seconds > 0:
-            self.pass_time(min(30, seconds))
-            seconds -= 30
+            pause = min(self.tracker.pause(), seconds)
+            self.pass_time(pause)
+            seconds -= pause
             self.tracker.look()
 
     def sleep(self, seconds: float, *, awake_clock_goes_on: bool = False) -> None:
@@ -297,7 +298,7 @@ class CountingTests(WorldTestCase):
     def test_no_look_ever_adds_more_than_the_cap(self) -> None:
         helper = self.world.helper
         game = {"steam:1": {"game": {"game": "A", "store": "steam", "store_id": "1"}, "active": True}}
-        for awake in (-10, 0, 30, 75, 76, 5000):
+        for awake in (-10, 0, 30, 75, 150, 151, 5000):
             for up in (-10, 0, 30, 75, 299, 5000):
                 for wall in (-5000, 0, 30, 90000):
                     last = {"wall": 1e9, "awake": 1000, "up": 2000, "offset": 0}
@@ -306,7 +307,7 @@ class CountingTests(WorldTestCase):
                     then, ended = helper["step"](last, first, now, game)
                     added = then["steam:1"]["seconds"]
                     self.assertEqual(ended, [])
-                    self.assertTrue(0 <= added <= min(75, max(0, up), max(0, awake)), (awake, up, wall, added))
+                    self.assertTrue(0 <= added <= min(helper["LOOK_CAP"], max(0, up), max(0, awake)), (awake, up, wall, added))
 
     def test_a_game_restarted_quickly_goes_on_and_one_opened_later_is_new(self) -> None:
         pid = self._play(HOUR)
@@ -333,7 +334,8 @@ class CountingTests(WorldTestCase):
         self.world.run(HOUR)
         self._stop(hades)
         self.assertEqual(
-            {s["game"]: s["seconds"] for s in self.world.sessions()}, {"Celeste": 2 * HOUR - 30, "Hades": 2 * HOUR - 30}
+            {s["game"]: s["seconds"] for s in self.world.sessions()}, {"Celeste": 2 * HOUR - 30, "Hades": 2 * HOUR - 60},
+            "the second one is noticed at the next look, and those are rarer while a game runs",
         )
 
     def test_a_launcher_left_open_is_not_play(self) -> None:
@@ -358,6 +360,25 @@ class CountingTests(WorldTestCase):
         writes.clear()
         self.world.run(HOUR)
         self.assertLessEqual(len(writes), 13)
+
+    def test_it_gives_way_to_a_game(self) -> None:
+        """Looking at every program again and again was felt in games on a handheld with little power."""
+        world = self.world
+        for number in range(400):
+            world.open({"folder": f"C:\\Windows\\Part{number}"})
+        matched = []
+        real = world.helper["game_of"]
+        world.helper["game_of"] = lambda path, games: matched.append(path) or real(path, games)
+        world.start()
+        self.assertEqual((len(matched), world.tracker.pause()), (400, 30))
+        world.open(CELESTE)
+        world.run(30)
+        self.assertEqual((len(matched), world.tracker.pause()), (401, 60))
+        world.run(HOUR)
+        self.assertEqual(len(matched), 401, "a program is matched to a game once")
+        world.games([CELESTE])
+        world.run(60)
+        self.assertEqual(len(matched), 802, "a new list of games means looking again")
 
     def test_the_times_with_a_helper_are_known(self) -> None:
         world = self.world
@@ -564,7 +585,7 @@ class MainTests(WorldTestCase):
             self.assertLess(len(looks), 21, "it must end when it is turned off")
 
         self.assertEqual(world.helper["main"](str(self.folder), lambda: (world.clocks, world.processes), wait), 0)
-        self.assertEqual(self.only()["seconds"], 19 * 30, "turned off in the middle of a game, it is written down at once")
+        self.assertEqual(self.only()["seconds"], sum(looks[:-1]), "turned off in the middle of a game, it is written down at once")
         self.assertIsNotNone(world.helper["hold_lock"](str(self.folder)))
 
     def test_a_busy_file_does_not_end_the_helper(self) -> None:
@@ -584,7 +605,8 @@ class MainTests(WorldTestCase):
             return world.processes()
 
         world.helper["main"](str(self.folder), lambda: (world.clocks, processes), wait)
-        self.assertEqual(self.only()["seconds"], 19 * 30)
+        self.assertEqual(self.only()["seconds"], sum(looks[:-1]))
+        self.assertEqual(set(looks), {60}, "a game runs, so it looks less often")
 
 
 # Runs the installed helper as a program of its own, with time going 200 times as fast and one made-up game.
@@ -725,6 +747,18 @@ class SwitchTests(unittest.TestCase):
             tracker.turn_on(self.handheld, self.installed)
         self.assertEqual((self.handheld.task, (self.handheld.data / "helper.py").exists()), ([], False))
 
+    def test_a_new_helper_that_cannot_start_yet_does_not_turn_it_off(self) -> None:
+        tracker.turn_on(self.handheld, self.installed)
+        path = self.handheld.data / "helper.py"
+        path.write_text(path.read_text(encoding="utf-8").replace("\nVERSION = 2\n", "\nVERSION = 1\n"), encoding="utf-8")
+        self.assertTrue(tracker.update_game_list(self.handheld, self.installed)["outdated"])
+        self.handheld.signed_in = False
+        with unittest.mock.patch.object(tracker, "START_SECONDS", 1), self.assertRaises(SafetyViolationError):
+            tracker.turn_on(self.handheld, self.installed, updating=True)
+        self.assertTrue(self.handheld.task, "it begins at the next sign-in")
+        self.assertIn("\nVERSION = 2\n", path.read_text(encoding="utf-8"))
+        self.assertFalse(tracker.update_game_list(self.handheld, self.installed)["outdated"])
+
     def test_a_heartbeat_from_before_is_not_enough(self) -> None:
         tracker.turn_on(self.handheld, self.installed)
         self.handheld.stop()
@@ -791,7 +825,7 @@ class SwitchTests(unittest.TestCase):
         self.assertEqual([(g["name"], g["store"], g["store_id"]) for g in games],
                          [("Celeste", "steam", "504230"), ("Hades", "epic", "Min"), ("Moved", "steam", "5")])
         tracker.turn_on(self.handheld, self.installed)
-        self.assertEqual(tracker.update_game_list(self.handheld, self.installed[:1]), {"ok": True, "on": True, "games": 1})
+        self.assertEqual(tracker.update_game_list(self.handheld, self.installed[:1]), {"ok": True, "on": True, "outdated": False, "games": 1})
         saved = json.loads((self.handheld.data / "games.json").read_text(encoding="utf-8"))
         self.assertEqual([g["name"] for g in saved["games"]], ["Celeste"])
 
@@ -811,6 +845,54 @@ class WindowsPartsTests(unittest.TestCase):
         self.assertEqual(first["offset"], time.localtime().tm_gmtoff // 60)
         mine = [p for p in processes() if p[0] == os.getpid()]
         self.assertEqual(os.path.normcase(mine[0][1]), os.path.normcase(os.path.realpath(sys._base_executable)))
+        self.assertEqual(processes.__name__, "at_once")
+
+    def _parts(self, source: str = "") -> tuple[Any, Any]:
+        """The helper's way to ask, and Windows' own functions as it uses them."""
+        helper: dict[str, Any] = {"__name__": "ally_playtime"}
+        exec(compile(source or tracker.HELPER_SOURCE, "helper.py", "exec"), helper)  # noqa: S102 - our own helper
+        import ctypes
+
+        dlls = {}
+
+        class Watched(types.ModuleType):
+            def __getattr__(self, name: str) -> Any:
+                return getattr(ctypes, name)
+
+            def WinDLL(self, name: str, **options: Any) -> Any:
+                return dlls.setdefault(name, ctypes.WinDLL(name, **options))
+
+        helper["ctypes"] = Watched("ctypes")
+        return helper["windows_parts"]()[1], dlls["kernel32"]
+
+    def test_no_program_is_opened(self) -> None:
+        processes, kernel = self._parts()
+        opened = []
+        real = kernel.OpenProcess
+        kernel.OpenProcess = lambda *args: opened.append(args[2]) or real(*args)
+        first = processes()
+        self.assertGreater(len(first), 10)
+        self.assertLessEqual(len(opened), len([p for p in first if p[1][1:2] != ":"]), "only for a drive without a letter")
+        opened.clear()
+        processes()
+        self.assertEqual(opened, [])
+
+    def test_the_quick_way_says_the_same_as_the_slow_one(self) -> None:
+        quick, _ = self._parts()
+        slow, _ = self._parts(tracker.HELPER_SOURCE.replace('if struct.calcsize("P") != 8:', "if True:"))
+        self.assertEqual((quick.__name__, slow.__name__), ("at_once", "one_by_one"))
+        before, one, after = ({p[0]: p for p in ask()} for ask in (quick, slow, quick))
+        both = [p for p in one if p in before and p in after and before[p][2] == one[p][2]]
+        self.assertGreater(len(both), 10)
+        for pid in both:
+            self.assertEqual(before[pid][1].lower(), one[pid][1].lower())
+            self.assertTrue(before[pid][3] <= one[pid][3] <= after[pid][3], (before[pid], one[pid], after[pid]))
+        self.assertLessEqual(len(one.keys() & after.keys() - before.keys()), 5)
+
+    def test_a_long_answer_gets_more_room(self) -> None:
+        small, _ = self._parts(tracker.HELPER_SOURCE.replace("1 << 20", "1 << 10"))
+        self.assertEqual(small.__name__, "at_once")
+        self.assertIn(os.getpid(), [p[0] for p in small()])
 
 
 if __name__ == "__main__":

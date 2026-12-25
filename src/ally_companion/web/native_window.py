@@ -19,7 +19,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from ..app_command import own_command
+from ..app_command import NO_WINDOW, own_command
 from ..config import config_dir
 from ..macos_app import generate_icon_png, open_installed_app
 from ..themes import backgrounds, clean_appearance
@@ -82,6 +82,17 @@ def open_browser_app_window(
     return None
 
 
+def _wait_until_closed(
+    window_is_closed: Callable[[], bool], is_busy: Callable[[], bool], had_window: Callable[[], bool], *, poll_seconds: float = 1.0
+) -> None:
+    """Wait until the page is gone and no work is left. When none ever opens, there is nothing to wait for after two minutes."""
+    closed_checks = looks = 0
+    while closed_checks < 3 or is_busy():
+        time.sleep(poll_seconds)
+        looks += 1
+        closed_checks = closed_checks + 1 if window_is_closed() or (looks > 120 and not had_window()) else 0
+
+
 def _has_running_job(server: ThreadingHTTPServer) -> bool:
     state = getattr(server, "companion_state", None)
     if state is None or state.closing_for_update:
@@ -104,8 +115,8 @@ def quit_when_window_closes(
 ) -> None:
     """End the browser once its window is closed.
 
-    On macOS a browser keeps running without windows. Clicking the app icon would then reach that leftover
-    copy, which answers with a blank browser window. Work in progress is allowed to finish first.
+    On macOS a browser keeps running without windows, and Edge on Windows may do so too. Clicking the app icon would then
+    reach that leftover copy, which answers with a blank browser window. Work in progress is allowed to finish first.
     """
     closed_checks = 0
     while proc.poll() is None:
@@ -177,13 +188,23 @@ def show_or_open_app() -> None:
     """Bring the app to the front, or start it when it is not open."""
     if sys.platform == "win32":
         if not _show_windows_app_window():
-            subprocess.Popen([*own_command(), "web", "--app"], close_fds=True)
+            subprocess.Popen([*own_command(), "web", "--app"], close_fds=True, creationflags=NO_WINDOW)
     elif not show_running_app():
         open_installed_app()
 
 
 def show_running_app() -> bool:
     """Bring an Ally Companion window that is already open to the front. Return False when there is none."""
+    if sys.platform == "win32":
+        from ..update_helper import other_windows
+
+        # Another copy may be starting right now and have no window yet.
+        for _ in range(20):
+            if not other_windows():
+                return False
+            if _show_windows_app_window():
+                return True
+            time.sleep(0.25)
     if sys.platform != "darwin":
         return False
     try:
@@ -402,18 +423,28 @@ def launch_native_or_app_window(
         time.sleep(0.25)
         started_at = time.monotonic()
         proc = open_browser_app_window(url, width=width, height=height)
+        state = getattr(server, "companion_state", None)
+
+        def is_closed() -> bool:
+            return state is not None and state.all_pages_closed()
+
+        def is_busy() -> bool:
+            return _has_running_job(server)
+
         if proc is not None:
             _on_quit(server, lambda: (proc.terminate(), server.shutdown()))
-            if sys.platform == "darwin":
-                state = getattr(server, "companion_state", None)
-                quit_when_window_closes(
-                    proc,
-                    window_is_closed=lambda: state is not None and state.all_pages_closed(),
-                    is_busy=lambda: _has_running_job(server),
-                )
+            if sys.platform in ("darwin", "win32"):
+                quit_when_window_closes(proc, window_is_closed=is_closed, is_busy=is_busy)
             proc.wait()
             if time.monotonic() - started_at > 3.0:
+                while is_busy():
+                    time.sleep(1)
                 server.shutdown()
+                return
+        if sys.platform == "win32" and state is not None:
+            # A browser that was open already has the page now. Nobody would see this program if it stayed after that.
+            _wait_until_closed(is_closed, is_busy, state.had_a_page)
+            server.shutdown()
 
     _on_quit(server, server.shutdown)
     threading.Thread(target=_launch_and_watch, name="ally-app-watcher", daemon=True).start()

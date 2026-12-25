@@ -164,7 +164,10 @@ class Playtime:
         def tell() -> None:
             try:
                 with contextlib.suppress(*_PROBLEMS):  # the next refresh is another chance
-                    self._remember_told(who, games, on=update_game_list(transport, installed)["on"])
+                    told = update_game_list(transport, installed)
+                    self._remember_told(who, games, on=told["on"])
+                    if told["outdated"]:
+                        turn_on(transport, installed, updating=True)  # this app brings a better helper, and Playtime is on already
             finally:
                 self._telling = False
 

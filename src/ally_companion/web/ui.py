@@ -1424,7 +1424,7 @@ __ICON_CSS__
         <div class="stack" id="playAbout" hidden>
           <p style="margin:0;">See how long you play each game, at which times and on which days. Playtime is off until you turn it on.</p>
           <ul class="muted" style="margin:0; padding-inline-start:20px; display:grid; gap:6px;">
-            <li>A small helper on the handheld looks every 30 seconds which of your installed games is running, also while Ally Companion is closed. Time asleep or in hibernation does not count.</li>
+            <li>A small helper on the handheld looks every 30 seconds which of your installed games is running, or once a minute while you play. It does so also while Ally Companion is closed, and gives way to your games. Time asleep or in hibernation does not count.</li>
             <li>It notes the name of the game and when you played it. That stays on the handheld, and the computers that manage it keep a copy. Nothing is sent anywhere else.</li>
             <li>You can turn it off from any of these computers, and delete what was noted.</li>
           </ul>
@@ -7496,7 +7496,9 @@ async function loadPlaytime(ask) {
     if (asked === playAsked) {
       clearTimeout(playDim);
       document.getElementById("playCharts").removeAttribute("aria-busy");
-      if (playOpen()) playTimer = setTimeout(() => { if (playOpen()) loadPlaytime("fresh=1"); }, 60000);
+      // Each question starts programs on the handheld, so it is asked rarely while someone plays there.
+      const pause = play && play.playing && play.playing.length ? 5 : 1;
+      if (playOpen()) playTimer = setTimeout(() => { if (playOpen()) loadPlaytime("fresh=1"); }, pause * 60000);
     }
   }
 }

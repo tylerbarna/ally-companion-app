@@ -1,7 +1,8 @@
 """Play time tracking: a small helper on the handheld that notes how long each game was played, and its on and off switch.
 
 It is off until a person turns it on. The helper starts at sign-in through a scheduled task, without administrator rights,
-looks at the running programs every 30 seconds, and is the only one that writes play sessions.
+looks at the running programs every 30 seconds, or once a minute while a game runs, and is the only one that writes play
+sessions. It gives way to every other program and never opens a game's program, because it must not slow a game down.
 
 Everything is in ``.ally-companion/playtime`` on the handheld: ``helper.py``, ``games.json`` (written by the app),
 ``sessions.jsonl`` (one finished session on each line), ``state.json`` (what is being played right now) and ``helper.lock``.
@@ -21,7 +22,7 @@ from ..transport.base import HandheldTransport
 from ..transport.ssh import _PS_RESOLVE_PYTHON
 
 TASK_NAME = "AllyCompanion-Playtime"
-HELPER_VERSION = 1
+HELPER_VERSION = 2
 START_SECONDS = 20
 STOP_SECONDS = 40  # longer than a helper that Windows did not stop needs to notice that it was turned off
 NOT_ANSWERED = "The handheld did not say whether play time tracking is on. Check that it is awake, then try again."
@@ -40,15 +41,16 @@ import sys
 import time
 import uuid
 
-VERSION = 1
+VERSION = 2
 FORMAT = 1
 LOOK_SECONDS = 30
+PLAYING_LOOK_SECONDS = 60  # a game needs the processor more
 # More awake time than this between two looks means that the helper was held up, so nobody knows what happened in it.
-LOOK_CAP = 75
-SAVE_SECONDS = 55        # with the 30 seconds between looks, about once a minute
+LOOK_CAP = 150
+SAVE_SECONDS = 55        # about once a minute
 IDLE_SAVE_SECONDS = 295  # nothing can be lost while nothing is played
 PAUSE_LIMIT = 300        # a longer sleep ends the session
-RESTART_LIMIT = 90       # a game that is back this soon goes on with its session
+RESTART_LIMIT = 120      # a game that is back this soon goes on with its session
 SHORTEST_SESSION = 60
 LEAST_CPU = 0.1          # seconds for each look; Windows gives a game it has put to sleep none at all
 MISSED_LIMIT = 600       # awake time without the helper, such as at the sign-in screen, that still counts as watched
@@ -113,14 +115,18 @@ def game_of(path, games):
     return None if passed & IGNORED_FOLDERS else games[folder]
 
 
-def running_games(processes, games, cpu_before):
+def running_games(processes, games, cpu_before, known=None):
     """Return ({key: {"game": ..., "active": bool}}, processor time of each game program).
 
     processes: (id, full path, start time, processor seconds) of every program.
+    known: {path: game or None} from earlier looks at the same list of games. This look adds what is new.
     """
     running, cpu_now = {}, {}
+    known = {} if known is None else known
     for pid, path, created, cpu in processes:
-        game = game_of(path, games)
+        if path not in known:
+            known[path] = game_of(path, games)
+        game = known[path]
         if game is None:
             continue
         program = (pid, created)
@@ -336,6 +342,7 @@ class Tracker:
     def __init__(self, folder, clocks, processes):
         self.folder, self.clocks, self.processes = folder, clocks, processes
         self.games, self.games_mark, self.cpu, self.saved_up = {}, None, {}, None
+        self.known = {}  # which game each program belongs to
         self.state = None
 
     def start(self):
@@ -353,15 +360,21 @@ class Tracker:
             with open(path, "rb") as fh:
                 content = json.loads(fh.read())
             if content["format"] == FORMAT:
-                self.games = games_by_folder(content["games"])
+                self.games, self.known = games_by_folder(content["games"]), {}
             self.games_mark = mark
         except (OSError, ValueError, KeyError, TypeError):
             pass  # the list from before is still good
 
+    def pause(self):
+        """Seconds until the next look."""
+        return PLAYING_LOOK_SECONDS if self.cpu else LOOK_SECONDS
+
     def look(self, just_started=False):
         self.read_games()
         now, state = self.clocks(), self.state
-        running, self.cpu = running_games(self.processes(), self.games, self.cpu)
+        running, self.cpu = running_games(self.processes(), self.games, self.cpu, self.known)
+        if len(self.known) > 5000:
+            self.known = {}  # it runs for weeks
         periods = watched(state["periods"], state["last"], now)
         still_open, finished = step(state["last"], state["open"], now, running, just_started)
         state.update(last=now, open=still_open, periods=periods, waiting=state["waiting"] + finished)
@@ -391,9 +404,13 @@ def windows_parts():
         "GetProcessTimes": (ctypes.c_void_p,) * 5,
         "QueryUnbiasedInterruptTime": (ctypes.c_void_p,),
         "GetTimeZoneInformation": (ctypes.c_void_p,),
+        "SetProcessInformation": (ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong),
+        "QueryDosDeviceW": (ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_ulong),
     }.items():
         getattr(kernel, name).argtypes = kinds
-    kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x4000)  # below normal
+    kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x40)  # only when nothing else needs the processor
+    # "Efficiency mode", which leaves the power and the high clock speeds to the game. Older Windows says no, which is fine.
+    kernel.SetProcessInformation(kernel.GetCurrentProcess(), 4, struct.pack("<III", 1, 1, 1), 12)
     name_buffer = ctypes.create_unicode_buffer(32768)
 
     def offset():
@@ -408,27 +425,92 @@ def windows_parts():
             raise OSError("Windows did not say how long it was awake")
         return {"wall": time.time(), "awake": awake.value / 1e7, "up": kernel.GetTickCount64() / 1e3, "offset": offset()}
 
-    def processes():
+    def opened(pid):
+        handle = kernel.OpenProcess(0x1000, 0, pid)  # may only ask for its name and times
+        if not handle:
+            return "", 0, 0
+        try:
+            length = ctypes.c_ulong(len(name_buffer))
+            times = [ctypes.c_ulonglong() for _ in range(4)]  # started, ended, system, own
+            if kernel.QueryFullProcessImageNameW(handle, 0, name_buffer, ctypes.byref(length)) and kernel.GetProcessTimes(
+                handle, *map(ctypes.byref, times)
+            ):
+                return name_buffer.value, times[0].value, (times[2].value + times[3].value) / 1e7
+            return "", 0, 0
+        finally:
+            kernel.CloseHandle(handle)
+
+    def one_by_one():
         ids, size = (ctypes.c_ulong * 8192)(), ctypes.c_ulong()
         if not kernel.K32EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(size)):
             raise OSError("Windows did not list the running programs")
         found = []
         for pid in ids[: size.value // 4]:
-            handle = kernel.OpenProcess(0x1000, 0, pid)  # may only ask for its name and times
-            if not handle:
-                continue
-            try:
-                length = ctypes.c_ulong(len(name_buffer))
-                times = [ctypes.c_ulonglong() for _ in range(4)]  # started, ended, system, own
-                if kernel.QueryFullProcessImageNameW(handle, 0, name_buffer, ctypes.byref(length)) and kernel.GetProcessTimes(
-                    handle, *map(ctypes.byref, times)
-                ):
-                    found.append((pid, name_buffer.value, times[0].value, (times[2].value + times[3].value) / 1e7))
-            finally:
-                kernel.CloseHandle(handle)
+            path, created, cpu = opened(pid)
+            if path:
+                found.append((pid, path, created, cpu))
         return found
 
-    return clocks, processes
+    if struct.calcsize("P") != 8:
+        return clocks, one_by_one
+
+    ask = ctypes.WinDLL("ntdll").NtQuerySystemInformation
+    ask.argtypes, ask.restype = (ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p), ctypes.c_ulong
+    # One program in the answer: where the next one begins, started, own and system time, id.
+    entry = struct.Struct("<I28xQqq24xQ")
+    answer = [ctypes.create_string_buffer(1 << 20)]
+    paths = {}  # {(id, start time): full path}
+
+    def drives():
+        found = {}
+        for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+            if kernel.QueryDosDeviceW(letter + ":", name_buffer, len(name_buffer)):
+                found[name_buffer.value.lower()] = letter + ":"
+        return found
+
+    def path_of(pid, letters):
+        # Windows says this without opening the program. Anti-cheat protection watches who opens a game.
+        name = ctypes.create_string_buffer(struct.pack("<QHH4xQ", pid, 0, 65534, ctypes.addressof(name_buffer)), 24)
+        if ask(88, name, 24, None):
+            return None  # asked again at the next look
+        path = name_buffer[: struct.unpack_from("<H", name, 8)[0] // 2]
+        parts = path.split("\\", 3)  # "", "Device", "HarddiskVolume3", the rest
+        if len(parts) < 4:
+            return ""  # a part of Windows itself
+        if parts[2].lower() == "mup":
+            return "\\\\" + parts[3]  # on another computer
+        letter = letters.get("\\".join(parts[:3]).lower())
+        return letter + "\\" + parts[3] if letter else opened(pid)[0]  # a drive that is a folder of another one
+
+    def at_once():
+        """The same as one_by_one with a single question, and about five times as fast."""
+        size = ctypes.c_ulong()
+        while True:
+            problem = ask(5, answer[0], len(answer[0]), ctypes.byref(size))
+            if problem != 0xC0000004 or len(answer[0]) > 1 << 26:
+                break
+            answer[0] = ctypes.create_string_buffer(max(size.value, len(answer[0])) * 3 // 2)
+        if problem:
+            raise OSError("Windows did not list the running programs")
+        found, at, step, letters = {}, 0, 1, None
+        while step:
+            step, created, own, system, pid = entry.unpack_from(answer[0], at)
+            found[pid, created] = (own + system) / 1e7
+            at += step
+        for gone in paths.keys() - found.keys():
+            del paths[gone]
+        for program in found.keys() - paths.keys():
+            letters = letters or drives()
+            path = path_of(program[0], letters)
+            if path is not None:
+                paths[program] = path
+        return [(pid, paths[pid, created], created, cpu) for (pid, created), cpu in found.items() if paths.get((pid, created))]
+
+    try:
+        works = os.getpid() in {program[0] for program in at_once()}
+    except (OSError, struct.error):
+        works = False
+    return clocks, at_once if works else one_by_one
 
 
 def main(folder, parts=windows_parts, wait=time.sleep):
@@ -441,7 +523,7 @@ def main(folder, parts=windows_parts, wait=time.sleep):
         try:
             tracker.start()
             while True:
-                wait(LOOK_SECONDS)
+                wait(tracker.pause())
                 if not os.path.exists(os.path.join(folder, "helper.py")):
                     # Turned off, but Windows did not let the app stop this program.
                     save_state(folder, tracker.state)
@@ -585,7 +667,7 @@ try:
     elif act == "games":
         if installed_version():
             write_games()
-        answer(ok=True, on=bool(installed_version()))
+        answer(ok=True, on=bool(installed_version()), outdated=0 < installed_version() < helper["VERSION"])
     elif act == "off":
         if not os.path.isdir(folder):
             if req["delete_data"]:
@@ -728,7 +810,7 @@ def update_game_list(transport: HandheldTransport, installed: Iterable[dict[str,
     """Tell the helper which games there are now. Does nothing while tracking is off."""
     games = game_list(installed)
     out = _ask(transport, "games", games=games)
-    return {"ok": True, "on": bool(out.get("on")), "games": len(games)}
+    return {"ok": True, "on": bool(out.get("on")), "outdated": bool(out.get("outdated")), "games": len(games)}
 
 
 def _remove(transport: HandheldTransport, *, delete_data: bool = False) -> None:
@@ -742,8 +824,11 @@ def _remove(transport: HandheldTransport, *, delete_data: bool = False) -> None:
         )
 
 
-def turn_on(transport: HandheldTransport, installed: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    """Put the helper on the handheld, start it, and report success only when it really runs. Also updates an old helper."""
+def turn_on(transport: HandheldTransport, installed: Iterable[dict[str, Any]], *, updating: bool = False) -> dict[str, Any]:
+    """Put the helper on the handheld, start it, and report success only when it really runs.
+
+    With ``updating`` it is on already: a new helper that cannot start now stays, and begins at the next sign-in.
+    """
     games = game_list(installed)
     with device_operation(transport, "playtime.on"):
         found = transport.run_powershell(_PS_RESOLVE_PYTHON, timeout=30)
@@ -766,8 +851,9 @@ def turn_on(transport: HandheldTransport, installed: Iterable[dict[str, Any]]) -
                 )
         except SafetyViolationError:
             # Nothing half-done may stay. What was collected before is kept.
-            with contextlib.suppress(SafetyViolationError):
-                _remove(transport)
+            if not updating:
+                with contextlib.suppress(SafetyViolationError):
+                    _remove(transport)
             raise
         return tracker_status(transport)
 

@@ -12,14 +12,15 @@ if not exist "%ROOT%\src\ally_companion\__main__.py" (
 )
 
 set "PYTHONDONTWRITEBYTECODE=1"
-set "PYTHONPATH=%ROOT%\src"
+rem Starts the app without this window, which closes at once.
+set "START=%ROOT%\src\ally_companion\windowless.py"
 
 :TRY_LAUNCH
 where py >nul 2>&1
 if %ERRORLEVEL% EQU 0 (
     py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
     if !ERRORLEVEL! EQU 0 (
-        py -3 -m ally_companion web --app %*
+        py -3 "%START%" %*
         set "RC=!ERRORLEVEL!"
         if !RC! NEQ 0 pause
         exit /b !RC!
@@ -42,7 +43,7 @@ for %%P in (
 ) do (
     "%%~P" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
     if !ERRORLEVEL! EQU 0 (
-        "%%~P" -m ally_companion web --app %*
+        "%%~P" "%START%" %*
         set "RC=!ERRORLEVEL!"
         if !RC! NEQ 0 pause
         exit /b !RC!
@@ -53,7 +54,7 @@ for /d %%D in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\Python.Python.3.*") do 
     if exist "%%~fD\python.exe" (
         "%%~fD\python.exe" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
         if !ERRORLEVEL! EQU 0 (
-            "%%~fD\python.exe" -m ally_companion web --app %*
+            "%%~fD\python.exe" "%START%" %*
             set "RC=!ERRORLEVEL!"
             if !RC! NEQ 0 pause
             exit /b !RC!

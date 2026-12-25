@@ -35,7 +35,14 @@ class OwnProgram(unittest.TestCase):
         (self.app / "launchers").mkdir(parents=True)
         self.menu.mkdir(parents=True)
         self.opened = self.app / "opened.txt"
-        (self.app / own_program.CMD).write_bytes(b'@echo off\r\necho %CD%> "%~dp0..\\opened.txt"\r\nexit\r\n')
+        (self.app / own_program.CMD).write_bytes(b"@echo off\r\n")
+        package = self.app / "src" / "ally_companion"
+        package.mkdir(parents=True)
+        (package / "__main__.py").write_text(
+            f"import ctypes, os\nwith open({str(self.opened) + '.tmp'!r}, 'w') as fh:\n"
+            "    fh.write(f'{ctypes.windll.kernel32.GetConsoleWindow()}|{os.getcwd()}')\n"
+            f"os.replace({str(self.opened) + '.tmp'!r}, {str(self.opened)!r})\n", encoding="utf-8",
+        )
         (self.app / own_program.SHORTCUT_SCRIPT).write_bytes(
             (ROOT / own_program.SHORTCUT_SCRIPT).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
         )
@@ -81,17 +88,18 @@ class OwnProgram(unittest.TestCase):
         self.assertNotIn("own_program", Path(provisioning.__file__).read_text(encoding="utf-8"))
 
     @unittest.skipUnless(os.name == "nt", "needs Windows")
-    def test_the_program_opens_the_launcher(self) -> None:
+    def test_the_program_opens_the_app_without_a_console(self) -> None:
         program = own_program.make(self.app)
         self.assertEqual(program, self.start / "Ally Companion.exe")
         subprocess.run([str(program), str(self.start / "start.pyw")], timeout=60, check=True)
         end = time.monotonic() + 30
         while not self.opened.is_file() and time.monotonic() < end:
             time.sleep(0.2)
-        self.assertTrue(self.opened.is_file(), "the launcher was not started")
-        time.sleep(0.5)
+        self.assertTrue(self.opened.is_file(), "the app was not started")
+        console, place = self.opened.read_text().split("|")
+        self.assertEqual(console, "0")
         # An update renames the folders inside "app", and Windows does not rename one that a program works in.
-        self.assertEqual(os.path.normcase(self.opened.read_text().strip()), os.path.normcase(self.start))
+        self.assertEqual(os.path.normcase(place), os.path.normcase(self.app.parent))
 
     @unittest.skipUnless(os.name == "nt", "needs Windows")
     def test_a_shortcut_to_the_launcher_becomes_one_to_the_program(self) -> None:
@@ -118,15 +126,19 @@ class OwnProgram(unittest.TestCase):
         self.assertFalse(own_program.renew(self.app))
 
     @unittest.skipUnless(os.name == "nt", "needs Windows")
-    def test_the_shortcut_on_the_desktop_gets_its_icon(self) -> None:
+    def test_the_shortcut_on_the_desktop_leads_to_the_program_too(self) -> None:
         self.make_shortcut()
         on_desktop = self.desktop / "Ally Companion.lnk"
         on_desktop.write_bytes(self.shortcut.read_bytes())
         self.assertTrue(own_program.renew(self.app))
         target, _arguments, icon = shortcut_of(on_desktop)[:3]
-        self.assertTrue(target.endswith("Launch Ally Companion.cmd"), "this one works without the program file")
+        self.assertTrue(target.endswith("\\start\\Ally Companion.exe"), target)
+        self.assertFalse(own_program._opens_minimized(on_desktop))
         self.assertTrue(icon.endswith("start\\Ally Companion.ico,0"), icon)
         self.assertFalse(own_program.renew(self.app))
+        self.shortcut.unlink()
+        on_desktop.write_bytes(on_desktop.read_bytes().replace(b"\x01\0\0\0", b"\x07\0\0\0"))
+        self.assertFalse(own_program.renew(self.app) and self.shortcut.exists(), "the deleted one in the Start menu stays deleted")
         on_desktop.unlink()
         self.assertFalse(own_program.renew(self.app))
         self.assertFalse(on_desktop.exists(), "one that somebody deleted stays deleted")

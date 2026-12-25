@@ -56,7 +56,7 @@ Tick **Look for changed saves each time the app opens** if the app should tell y
 
 See how long you play each game, on which days and at which times. It is off until you choose **Turn On Playtime**.
 
-- A small helper on the handheld looks every 30 seconds which of your installed games is running, also while Ally Companion is closed. It starts when you sign in to Windows. Time asleep or in hibernation does not count, and neither does a game that was open for less than a minute.
+- A small helper on the handheld looks every 30 seconds which of your installed games is running, also while Ally Companion is closed. While you play, it looks once a minute, and it only works when no other program needs the processor. It starts when you sign in to Windows. Time asleep or in hibernation does not count, and neither does a game that was open for less than a minute.
 - Choose the time at the top: today, 7 or 30 days, this month, this year, all of it, or the days you pick. You can also look at one game or one store. Choose a bar or point at it for its numbers, or open **Show as table**.
 - The play time is kept on the handheld. Each computer that manages it keeps a copy, so you can look at the charts while the handheld is asleep. You can turn Playtime on or off from any of them.
 - If two games run at the same time, that time counts for each of them, but only once in the total.

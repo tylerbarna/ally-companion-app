@@ -2,6 +2,16 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.4.2
+
+One window, and a lighter Playtime.
+
+- **Only one window opens.** On a handheld that was connected with the pairing file, or if you run the app from its source code, a black command window stayed open beside the app. It no longer does. The first time after the update, it can still show for a moment.
+- **Opening the app again** brings the open window to the front instead of opening a second one.
+- **If the app cannot open,** a message now says why.
+- **Playtime needs far less of the handheld.** It looks at your programs in one step, only once a minute while you play, and only when no other program needs the processor. It no longer opens the game's program to look at it. An open **Playtime** page also asks the handheld less often while you play.
+- **The helper on the handheld updates itself** when you open Ally Companion with this version. Your play time stays.
+
 ## 1.4.1
 
 Guides for many more games, and guides of your own.

@@ -39,8 +39,7 @@ foreach ($Dir in $Destinations) {
     $Shortcut.TargetPath = $Launcher
     $Shortcut.Arguments = ''
     $Shortcut.WindowStyle = 7
-    # The desktop keeps the launcher, which also works after Python has changed.
-    if ($Dir -eq $ProgramsDir -and (Test-Path -LiteralPath $Program)) {
+    if (Test-Path -LiteralPath $Program) {
         $Shortcut.TargetPath = $Program
         $Shortcut.Arguments = '"' + (Join-Path $StartDir 'start.pyw') + '"'
         $Shortcut.WindowStyle = 1  # it has no window of its own, and the entries Armoury Crate SE lists are all like this

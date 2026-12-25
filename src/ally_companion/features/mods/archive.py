@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ...app_command import NO_WINDOW
 from ...safety import (
     SafetyViolationError,
     assert_safe_archive_member,
@@ -706,7 +707,7 @@ def _find_7z_unpackers() -> list[tuple[str, str]]:
         if not tar:
             continue
         with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-            ver = subprocess.run([tar, "--version"], capture_output=True, text=True, timeout=5, check=False)
+            ver = subprocess.run([tar, "--version"], capture_output=True, text=True, timeout=5, check=False, creationflags=NO_WINDOW)
             if re.search("bsdtar|libarchive", f"{ver.stdout} {ver.stderr}".lower()):
                 found.append(("bsdtar", tar))
                 break
@@ -846,7 +847,7 @@ def _inspect_7z_with(backend: str, exe: str, archive_p: Path, *, max_bytes: int,
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
-            check=False,
+            check=False, creationflags=NO_WINDOW,
         )
         if proc.returncode != 0:
             raise _UnpackerFailedError
@@ -867,7 +868,7 @@ def _inspect_7z_with(backend: str, exe: str, archive_p: Path, *, max_bytes: int,
         encoding="utf-8",
         errors="replace",
         timeout=timeout,
-        check=False,
+        check=False, creationflags=NO_WINDOW,
     )
     tvf_proc = subprocess.run(
         [exe, "-tvf", str(archive_p)],
@@ -876,7 +877,7 @@ def _inspect_7z_with(backend: str, exe: str, archive_p: Path, *, max_bytes: int,
         encoding="utf-8",
         errors="replace",
         timeout=timeout,
-        check=False,
+        check=False, creationflags=NO_WINDOW,
     )
     if tf_proc.returncode != 0 or tvf_proc.returncode != 0:
         raise _UnpackerFailedError
@@ -992,7 +993,7 @@ def _extract_7z_with(
                 encoding="utf-8",
                 errors="replace",
                 timeout=timeout,
-                check=False,
+                check=False, creationflags=NO_WINDOW,
             )
             if proc.returncode != 0:
                 raise _UnpackerFailedError
@@ -1012,7 +1013,7 @@ def _extract_7z_with(
                 encoding="utf-8",
                 errors="replace",
                 timeout=timeout,
-                check=False,
+                check=False, creationflags=NO_WINDOW,
             )
             if proc.returncode != 0:
                 raise _UnpackerFailedError

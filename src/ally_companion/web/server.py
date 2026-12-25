@@ -601,6 +601,10 @@ class ConsoleState:
         with self._pages_lock:
             return self._had_page and not self._open_pages
 
+    def had_a_page(self) -> bool:
+        with self._pages_lock:
+            return self._had_page
+
     def mint_launch_url(self) -> str:
         """Return a single-use link that signs one browser window in to this console."""
         with self._launch_lock:

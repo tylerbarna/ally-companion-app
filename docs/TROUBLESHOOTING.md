@@ -94,10 +94,10 @@ It could not get the parts for its own window. Close it, check your internet con
 ### It says files are missing, or Python was not found
 
 - **Files are missing:** the `.zip` was opened but not extracted. Right-click it and choose **Extract All...**
-- **Python, on Windows:** you only need it if you run the app from the source code. Press **Y** when the black window offers to install it. If that doesn't work, get it from [python.org](https://www.python.org/downloads/) and tick **Add python.exe to PATH** on the first screen.
+- **Python, on Windows:** you only need it if you run the app from the source code. Press **Y** when the black window offers to install it. That window only stays open if Python is missing. If that doesn't work, get it from [python.org](https://www.python.org/downloads/) and tick **Add python.exe to PATH** on the first screen.
 - **Python, on a Mac:** install it from [python.org](https://www.python.org/downloads/), then open Ally Companion again. The version that comes with macOS is too old.
 - **"The handheld is missing a part":** install Ally Companion on the handheld again with **Ally-Companion-Setup.exe**. If you connected it with the pairing file, you can also run that file again. It installs Python if it's missing.
-- **The Start menu entry on the handheld does nothing:** open Ally Companion from the icon on the desktop once. That repairs the entry.
+- **The icons on the handheld do nothing:** this can happen after Python was removed or replaced. Press the Windows key and **R**, type `%LOCALAPPDATA%\AllyCompanion\app\launchers` and press Enter. Open `Launch Ally Companion` there once. That repairs both icons.
 
 ### Armoury Crate doesn't list Ally Companion
 

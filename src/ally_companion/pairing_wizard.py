@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .app_command import NO_WINDOW
 from .config import CompanionConfig, save_config
 from .macos_app import running_app_bundle
 from .own_scripts import script_file
@@ -310,7 +311,7 @@ def run_local_preflight(
                     encoding="utf-8",
                     errors="replace",
                     timeout=max(1, int(timeout)),
-                    check=False,
+                    check=False, creationflags=NO_WINDOW,
                 )
                 if proc.returncode == 0 and proc.stdout.strip():
                     parsed_ts = json.loads(proc.stdout)
@@ -428,7 +429,7 @@ def ensure_companion_ssh_key(
             encoding="utf-8",
             errors="replace",
             timeout=max(3, int(timeout)),
-            check=False,
+            check=False, creationflags=NO_WINDOW,
         )
         if proc.returncode != 0 or not pub_path.is_file():
             err_detail = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
@@ -1001,7 +1002,7 @@ def _default_windows_apply_pubkey(
                 encoding="utf-8",
                 errors="replace",
                 timeout=120,
-                check=False,
+                check=False, creationflags=NO_WINDOW,
             )
             for line in check.stdout.splitlines():
                 if _CUSTOM_CONFIG_MARKER in line:
@@ -1026,7 +1027,7 @@ def _default_windows_apply_pubkey(
                 encoding="utf-8",
                 errors="replace",
                 timeout=900,
-                check=False,
+                check=False, creationflags=NO_WINDOW,
             )
             if proc.returncode != 0:
                 detail = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
@@ -1044,7 +1045,7 @@ def _default_windows_apply_pubkey(
                 encoding="utf-8",
                 errors="replace",
                 timeout=900,
-                check=False,
+                check=False, creationflags=NO_WINDOW,
             )
             if proc.returncode != 0:
                 raise SafetyViolationError(
@@ -1684,7 +1685,7 @@ def _remember_ssh_host_key(host: str, port: int, host_key: str, ssh_dir: str | P
                 [keygen_bin, "-F", label, "-f", str(known_hosts)],
                 capture_output=True,
                 timeout=10,
-                check=False,
+                check=False, creationflags=NO_WINDOW,
             )
             if found.returncode == 0:
                 return False
