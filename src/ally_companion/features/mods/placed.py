@@ -53,6 +53,7 @@ from .common import (
     _is_archive_clutter_member,
     _run_mod_change,
     _validate_remote_target_allow_posix,
+    clean_folder,
     repack,
 )
 from .discovery import is_anti_cheat_protected
@@ -69,7 +70,11 @@ def _placed_root(game):
 def _placed_parts(rel):
     # The parts of a path inside the game's folder. Anything that could lead out of it, or that Windows refuses, raises.
     parts = str(rel).replace("\\", "/").split("/")
-    devices = {"CON", "PRN", "AUX", "NUL"} | {f"{d}{i}" for d in ("COM", "LPT") for i in range(1, 10)}
+    devices = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {f"{d}{i}" for d in ("COM", "LPT") for i in "123456789\u00b9\u00b2\u00b3"}
+    head, _, count = parts[0].lower().partition("~")
+    if count.isdigit() and (head == "ally_c" or (len(head) == 6 and head.startswith("al") and all(c in "0123456789abcdef" for c in head[2:]))):
+        # Windows' short names for the app's own folder
+        raise RuntimeError(f"This is not a name for a file in the game's folder: {rel!r}")
     for p in parts:
         bad = not p or p in (".", "..") or p.endswith((".", " ")) or any(ord(c) < 32 or c in '<>:"|?*' for c in p)
         if bad or p.split(".", 1)[0].strip().upper() in devices or p.lower() == ".ally_companion_mods":
@@ -646,22 +651,6 @@ def mod_name_of(archive: str) -> str:
     """Return the name a mod gets, the same for each version of a file from Nexus Mods."""
     stem = Path(archive).stem
     return validate_single_folder_name(_NEXUS_NUMBERS.sub("", stem).strip(" .-_") or stem, "mod name")
-
-
-def clean_folder(folder: str) -> str:
-    """Return a folder inside the game as ``a/b``, or nothing for the game's main folder. Refuses any other place."""
-    text = (folder or "").strip().replace("\\", "/").strip("/")
-    if text in ("", "."):
-        return ""
-    try:
-        clean = "" if ":" in text or (folder or "").strip().startswith(("/", "\\")) else assert_safe_archive_member(text)
-    except SafetyViolationError:
-        clean = ""
-    if not clean:
-        raise SafetyViolationError("Choose a folder inside the game's folder, such as Data/Mods.")
-    if ".ally_companion_mods" in clean.lower().split("/"):
-        raise SafetyViolationError("This folder belongs to Ally Companion. Choose another one.")
-    return clean
 
 
 def wrapper_of(members: list[str]) -> str:

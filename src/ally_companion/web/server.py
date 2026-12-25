@@ -74,6 +74,7 @@ from ..features.mods import (
     list_installed_mods,
     list_mod_backups,
     list_mod_profiles,
+    own_guides,
     rollback_mod_backup_via_transport,
     save_mod_profile,
     set_steam_update_on_launch_guard,
@@ -86,7 +87,8 @@ from ..features.mods.archive import (
 )
 from ..features.mods.discovery import normalize_mod_adapter
 from ..features.mods.engines import missing_mod_note
-from ..features.mods.game_rules import loader_files
+from ..features.mods.game_rules import describe, loader_files, rules_for
+from ..features.mods.guide_files import GuideError
 from ..features.mods.nexus_links import download_link, remove_link, waiting_links
 from ..features.mods.placed import choose_place, place_mod
 from ..features.mods.search import search_mods, update_check_message
@@ -1868,6 +1870,17 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, {"ok": True, "guides": get_mod_guides(adapter)})
                 return
 
+            if path == "/api/mods/guide-form":
+                game, steam = query.get("game", [""])[0], query.get("steam", [""])[0]
+                self._send_json(HTTPStatus.OK, {
+                    "own": not self.state.demo_mode and own_guides.own(game, steam) is not None, "guide": own_guides.describe_form(game, rules_for(game, steam), steam),
+                })
+                return
+
+            if path == "/api/mods/guide-status":
+                self._send_json(HTTPStatus.OK, own_guides.status(enabled=self.state.config.guide_fetch_enabled))
+                return
+
             if path == "/api/mods/catalog":
                 adapter = (query.get("adapter", ["generic"])[0] or "generic").strip()
                 q_str = (query.get("q", [""])[0] or "").strip()
@@ -2176,6 +2189,40 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
         except _PLAIN_ERRORS as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": plain_error(exc)})
+
+    def _handle_guide_post(self, path: str, body: dict[str, Any]) -> None:
+        state = self.state
+        demo = state.demo_mode and state.transport_override is None
+        game, steam, store = (str(body.get(k) or "") for k in ("game", "steam", "store"))
+        out: dict[str, Any] = {"ok": True, "preview": demo}
+        try:
+            if path == "/api/mods/guide-save":
+                if demo:
+                    own_guides.check(body.get("guide"))
+                else:
+                    own_guides.save(body.get("guide"))
+            elif path == "/api/mods/guide-remove":
+                out["removed"] = not demo and own_guides.remove(game, steam)
+            elif path == "/api/mods/guide-share":
+                out.update(own_guides.share(body.get("guide"), rules_for(game, steam, own=False)))
+            elif path == "/api/mods/guide-switch":
+                out["enabled"] = body.get("on") is True
+                if not demo:
+                    with state.edit_config() as cfg:
+                        cfg.guide_fetch_enabled = out["enabled"]
+                        save_config(cfg)
+            elif path == "/api/mods/guide-fetch":
+                out.update({"new": 0, "all": 0, "refused": 0} if demo else own_guides.fetch())
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Unknown API endpoint."})
+                return
+        except GuideError as exc:
+            self._send_json(HTTPStatus.OK, {"ok": False, "problems": exc.problems})
+            return
+        if game:
+            out["mod_rules"] = describe(game, steam, store)
+        state.invalidate_cache()  # the list of games says which ones have a guide
+        self._send_json(HTTPStatus.OK, out)
 
     def _handle_update_post(self, path: str, body: dict[str, Any]) -> None:
         state = self.state
@@ -3129,6 +3176,10 @@ class AllyCompanionHandler(BaseHTTPRequestHandler):
 
             if path.startswith("/api/updates/"):
                 self._handle_update_post(path, body)
+                return
+
+            if path.startswith("/api/mods/guide-"):
+                self._handle_guide_post(path, body)
                 return
 
             if path == "/api/game-info":

@@ -2,6 +2,17 @@
 
 The newest version is at the top. Get Updates in the app shows the same text.
 
+## 1.4.1
+
+Guides for many more games, and guides of your own.
+
+- **Guides for more than 1,000 games:** that is about twice as many as before. For about 800 other games, the app now says that they have a Steam Workshop.
+- **Make your own guide:** if a game has no guide, or its guide is wrong for you, choose **Make a Guide** or **Change This Guide** under **Setup Guide**. It counts at once.
+- **Share it:** **Save and Share...** checks your guide and opens GitHub with it filled in. You need a free GitHub account. Someone looks at each guide before others get it. For a correction, the app also writes down what you changed.
+- **New guides between versions:** choose **Get New Guides**, or turn on the daily check. It is off until you do.
+- **Guides come from the community and from public pages.** You may have to adjust one for your version of a game, your store or your folders. The app now says so with each guide.
+- **Fixed: installed mods are listed again** for games with a mod loader, such as Skyrim and Fallout 4. In 1.4.0 the app showed an error there instead. Your mods were not changed by it.
+
 ## 1.4.0
 
 Mods for many more games, and for any game the app doesn't know.

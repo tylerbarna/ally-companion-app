@@ -933,6 +933,11 @@ __ICON_CSS__
     color: var(--accent);
   }
 
+  .guide-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  #guideForm label:not(.check-row) { display: grid; gap: 4px; }
+  .guide-text { margin: 0; max-block-size: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85rem; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-small); }
+  .guide-place { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+  .guide-place + .guide-place { border-block-start: 1px solid var(--border); padding-block-start: 12px; }
   .place-choices { border: 0; margin: 0; padding: 0; min-inline-size: 0; gap: 8px; }
   .place-choices legend { padding: 0 0 6px; font-weight: 600; }
   .place-choices label, .check-row { display: flex; gap: 10px; align-items: flex-start; }
@@ -1586,6 +1591,12 @@ __ICON_CSS__
 
           <div class="mods-view" id="modView-guide" hidden>
             <div id="modGuidesContainer" class="stack"></div>
+            <div class="stack" id="guideFetchBox">
+              <h3 class="mods-subhead" style="margin-top:10px;">New guides</h3>
+              <label class="check-label"><input id="guideFetchSwitch" type="checkbox"> Get new and corrected guides once a day</label>
+              <div class="row"><button class="btn" id="guideFetchBtn" type="button">Get New Guides</button><span class="muted" id="guideFetchText" role="status"></span></div>
+              <p class="muted" style="margin:0;">They come from this app's page on GitHub, after someone has looked at them. The app sends nothing about you or your games.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -2302,6 +2313,77 @@ __ICON_CSS__
       <button class="btn primary" id="placeAddBtn" type="submit">Add Mod</button>
     </div>
   </form>
+</dialog>
+
+<!-- DIALOG: A GUIDE OF ONE'S OWN -->
+<dialog id="guideDialog" aria-labelledby="guideTitle">
+  <form class="stack" id="guideForm" novalidate>
+    <h1 id="guideTitle" style="margin:0; font-size:1.2rem;"></h1>
+    <p class="muted" style="margin:0;">Fill in what the mod's page says. The app then suggests this folder and shows these steps for the game. You can leave out what you don't know.</p>
+    <label>How are most mods added?
+      <select id="guideHow">
+        <option value="inside">Copied into the game's folder</option>
+        <option value="outside">Copied to another place, such as Documents</option>
+        <option value="tool">With a mod tool of their own</option>
+        <option value="workshop">Only through the Steam Workshop</option>
+      </select>
+    </label>
+    <div class="stack" data-guide-for="inside">
+      <div id="guidePlaces" class="stack"></div>
+      <div><button class="btn compact" id="guideMorePlacesBtn" type="button">Add Another Folder</button></div>
+    </div>
+    <label data-guide-for="outside">Which place?
+      <input id="guideOutside" type="text" autocomplete="off" placeholder="Documents, My Games, the game's name, Mods">
+    </label>
+    <div class="guide-pair" data-guide-for="tool">
+      <label>Name of the tool <input id="guideToolName" type="text" autocomplete="off"></label>
+      <label>Its page <input id="guideToolUrl" type="url" autocomplete="off" placeholder="https://"></label>
+    </div>
+    <details id="guideMore"><summary>More details: loader, other steps, warnings</summary><div class="stack" style="margin-block-start:12px;">
+    <div class="guide-pair">
+      <label>Loader the mods need, if any <input id="guideLoaderName" type="text" autocomplete="off" placeholder="BepInEx, for example"></label>
+      <label>The loader's page <input id="guideLoaderUrl" type="url" autocomplete="off" placeholder="https://"></label>
+    </div>
+    <label class="check-row"><input id="guideLoaderAll" type="checkbox"> <span>Every mod needs this loader</span></label>
+    <label class="check-row"><input id="guideWorkshop" type="checkbox"> <span>The game has mods on the Steam Workshop too</span></label>
+    <label>Other steps, one on each line <textarea id="guideSteps" rows="3" placeholder="Switch the mod on in the game's Mods menu."></textarea></label>
+    <label>Warning about playing online, if there is one <input id="guideOnline" type="text" autocomplete="off"></label>
+    </div></details>
+    <label>Where does this come from? <input id="guideSource" type="url" autocomplete="off" placeholder="https://"><span class="muted">A link to the page that says so. You only need it to share the guide.</span></label>
+    <label class="check-row"><input id="guideTried" type="checkbox"> <span>I added a mod this way, and it worked in the game</span></label>
+    <div id="guideProblems" class="banner error" role="alert" hidden></div>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn danger" id="guideRemoveBtn" type="button" hidden style="margin-inline-end:auto;">Remove My Guide</button>
+      <button class="btn" id="guideCancelBtn" type="button">Cancel</button>
+      <button class="btn" id="guideShareBtn" type="button">Save and Share...</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- DIALOG: SHARE A GUIDE -->
+<dialog id="guideShareDialog" aria-labelledby="guideShareTitle">
+  <div class="stack">
+    <h1 id="guideShareTitle" style="margin:0; font-size:1.2rem;">Share this guide</h1>
+    <p style="margin:0;">The guide passed the app's checks. This is all that will be public:</p>
+    <pre id="guideShareText" class="guide-text" tabindex="0"></pre>
+    <ol class="mods-guide">
+      <li><div>Open GitHub and sign in. An account is free. Your GitHub name will be public with the guide.</div></li>
+      <li><div>If GitHub offers <strong>Fork this repository</strong>, choose it. That makes a copy of your own to work in.</div></li>
+      <li><div>The guide is filled in for you. If the large box is empty or shows an older guide, choose <strong>Copy</strong> here and replace everything in the box with it. The file's name is <code id="guideShareFile"></code>.</div></li>
+      <li><div>Choose <strong>Commit changes</strong> or <strong>Propose changes</strong>, then <strong>Create pull request</strong>.</div></li>
+      <li id="guideChangesStep" hidden><div>The next page asks what this is for. Choose <strong>Copy What Changed</strong> and replace the text there with it:
+        <pre id="guideChangesText" class="guide-text" tabindex="0" style="margin:8px 0;"></pre>
+        <button class="btn" id="guideCopyChangesBtn" type="button">Copy What Changed</button></div></li>
+      <li><div>Choose <strong>Create pull request</strong> once more to send it.</div></li>
+    </ol>
+    <p class="muted" style="margin:0;">GitHub runs the same checks again, and then someone looks at it. If it is accepted, others get it with the next version, or sooner if they turned on new guides. The app tells them that guides come from the community and may need adjusting on their computer.</p>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn" id="guideShareCloseBtn" type="button">Close</button>
+      <button class="btn" id="guideCopyBtn" type="button">Copy</button>
+      <a class="btn primary" id="guideShareLink" href="https://github.com/tylerbarna/ally-companion-app" target="_blank" rel="noopener">Open GitHub</a>
+    </div>
+  </div>
 </dialog>
 
 <!-- DIALOG: ADD CUSTOM MODDABLE GAME FOLDER -->
@@ -3787,11 +3869,15 @@ function renderModsSidebar() {
 }
 
 /* What the archive says about a game: steps with a title, and a link where something has to be downloaded. */
-const RULE_SOURCES = { thunderstore: "From Thunderstore's list of games and their mod loaders.", "mod-organizer": "From Mod Organizer's list of games.", guides: "Read up in public guides for this game." };
+const RULE_SOURCES = { thunderstore: "From Thunderstore's list of games and their mod loaders.", "mod-organizer": "From Mod Organizer's list of games.", steam: "From Steam's list of games with a Workshop.", guides: "Put together from public guides for this game.", community: "Shared by another player and looked over before it was added.", own: "This is your own guide." };
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch (_) { return ""; }
+}
+const GUIDE_NOTE = "Guides come from the community and public pages. Not every one was tried, and your game's version, store or folders may need something different. If the mod's own page says something else, follow that.";
 function ruleSteps(rules) {
   return `<ol class="mods-guide">${rules.steps.map((s) => `<li><div>${s.title ? `<strong>${esc(s.title)}</strong><div class="muted">${esc(s.text)}</div>` : esc(s.text)}${
-    s.url ? `<a href="${esc(safeHttpsUrl(s.url))}" target="_blank" rel="noopener">${esc(s.link)}</a>` : ""}</div></li>`).join("")}</ol>
-    <p class="muted" style="margin:0;">${esc(RULE_SOURCES[rules.source] || "")} Not tried with the game itself, and updates can change it, so the mod's own page has the last word.</p>`;
+    s.url ? `<a href="${esc(safeHttpsUrl(s.url))}" target="_blank" rel="noopener">${esc(s.link)}</a> <span class="muted">(${esc(hostOf(s.url))})</span>` : ""}</div></li>`).join("")}</ol>
+    <p class="muted" style="margin:0;">${esc(RULE_SOURCES[rules.source] || "")} ${rules.source === "own" ? "" : esc(GUIDE_NOTE)}</p>`;
 }
 
 function renderModGuides() {
@@ -3808,6 +3894,7 @@ function renderModGuides() {
   const others = PACKAGED_MOD_GUIDES.filter((g) => g !== mine);
   document.getElementById("modGuidesContainer").innerHTML =
     (rules ? ruleSteps(rules) : mine ? stepList(mine) : `<p class="muted" style="margin:0;">There is no guide for this game, because the app does not know how its mods work. The mod's own page says which folder its files belong in. Add Mod asks you for that folder, suggests likely ones, and shows where each file goes.</p>`)
+    + (selected && activeAdapter === "generic" ? `<div class="row"><button class="btn" type="button" data-guide-edit>${rules ? (rules.source === "own" ? "Change or Share My Guide" : "Change This Guide") : "Make a Guide"}</button></div>` : "")
     + `<details><summary>Guides for other games</summary><div class="stack" style="margin-top:10px;">${
       others.map((g) => `<details><summary>${esc(g.title)}</summary>${stepList(g)}</details>`).join("")
     }</div></details>`;
@@ -8162,7 +8249,7 @@ function renderInstalledMods() {
     box.innerHTML = `<div class="mods-empty" style="text-align:start;">
       <h3>How mods work for ${esc(g.name)}</h3>
       ${ruleSteps(g.mod_rules)}
-      <div class="row" style="margin-block-start:12px;">${g.mod_rules.can_add ? '<button class="btn primary" type="button" data-mod-add>Add Mod</button>' : ""}<button class="btn" type="button" data-mod-goto="find">Find Mods</button></div>
+      <div class="row" style="margin-block-start:12px;">${g.mod_rules.can_add ? '<button class="btn primary" type="button" data-mod-add>Add Mod</button>' : ""}<button class="btn" type="button" data-mod-goto="find">Find Mods</button><button class="btn" type="button" data-guide-edit>Change This Guide</button></div>
     </div>`;
     return;
   }
@@ -8170,7 +8257,7 @@ function renderInstalledMods() {
     box.innerHTML = `<div class="mods-empty">
       <h3>No mods installed</h3>
       <p class="muted">Download a mod and choose Add Mod, or drop the .zip or .7z file here. The app suggests folders of the game for its files, and you choose one. If a mod replaces files of the game, they come back when you turn it off.</p>
-      <div class="row"><button class="btn primary" type="button" data-mod-add>Add Mod</button><button class="btn" type="button" data-mod-goto="find">Find Mods</button></div>
+      <div class="row"><button class="btn primary" type="button" data-mod-add>Add Mod</button><button class="btn" type="button" data-mod-goto="find">Find Mods</button><button class="btn" type="button" data-guide-edit>Make a Guide</button></div>
     </div>`;
     return;
   }
@@ -8222,8 +8309,8 @@ function renderModLoaderNotice(g) {
   }
   if (installedModLoader.page_url) { // a game from the archive
     if (!installedModLoader.needed_by_all && !installedMods.length) { box.hidden = true; return; } // the steps on the page say it
-    box.innerHTML = `<div class="row-between"><div><strong>${installedModLoader.needed_by_all ? `Mods for ${esc(g.name)} need ${name}.` : `Some mods for ${esc(g.name)} need ${name}.`}</strong> It is not in the game's folder yet. ${installedModLoader.can_be_added ? "Download it, then choose Add Mod and pick the file." : "Its page says how to install it."}</div>
-      <a class="btn compact" href="${esc(safeHttpsUrl(installedModLoader.page_url))}" target="_blank" rel="noopener">Get ${name}</a></div>`;
+    box.innerHTML = `<div class="row-between"><div><strong>${installedModLoader.needed_by_all ? `Mods for ${esc(g.name)} need ${name}.` : `Some mods for ${esc(g.name)} need ${name}.`}</strong> It is not in the game's folder yet. ${installedModLoader.can_be_added ? "Download it, then choose Add Mod and pick the file." : "Its page says how to install it."} The page is on ${esc(hostOf(installedModLoader.page_url))}.</div>
+      <a class="btn compact" href="${esc(safeHttpsUrl(installedModLoader.page_url))}" target="_blank" rel="noopener" title="${esc(hostOf(installedModLoader.page_url))}">Get ${name}</a></div>`;
     return;
   }
   const isOff = installedMods.some((m) => !m.enabled && m.name === installedModLoader.name);
@@ -8239,6 +8326,7 @@ function renderModLoaderNotice(g) {
 }
 
 async function loadInstalledModsForSelected() {
+  loadGuideStatus();
   const g = getSelectedGameObj();
   if (!g) return;
   const gid = selectedModGameId;
@@ -8765,7 +8853,7 @@ function openPlaceDialog(staged, game, selections, afterInstall) {
   placeSession = { staged, game, selections, afterInstall, asked: 0, timer: 0 };
   document.getElementById("placeTitle").textContent = `Add ${staged.mod_name} to ${game.name}`;
   document.getElementById("placeIntro").textContent = staged.has_rules
-    ? "The first folder is where this kind of mod usually goes. If the mod's own page says something else, choose that."
+    ? "The first folder is where this kind of mod usually goes. It comes from a community guide and may be different on your handheld. If the mod's own page says something else, choose that."
     : "The app does not know how mods work for this game. The mod's own page says which folder its files belong in.";
   const row = (value, title, why, checked, extra = "") => `<label><input type="radio" name="placeFolder" value="${value}"${checked ? " checked" : ""}>
     <span><strong>${title}</strong>${why ? `<span class="muted" style="display:block;">${why}</span>` : ""}${extra}</span></label>`;
@@ -8853,6 +8941,223 @@ document.getElementById("placeForm").addEventListener("submit", async (e) => {
     previewPlace(); // turns the button on again if it can work
   } finally {
     btn.textContent = "Add Mod";
+  }
+});
+
+/* Guides that people write. The form keeps what it has no field for, so that changing one line loses nothing else. */
+const guideDlg = document.getElementById("guideDialog");
+let guideSession = null; // { game, base }
+const guideGame = (g) => ({ game: g.name, steam: g.store === "steam" ? String(g.id || "") : "", store: g.store || "" });
+const guideField = (id) => document.getElementById(id);
+
+function guidePlaceRow(p = {}) {
+  const row = document.createElement("fieldset");
+  row.className = "stack guide-place";
+  row.innerHTML = `<div class="guide-pair">
+      <label>Folder inside the game's folder <input type="text" data-place="folder" autocomplete="off" spellcheck="false" placeholder="Leave empty for the main folder"></label>
+      <label>What goes there? <input type="text" data-place="what" autocomplete="off" placeholder="mods ending in .pak"></label>
+    </div>
+    <label class="check-row"><input type="checkbox" data-place="own_folder"> <span>Each mod needs a folder of its own in it</span></label>`;
+  row.querySelector('[data-place="folder"]').value = p.folder || "";
+  row.querySelector('[data-place="what"]').value = p.what || "";
+  row.querySelector('[data-place="own_folder"]').checked = Boolean(p.own_folder);
+  row.kept = p;
+  document.getElementById("guidePlaces").append(row);
+  document.getElementById("guideMorePlacesBtn").hidden = document.getElementById("guidePlaces").children.length >= 6;
+  return row;
+}
+
+function showGuideFields() {
+  const how = guideField("guideHow").value;
+  document.querySelectorAll("[data-guide-for]").forEach((el) => { el.hidden = el.dataset.guideFor !== how; });
+}
+
+async function openGuideDialog() {
+  const g = getSelectedGameObj();
+  if (!g) return;
+  try {
+    const who = guideGame(g);
+    const res = await api(`/api/mods/guide-form?game=${encodeURIComponent(who.game)}&steam=${encodeURIComponent(who.steam)}`);
+    const base = res.guide || {};
+    guideSession = { game: g, base };
+    const tool = base.tool || {};
+    const loader = base.loader || {};
+    const placed = installedMods.find((m) => m.placed);
+    guideField("guideTitle").textContent = `Guide for ${g.name}`;
+    guideField("guideHow").value = base.copying_works === false ? "tool" : (base.places || []).length ? "inside" : base.outside ? "outside" : base.workshop ? "workshop" : "inside";
+    document.getElementById("guidePlaces").innerHTML = "";
+    ((base.places || []).length ? base.places : [placed ? { folder: placed.folder || "" } : {}]).forEach(guidePlaceRow);
+    guideField("guideOutside").value = base.outside || "";
+    guideField("guideToolName").value = tool.name || "";
+    guideField("guideToolUrl").value = tool.url || "";
+    guideField("guideLoaderName").value = loader.name || "";
+    guideField("guideLoaderUrl").value = loader.url || "";
+    guideField("guideLoaderAll").checked = loader.needed ? loader.needed === "all" : true;
+    guideField("guideWorkshop").checked = Boolean(base.workshop);
+    guideField("guideSteps").value = (base.steps || []).join("\n");
+    guideField("guideOnline").value = base.online || "";
+    guideField("guideSource").value = (base.sources || [])[0] || "";
+    guideField("guideTried").checked = Boolean(base.tried);
+    guideField("guideRemoveBtn").hidden = !res.own;
+    guideField("guideProblems").hidden = true;
+    guideField("guideMore").open = Boolean(loader.name || base.online || (base.steps || []).length || base.workshop);
+    showGuideFields();
+    guideDlg.showModal();
+  } catch (err) {
+    showBanner(err.message, true);
+  }
+}
+
+function guideFromForm() {
+  const { game, base } = guideSession;
+  const text = (id) => guideField(id).value.trim();
+  const how = guideField("guideHow").value;
+  const who = guideGame(game);
+  const guide = { format: 1, name: game.name, steam: (base.steam || []).length ? base.steam : (/^\d+$/.test(who.steam) ? [who.steam] : []) };
+  // A guide can have both a folder and another place. What the choice above hides stays, unless it would contradict the choice.
+  if (how === "inside" || (how === "tool" && (base.places || []).length)) {
+    guide.places = [...document.getElementById("guidePlaces").children].map((row) => ({
+      ...row.kept, folder: row.querySelector('[data-place="folder"]').value.trim(), what: row.querySelector('[data-place="what"]').value.trim(),
+      own_folder: row.querySelector('[data-place="own_folder"]').checked,
+    })).filter((p, i) => i === 0 || p.folder || p.what);
+  }
+  if (how !== "workshop" && text("guideOutside")) guide.outside = text("guideOutside");
+  if (how === "tool") Object.assign(guide, { copying_works: false, tool: { name: text("guideToolName"), url: text("guideToolUrl") } });
+  if (text("guideLoaderName") || text("guideLoaderUrl")) {
+    const same = base.loader && base.loader.name === text("guideLoaderName") ? base.loader : { by_hand: true };
+    guide.loader = { ...same, name: text("guideLoaderName"), url: text("guideLoaderUrl"), needed: guideField("guideLoaderAll").checked ? "all" : "some" };
+  }
+  guide.workshop = how === "workshop" || guideField("guideWorkshop").checked;
+  guide.steps = guideField("guideSteps").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  if (text("guideOnline")) guide.online = text("guideOnline");
+  guide.sources = [text("guideSource"), ...(base.sources || []).slice(1)].filter(Boolean);
+  guide.tried = guideField("guideTried").checked;
+  return guide;
+}
+
+function guideAnswer(res) {
+  const box = guideField("guideProblems");
+  box.hidden = res.ok;
+  if (!res.ok) {
+    box.innerHTML = `<div><strong>This needs a change first:</strong><ul style="margin:6px 0 0; padding-inline-start:20px;">${res.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
+    box.scrollIntoView({ block: "nearest" });
+  }
+  return res.ok;
+}
+
+function useNewRules(game, res) {
+  game.mod_rules = res.mod_rules || null;
+  renderModsSidebar();
+  renderModGuides();
+  renderInstalledMods();
+}
+
+async function saveGuide(share) {
+  if (!guideSession) return;
+  const { game } = guideSession;
+  const body = { guide: guideFromForm(), ...guideGame(game) };
+  const btns = guideDlg.querySelectorAll("button");
+  btns.forEach((b) => { b.disabled = true; });
+  try {
+    const saved = await api("/api/mods/guide-save", { method: "POST", body });
+    if (!guideAnswer(saved)) return;
+    if (!saved.preview) useNewRules(game, saved);
+    if (share) {
+      const out = await api("/api/mods/guide-share", { method: "POST", body });
+      if (!guideAnswer(out)) return;
+      guideField("guideShareText").textContent = out.text;
+      guideField("guideShareLink").href = safeHttpsUrl(out.url);
+      guideField("guideShareFile").textContent = out.file;
+      guideField("guideCopyBtn").textContent = "Copy";
+      guideField("guideCopyChangesBtn").textContent = "Copy What Changed";
+      guideField("guideChangesText").textContent = out.changes;
+      guideField("guideChangesStep").hidden = !out.changes;
+      guideField("guideShareTitle").textContent = out.changes ? "Share your correction" : "Share this guide";
+      guideDlg.close();
+      guideField("guideShareDialog").showModal();
+      return;
+    }
+    guideDlg.close();
+    showBanner(saved.preview ? "The guide is fine. Preview Mode doesn't keep it." : `Saved your guide for ${game.name}. Add Mod now suggests what it says.`);
+  } catch (err) {
+    showBanner(err.message, true);
+  } finally {
+    btns.forEach((b) => { b.disabled = false; });
+  }
+}
+
+document.addEventListener("click", (e) => { if (e.target.closest("[data-guide-edit]")) openGuideDialog(); });
+guideField("guideHow").addEventListener("change", showGuideFields);
+guideField("guideMorePlacesBtn").addEventListener("click", () => guidePlaceRow().querySelector("input").focus());
+guideField("guideCancelBtn").addEventListener("click", () => guideDlg.close());
+guideDlg.addEventListener("close", () => { guideSession = null; });
+guideField("guideForm").addEventListener("submit", (e) => { e.preventDefault(); saveGuide(false); });
+guideField("guideShareBtn").addEventListener("click", () => saveGuide(true));
+guideField("guideShareCloseBtn").addEventListener("click", () => guideField("guideShareDialog").close());
+for (const [btnId, textId] of [["guideCopyBtn", "guideShareText"], ["guideCopyChangesBtn", "guideChangesText"]]) {
+  guideField(btnId).addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(guideField(textId).textContent);
+      btn.textContent = "Copied";
+    } catch (_) {
+      getSelection().selectAllChildren(guideField(textId));
+      showBanner("Could not copy it. The text is selected, so you can copy it yourself.", true);
+    }
+  });
+}
+guideField("guideRemoveBtn").addEventListener("click", () => {
+  if (!guideSession) return;
+  const { game } = guideSession;
+  guideDlg.close();
+  openConfirm(`Remove your guide for ${game.name}?`, "Remove", "Your mods stay as they are. If the app has a guide of its own for this game, it is used again.", async () => {
+    useNewRules(game, await api("/api/mods/guide-remove", { method: "POST", body: guideGame(game) }));
+    showBanner(`Removed your guide for ${game.name}.`);
+  });
+});
+
+function showGuideStatus(s) {
+  guideField("guideFetchSwitch").checked = s.enabled;
+  guideField("guideFetchText").textContent = s.checked_at ? `${s.fetched ? `${s.fetched} new since this version. ` : ""}Last checked ${new Date(s.checked_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.` : "";
+}
+async function fetchGuides(quiet) {
+  const btn = guideField("guideFetchBtn");
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = "Getting Guides...";
+  try {
+    const res = await api("/api/mods/guide-fetch", { method: "POST", body: {} });
+    showGuideStatus(await api("/api/mods/guide-status"));
+    if (res.new) await refreshAll(true);
+    if (!quiet) showBanner(res.preview ? "Preview Mode does not look for guides." : res.new ? `${res.new === 1 ? "1 guide is" : `${res.new} guides are`} new or corrected.` : "You have the newest guides.");
+  } catch (err) {
+    if (!quiet) showBanner(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Get New Guides";
+  }
+}
+let guideStatusAsked = false;
+async function loadGuideStatus() {
+  if (guideStatusAsked || !stateCache) return;
+  guideStatusAsked = true;
+  try {
+    const s = await api("/api/mods/guide-status");
+    showGuideStatus(s);
+    if (s.due) fetchGuides(true);
+  } catch (_) {
+    guideStatusAsked = false; // asked again the next time the page opens
+  }
+}
+guideField("guideFetchBtn").addEventListener("click", () => fetchGuides(false));
+guideField("guideFetchSwitch").addEventListener("change", async (e) => {
+  const box = e.currentTarget;
+  try {
+    await api("/api/mods/guide-switch", { method: "POST", body: { on: box.checked } });
+    if (box.checked) fetchGuides(true);
+  } catch (err) {
+    box.checked = !box.checked;
+    showBanner(err.message, true);
   }
 });
 

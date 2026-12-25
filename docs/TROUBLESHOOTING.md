@@ -99,6 +99,14 @@ It could not get the parts for its own window. Close it, check your internet con
 - **"The handheld is missing a part":** install Ally Companion on the handheld again with **Ally-Companion-Setup.exe**. If you connected it with the pairing file, you can also run that file again. It installs Python if it's missing.
 - **The Start menu entry on the handheld does nothing:** open Ally Companion from the icon on the desktop once. That repairs the entry.
 
+### Armoury Crate doesn't list Ally Companion
+
+On a ROG Ally, you can add Ally Companion to the game library in Armoury Crate SE. Right after an install or update it can be missing from the list of apps to add, because Armoury Crate first shows the list it saved the last time.
+
+1. Open Ally Companion on the handheld once.
+2. Open the list of apps to add in Armoury Crate, and wait about half a minute. Armoury Crate looks for new apps in the background.
+3. Close the list and open it again. Ally Companion is there now.
+
 ### "Steam is currently running"
 
 Steam must be closed before a game is moved or archived. On the **Storage & Captures** page, choose **Close Steam**, wait a few seconds and try again.

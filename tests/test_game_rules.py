@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import base64
-import re
 import unittest
 from typing import Any
 from unittest import mock
 
 from ally_companion.features.mods import game_rules, placed
-from ally_companion.features.mods.discovery import classify_moddable_games, infer_mod_adapter
+from ally_companion.features.mods.discovery import (
+    classify_moddable_games,
+    infer_mod_adapter,
+    is_anti_cheat_protected,
+)
+from ally_companion.features.mods.guide_files import check
+from ally_companion.features.mods.known_games import ANTI_CHEAT_STEAM_IDS
 from ally_companion.features.mods.popular_games import POPULAR_GAMES
 from ally_companion.features.mods.thunderstore_games import OTHER_LOADER_GAMES
 from ally_companion.web.server import _LAUNCH_PAGE
@@ -25,32 +30,22 @@ def first_file(members: list[str], *, name: str = "", steam: str = "", folders: 
 
 
 class TheListsTests(unittest.TestCase):
-    def test_each_entry_is_complete_and_stays_inside_the_game(self) -> None:
-        known = {"steam", "name", "aliases", "places", "outside", "loader", "steps", "online", "copying_works", "tool", "workshop", "sources"}
+    def test_each_entry_passes_the_check_for_shared_guides(self) -> None:
         numbers: dict[str, str] = {}
         self.assertGreater(len(POPULAR_GAMES), 80)
         for game in POPULAR_GAMES:
             with self.subTest(game["name"]):
-                self.assertLessEqual(set(game), known)
-                self.assertTrue(game["sources"])
-                self.assertTrue(game.get("places") or game.get("outside") or game.get("tool") or game.get("workshop"), "it says nothing")
-                for number in game["steam"]:
-                    self.assertRegex(number, r"^\d{1,8}$")
+                guide = check({"format": 1, **{k: v for k, v in game.items() if k != "aliases"}})
+                for number in guide["steam"]:
                     self.assertNotIn(number, numbers, "two entries for one game")
                     numbers[number] = game["name"]
-                    self.assertEqual(infer_mod_adapter(game["name"], number), "generic", "the app has its own rules for it, so this is never used")
-                for place in game.get("places", []):
-                    self.assertEqual(placed.clean_folder(place["folder"]), place["folder"])
-                    self.assertTrue(all(re.fullmatch(r"\.[a-z0-9_.]+", e) for e in place["endings"]), place["endings"])
-                loader = game.get("loader") or {"url": "https://", "needed": "all", "files": []}
-                self.assertIn(loader["needed"], ("all", "some"))
-                self.assertFalse([f for f in loader["files"] if ".." in f or ":" in f or f.startswith("/")])
-                for url in [*game["sources"], loader["url"], (game.get("tool") or {}).get("url") or "https://"]:
-                    self.assertTrue(url.startswith("https://"), url)
+                self.assertEqual(infer_mod_adapter(game["name"], (guide["steam"] or [""])[0]), "generic", "the app has its own rules for it, so this is never used")
+                self.assertFalse(is_anti_cheat_protected(game["name"]))
+                self.assertTrue(guide["online"] or not ANTI_CHEAT_STEAM_IDS.intersection(guide["steam"]), "it has to warn about playing online")
 
     def test_each_text_is_a_plain_sentence(self) -> None:
         for game in POPULAR_GAMES:
-            rules = game_rules.rules_for(game["name"], (game["steam"] or [""])[0])
+            rules = game_rules.rules_for(game["name"], (game.get("steam") or [""])[0])
             assert rules is not None
             for step in game_rules.steps_of(rules):
                 with self.subTest(game["name"], step=step["title"]):
@@ -66,6 +61,7 @@ class TheListsTests(unittest.TestCase):
         by_number = game_rules.rules_for("whatever it is called here", "489830")
         self.assertIsNotNone(by_number)
         self.assertEqual(game_rules.rules_for("The Elder Scrolls V: Skyrim® Special Edition"), by_number)
+        self.assertIsNone(game_rules.rules_for("The Elder Scrolls V: Skyrim Special Edition", "99999999"), "another game on Steam with the same name")
         self.assertIsNone(game_rules.rules_for("Oak Quest", "99999999"))
         self.assertIsNone(game_rules.rules_for(""))
 
@@ -144,6 +140,24 @@ class OnThePageTests(unittest.TestCase):
         self.assertIsNone(game_rules.loader_files("Mount & Blade II: Bannerlord", "261550"))
         with mock.patch.object(game_rules, "rules_for", return_value=None):
             self.assertIsNone(game_rules.loader_files("x"))
+
+
+
+class WorkshopTests(unittest.TestCase):
+    def test_games_with_only_a_workshop(self) -> None:
+        from ally_companion.features.mods.known_games import ANTI_CHEAT_STEAM_IDS
+        from ally_companion.features.mods.workshop_games import WORKSHOP_GAMES
+
+        numbers = [n for n, _ in WORKSHOP_GAMES]
+        self.assertGreater(len(numbers), 500)
+        self.assertEqual(len(set(numbers)), len(numbers))
+        self.assertFalse(ANTI_CHEAT_STEAM_IDS.intersection(numbers))
+        only = next(n for n in numbers if (game_rules.rules_for("", n) or {})["source"] == "steam")
+        shown = game_rules.describe("Some game", only) or {}
+        self.assertEqual((shown["kind"], shown["can_add"]), ("Steam Workshop", False))
+        self.assertIn("Subscribe", shown["steps"][0]["text"])
+        name = dict(WORKSHOP_GAMES)[only]
+        self.assertIsNone(game_rules.rules_for(name, ""))  # another store's version has no Workshop
 
 
 if __name__ == "__main__":

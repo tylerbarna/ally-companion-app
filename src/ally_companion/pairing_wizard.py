@@ -1871,6 +1871,7 @@ def import_config_json(
         nxm_handler_registered=old.nxm_handler_registered,
         game_info_enabled=old.game_info_enabled,
         update_check_enabled=old.update_check_enabled,
+        guide_fetch_enabled=old.guide_fetch_enabled,
         copy_saves_here=old.copy_saves_here,
         look_for_saves_at_start=old.look_for_saves_at_start,
         hidden_features=parsed["hidden_features"],

@@ -1,0 +1,32 @@
+name: Mod guides
+
+# Checks the guides that people share. It only reads files: no secrets, and a token that can't change anything.
+on:
+  pull_request:
+    paths: ["game-guides/**"]
+  push:
+    branches: [main]
+    paths: ["game-guides/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the guides
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Check every guide
+        run: python -m ally_companion.features.mods.guide_files game-guides

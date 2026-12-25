@@ -6,6 +6,7 @@ import os
 import posixpath
 import re
 import tempfile
+import unicodedata
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -259,3 +260,25 @@ def _run_mod_change(
         "Check the mod list and the newest entry in the mod backups before trying again.",
     )
     return parse_remote_json_result(res, error_default, require_ok=True)
+
+
+def plain_name(name: str) -> str:
+    """Return a game's name for comparing: only its letters and digits, without accents."""
+    return "".join(c for c in unicodedata.normalize("NFKD", re.sub("[\u2122\u00ae\u00a9]", "", name)).lower() if c.isalnum())
+
+
+def clean_folder(folder: str) -> str:
+    """Return a folder inside the game as ``a/b``, or nothing for the game's main folder. Refuses any other place."""
+    text = (folder or "").strip().replace("\\", "/").strip("/")
+    if text in ("", "."):
+        return ""
+    try:
+        clean = "" if ":" in text or (folder or "").strip().startswith(("/", "\\")) else assert_safe_archive_member(text)
+    except SafetyViolationError:
+        clean = ""
+    if not clean:
+        raise SafetyViolationError("Choose a folder inside the game's folder, such as Data/Mods.")
+    # Windows can have a short name such as ALLY_C~1 for the same folder.
+    if any(p == ".ally_companion_mods" or re.search(r"~\d+(\.|$)", p) for p in clean.lower().split("/")):
+        raise SafetyViolationError("This folder belongs to Ally Companion. Choose another one.")
+    return clean

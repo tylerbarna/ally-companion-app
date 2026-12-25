@@ -546,7 +546,7 @@ print(json.dumps(result))
         json.dumps(clean_adapter),
         json.dumps(fallback_dir),
         ANTI_CHEAT_SCAN_REMOTE_PY,
-        json.dumps(loader or LOADER_FILES.get(clean_adapter, [])),
+        repr(loader or LOADER_FILES.get(clean_adapter, [])),  # not JSON: it has true and false in it
         json.dumps(HOLLOW_KNIGHT_DATA),
     )
     )

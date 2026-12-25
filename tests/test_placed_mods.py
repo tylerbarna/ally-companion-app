@@ -20,7 +20,7 @@ from unittest import mock
 
 from ally_companion import __main__ as cli
 from ally_companion.config import CompanionConfig
-from ally_companion.features.mods import engines, known_games, placed
+from ally_companion.features.mods import engines, game_rules, known_games, placed
 from ally_companion.safety import SafetyViolationError
 from ally_companion.transport.base import CommandResult
 from ally_companion.web.server import create_server
@@ -327,6 +327,31 @@ class NothingOfTheGameIsLostTests(_Case):
     def end(self, *names: str) -> None:
         for name in names or ("Better Maps",):
             self.switch("remove", name)
+
+    def test_only_the_short_names_of_the_apps_own_folder_are_refused(self) -> None:
+        for name in ("Alternate Start~2", "ALTERN~1"):
+            self.add(self.zip({"Alps~1/a.txt": b"a", "b.txt": b"b"}, f"{name}.zip"), folder="")
+            with_mod = self.now()
+            gone = self.switch("remove", name, dry_run=False)
+            self.undo(gone["backup_id"])
+            self.assertEqual((self.now(), self.mods()[name]), (with_mod, True))
+            self.switch("remove", name, dry_run=False)
+        for top in ("ALLY_C~1", "AL3F9C~2"):
+            with self.assertRaises(Exception):  # noqa: B017 - one check stops it here and one on the handheld
+                self.add(self.zip({f"{top}/placed/a.txt": b"a", "b.txt": b"b"}), folder="", own_folder=False)
+        self.assertEqual(self.now(), self.own)
+
+    def test_the_list_works_for_every_game_with_a_loader(self) -> None:
+        for steam, name in (("489830", "SKSE64"), ("2522120", "MelonLoader")):
+            loader = game_rules.loader_files("", steam)
+            assert loader is not None
+            self.assertEqual(loader[0], name)
+            found = engines.list_installed_mods(self.tx, str(self.game), loader=loader)["loader"]
+            self.assertEqual((found["name"], found["installed"]), (name, False))
+        for rel in (game_rules.loader_files("", "489830") or [])[1]:
+            (self.game / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.game / rel).write_bytes(b"x")
+        self.assertTrue(engines.list_installed_mods(self.tx, str(self.game), loader=game_rules.loader_files("", "489830"))["loader"]["installed"])
 
     def test_a_failure_that_cannot_be_taken_back(self) -> None:
         """The second file is in use, and then the first one is held open while it should go back."""

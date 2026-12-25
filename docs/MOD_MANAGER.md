@@ -18,11 +18,11 @@ The first time, the page may show **Turn On Mods**. Choose it once. If you never
 - **Profiles & Undo:** a profile remembers which mods are on, so you can switch between setups. **Undo** puts back the files a change replaced or removed.
 - **Setup Guide:** the steps for the chosen game.
 
-The app knows how mods work for about 500 games. The list on the left has up to three groups:
+The app knows how mods work for more than 1,000 games. For about 800 others, it knows that they have a Steam Workshop. The list on the left has up to three groups:
 
 - **Known mod tools:** the app puts the files in the right place by itself. These are Stardew Valley, Cyberpunk 2077, Baldur's Gate 3, Balatro, Celeste, Hollow Knight and about 300 games whose mods use BepInEx.
 - **With a mod guide:** the app suggests the right folder, says which loader the game needs, and lists the other steps. Examples are Skyrim, Fallout 4, The Witcher 3, RimWorld and Bannerlord.
-- **Other games:** you choose the folder, as the part after the next one shows.
+- **Other games:** you choose the folder, as a later part of this page shows. You can also make a guide for the game.
 
 ## Games under "With a mod guide"
 
@@ -32,8 +32,36 @@ Choose the game. As long as it has no mods, its steps are on the **Installed** p
 - A loader, such as SKSE64 or MelonLoader, is a small program that many mods need. Download it from the page the app links to. Where the guide says so, add it with **Add Mod** like a mod.
 - Some games read their mods from Documents or AppData, such as The Sims 4 and Stellaris. The app only adds mods inside the game's folder, so it names the right place and you copy the files there yourself.
 - Some games need a mod tool of their own, such as Fluffy Mod Manager for Resident Evil 4. The app says which one and links to it.
+- Some games have a Steam Workshop. There, Steam adds the mods, not this app.
 
-The steps were read up in public guides, not tried with each game, and an update can change how a game reads mods. If the mod's own page says something else, follow that.
+**Guides come from the community and from public pages.** Not every one was tried. Your game's version, its store or your folders may need something different, so you may have to adjust a guide. If the mod's own page says something else, follow that.
+
+## Make or change a guide
+
+If a game has no guide, or its guide is wrong for you, you can fill in your own. It counts at once, only on this computer.
+
+1. Choose the game on the **Mods** page and open **Setup Guide**.
+2. Choose **Make a Guide** or **Change This Guide**.
+3. Say how most mods are added, and into which folder. The mod's own page says that. Under **More details** you can add a loader, other steps and a warning. Leave out what you don't know.
+4. Choose **Save**. **Add Mod** now suggests your folder first.
+
+To go back to the app's guide, open yours again and choose **Remove My Guide**. Your mods stay as they are.
+
+### Share your guide
+
+You need a free account on GitHub. Your GitHub name and the guide will be public.
+
+1. In your guide, fill in **Where does this come from?** with a link to a page that says the same.
+2. Choose **Save and Share...** The app checks the guide and says what has to change, if anything.
+3. Look at the text. It is all that will be public. Then choose **Open GitHub**.
+4. Sign in there, and follow the steps that the app shows. GitHub calls this a pull request.
+5. If you corrected a guide, the app also shows what you changed. Choose **Copy What Changed** and paste it where GitHub asks what the pull request is for.
+
+GitHub runs the same checks again, and then someone looks at the guide. An accepted guide comes with the next version of the app.
+
+### Get new guides sooner
+
+Under **Setup Guide**, choose **Get New Guides**. To do this by itself, turn on **Get new and corrected guides once a day**. It is off at first. The app asks GitHub for the accepted guides, checks each one again, and sends nothing about you or your games. Your own guides always count first.
 
 ## Games under "Other games"
 

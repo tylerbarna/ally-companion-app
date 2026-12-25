@@ -88,6 +88,7 @@ class CompanionConfig:
     nxm_handler_registered: bool = False
     game_info_enabled: bool = False  # look games up on Steam's store and Wikipedia
     update_check_enabled: bool = True  # ask GitHub at most once a day whether there is a newer version
+    guide_fetch_enabled: bool = False  # get approved mod guides from GitHub at most once a day
     copy_saves_here: bool = False  # after each backup on the handheld, copy it to this computer
     look_for_saves_at_start: bool = False  # when the app opens, look for saves that changed since their backup
     custom_mod_targets: list[dict[str, Any]] | None = None
@@ -740,6 +741,8 @@ def load_config(path: Path | None = None) -> CompanionConfig:
         coerced["game_info_enabled"] = raw["game_info_enabled"] is True
     if "update_check_enabled" in raw:
         coerced["update_check_enabled"] = raw["update_check_enabled"] is not False
+    if "guide_fetch_enabled" in raw:
+        coerced["guide_fetch_enabled"] = raw["guide_fetch_enabled"] is True
     if "copy_saves_here" in raw:
         coerced["copy_saves_here"] = raw["copy_saves_here"] is True
     if "look_for_saves_at_start" in raw:

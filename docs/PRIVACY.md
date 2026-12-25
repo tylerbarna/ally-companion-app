@@ -28,6 +28,7 @@ A new version is downloaded only after you choose **Update Now**.
 | Update the app | GitHub | Which files are downloaded |
 | Look for saves, or back them up, also automatically, when the free program Ludusavi is installed | GitHub, by Ludusavi itself | That a newer list of games is downloaded. Not which games or saves you have |
 | Look for mods, add them, or check them for updates | Nexus Mods, Thunderstore, GitHub, smapi.io | The game, your search words, or the names of the mods. Your Nexus key goes only to Nexus Mods |
+| Get new mod guides, or turn on the daily check for them | GitHub | That the list of guides is downloaded. Not which games you have |
 | Turn on game info and open a game | Steam's store or Wikipedia | The name of that game |
 | Install a helper, such as Moonlight or Tailscale | Windows' own installer, or GitHub | Which program is downloaded |
 | Set up a handheld, a phone or the Mac app | python.org, PyPI, or Windows Update | Which parts are downloaded |
@@ -45,6 +46,8 @@ Settings, keys for pairing, backups and lists of games are kept on your own comp
 For **Last Played** and **Time Played**, the app reads Steam's own notes on the handheld. Steam also keeps your friends and other settings in that file. Only the date and the minutes of each game are taken from it.
 
 **Details for a Problem Report** makes a text that you can read and change first. Nothing is sent until you choose **Open the Form**. That takes the text to a form on GitHub, and it becomes public only when you submit it there.
+
+**Mod guides you make** stay on this computer. **Save and Share...** shows you the text first. **Open GitHub** takes it to a page on GitHub, and it becomes public, together with your GitHub name, when you confirm it there.
 
 ## Questions
 

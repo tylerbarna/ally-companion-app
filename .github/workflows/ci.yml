@@ -1,9 +1,12 @@
 name: CI
 
 on:
+  # guides.yml checks the mod guides, and nothing else depends on them until a release brings them into the app.
   push:
     branches: [main]
+    paths-ignore: ["game-guides/**"]
   pull_request:
+    paths-ignore: ["game-guides/**"]
   workflow_dispatch:
   # Releases call this workflow, so nothing can be published unless these checks pass. They leave out the phone builds,
   # which take longest: release.yml asks for a finished run of this workflow for the same commit instead.
